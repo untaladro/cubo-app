@@ -133,5 +133,7 @@ export const PRESETS = {
   Porter: { hair: 1, hc: 1, skin: 1, beard: 2, eyes: 3, band: 0, shirt: 4, sc: 3, cap: 0, bg: 8 },
   Turro: { hair: 4, hc: 1, skin: 1, beard: 2, eyes: 2, band: 0, shirt: 0, sc: 11, cap: 11, bg: 9 },
   Ash: { hair: 3, hc: 1, skin: 0, beard: 1, eyes: 0, band: 0, shirt: 5, sc: 4, cap: 0, bg: 10 },
-  Augu: { hair: 5, hc: 0, skin: 1, beard: 2, eyes: 2, band: 0, shirt: 0, sc: 9, cap: 10, bg: 4 },
+  Gugu: { hair: 5, hc: 0, skin: 1, beard: 2, eyes: 2, band: 0, shirt: 0, sc: 9, cap: 10, bg: 4 },
+  Maxi: { hair: 0, hc: 0, skin: 0, beard: 0, eyes: 1, band: 0, shirt: 2, sc: 10, cap: 0, bg: 8 },
+  LR: { hair: 1, hc: 2, skin: 0, beard: 1, eyes: 0, band: 0, shirt: 5, sc: 3, cap: 0, bg: 2 },
 };

@@ -252,7 +252,9 @@ update members m set avatar = v.a from (values
   ('Porter', '{"hair":1,"hc":1,"skin":1,"beard":2,"eyes":3,"band":0,"shirt":4,"sc":3,"cap":0,"bg":8}'::jsonb),
   ('Turro', '{"hair":4,"hc":1,"skin":1,"beard":2,"eyes":2,"band":0,"shirt":0,"sc":11,"cap":11,"bg":9}'::jsonb),
   ('Ash', '{"hair":3,"hc":1,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":5,"sc":4,"cap":0,"bg":10}'::jsonb),
-  ('Augu', '{"hair":5,"hc":0,"skin":1,"beard":2,"eyes":2,"band":0,"shirt":0,"sc":9,"cap":10,"bg":4}'::jsonb)) as v(n, a) where lower(m.nick) = lower(v.n) and m.avatar is null;
+  ('Gugu', '{"hair":5,"hc":0,"skin":1,"beard":2,"eyes":2,"band":0,"shirt":0,"sc":9,"cap":10,"bg":4}'::jsonb),
+  ('Maxi', '{"hair":0,"hc":0,"skin":0,"beard":0,"eyes":1,"band":0,"shirt":2,"sc":10,"cap":0,"bg":8}'::jsonb),
+  ('LR', '{"hair":1,"hc":2,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":5,"sc":3,"cap":0,"bg":2}'::jsonb)) as v(n, a) where lower(m.nick) = lower(v.n) and m.avatar is null;
 
 -- ---------- Funciones para la app ----------
 -- Lista de apodos para la pantalla de ingreso (visible sin login).

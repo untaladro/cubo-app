@@ -287,7 +287,7 @@ function CuboView({ S, c }) {
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
       <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
       ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<span><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
-      <div class="fan"><label class="lbl" for="fan">Nombre de fantasía para este cubo (opcional)</label>
+      <div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
         <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>
       <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
       <details class="more"><summary>Anotar a alguien que no tiene la app</summary>

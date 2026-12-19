@@ -9,6 +9,8 @@ select as_user(1); select nick, status from claim_member('Taladro');
 select as_user(2); select nick from claim_member('Taladr0');
 \echo '3) Bromista intenta "T4LADROOO" (debe fallar)'
 select nick from claim_member('T4LADROOO');
+\echo '3b) Bromista intenta "!!!" (debe fallar: sin letras)'
+select nick from claim_member('!!!');
 \echo '4) Bromista reclama Raka (queda pendiente)'
 select nick, status from claim_member('Raka');
 \echo '5) Bromista pendiente intenta aprobarse solo (debe fallar)'

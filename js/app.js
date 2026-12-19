@@ -156,7 +156,7 @@ function Login() {
         <${Panel} m=${n} i=${i} top=${n.nick} sub=${n.claimed ? 'PRESS START' : 'INSERT COIN'} free=${!n.claimed} onClick=${() => { setPick(n); play('coin'); }} />`)}</div>`}
       <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase());
         const sim = !ex && L.nickClash(n, (nicks || []).map(x => x.nick)); if (sim) { setErr(`"${n}" se parece demasiado a ${sim}. Elegí otro apodo.`); play('down'); return; }
-        if (!L.normNick(n)) { setErr('El apodo tiene que tener letras.'); return; }
+        if (!L.normNick(n) || !/\p{L}/u.test(n)) { setErr('El apodo tiene que tener letras.'); return; }
         setPick(ex || { nick: n, claimed: false }); }}>
         <label class="lbl" for="nn">¿No estás en la lista?</label>
         <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => setNewNick(e.target.value)} /><button class="btn" type="submit">Soy nuevo</button></div>

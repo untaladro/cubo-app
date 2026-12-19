@@ -19,12 +19,15 @@ Pendiente: asado y gastos, colecciones y propuestas de cartas, varias mesas, Elo
 
 1. Crear un proyecto en [Supabase](https://supabase.com) (plan gratis).
 2. Authentication → Sign In / Providers → Email → desactivar **Confirm email**.
-3. SQL Editor → pegar y correr `supabase/schema.sql`, después `supabase/historial.sql`.
+3. SQL Editor → pegar y correr, en orden, los archivos de `supabase/migrations/` (o `npx supabase db push` con el proyecto vinculado).
 4. Project Settings → API → copiar **Project URL** y la clave **anon / publishable** en `js/config.js`. Son públicas por diseño: la seguridad la dan las políticas RLS del esquema. La contraseña de la base no va en ningún lado del repo.
 
 Mientras `js/config.js` esté vacío, el sitio muestra "Falta conectar el servidor".
 
 ## Desarrollo
+
+Cambios a la base: cada uno es una migración nueva en `supabase/migrations/` (`npx supabase migration new <nombre>`). La configuración del proyecto está en `supabase/config.jsonc`.
+
 
 Sin build: módulos ES, Preact + htm y supabase-js vendorizados en `vendor/`.
 

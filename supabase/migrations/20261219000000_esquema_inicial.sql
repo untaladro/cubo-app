@@ -1,6 +1,6 @@
--- App del Cubo: esquema de base de datos para Supabase.
--- Pegar entero en Supabase > SQL Editor > New query > Run.
+-- Esquema inicial: lo que se cargó a mano en el SQL Editor antes de usar migraciones (esquema + historial Cucopa 2025/2026).
 -- Se puede correr más de una vez: no borra datos.
+
 
 create extension if not exists pgcrypto;
 
@@ -48,7 +48,7 @@ begin
   perform set_config('cubo.claim', '1', true);
   select * into m from members where lower(nick) = lower(trim(p_nick));
   if m.id is null then
-    if norm_nick(p_nick) = '' then raise exception 'El apodo tiene que tener letras'; end if;
+    if norm_nick(p_nick) = '' or p_nick !~ '[[:alpha:]]' then raise exception 'El apodo tiene que tener letras'; end if;
     if exists(select 1 from members where norm_nick(nick) = norm_nick(p_nick)) then
       raise exception 'Ese apodo se parece demasiado a uno que ya existe'; end if;
   end if;
@@ -353,3 +353,104 @@ grant execute on function kick_member(uuid) to authenticated;
 
 insert into settings (key, value) values ('mods', '["Taladro"]') on conflict (key) do nothing;
 
+
+-- ---------- Historial ----------
+insert into hist_results (season, member_id, result, participants, kind)
+select v.season, m.id, v.result, v.participants, v.kind
+from (values
+  (2025,'Maxi','ganador',11,'cubo'),
+  (2025,'Maxi','ganador',7,'cubo'),
+  (2025,'Maxi','ganador',10,'cubo'),
+  (2025,'Mora','ganador',6,'cubo'),
+  (2025,'Taladro','ganador',5,'cupanchito'),
+  (2025,'Taladro','ganador',8,'cubo'),
+  (2025,'Taladro','ganador',17,'cubo'),
+  (2025,'Manu','ganador',10,'cubo'),
+  (2025,'Manu','ganador',8,'comillas'),
+  (2025,'Chori','ganador',7,'cubo'),
+  (2025,'Chori','ganador',9,'cubo'),
+  (2025,'Chori','ganador',8,'cubo'),
+  (2025,'Porter','ganador',7,'comillas'),
+  (2025,'LR','ganador',10,'cubo'),
+  (2025,'LR','ganador',8,'cubo'),
+  (2025,'LR','ganador',10,'cubo'),
+  (2025,'LR','ganador',11,'cubo'),
+  (2025,'Pedi','ganador',9,'cubo'),
+  (2025,'Pedi','ganador',8,'cubo'),
+  (2025,'Pedi','ganador',7,'comillas'),
+  (2025,'Luggah','ganador',7,'cubo'),
+  (2025,'Luggah','ganador',11,'comillas'),
+  (2025,'Raka','ganador',7,'comillas'),
+  (2025,'Raka','ganador',9,'cubo'),
+  (2025,'Raka','ganador',12,'cubo'),
+  (2025,'Ash','ganador',10,'cubo'),
+  (2025,'Goma','ganador',7,'cubo'),
+  (2025,'Bachi','ganador',6,'cubo'),
+  (2025,'Taladro','finalista',11,'cubo'),
+  (2025,'Taladro','finalista',10,'cubo'),
+  (2025,'Taladro','finalista',8,'cubo'),
+  (2025,'Pedi','finalista',6,'cubo'),
+  (2025,'Pedi','finalista',7,'cubo'),
+  (2025,'Pedi','finalista',8,'cubo'),
+  (2025,'Turro','finalista',5,'cupanchito'),
+  (2025,'Chori','finalista',10,'cubo'),
+  (2025,'Chori','finalista',9,'cubo'),
+  (2025,'Chori','finalista',7,'cubo'),
+  (2025,'Chori','finalista',11,'comillas'),
+  (2025,'Manu','finalista',7,'comillas'),
+  (2025,'Manu','finalista',9,'cubo'),
+  (2025,'Manu','finalista',7,'cubo'),
+  (2025,'Manu','finalista',6,'cubo'),
+  (2025,'Porter','finalista',7,'comillas'),
+  (2025,'Luggah','finalista',10,'cubo'),
+  (2025,'Luggah','finalista',11,'cubo'),
+  (2025,'Luggah','finalista',17,'cubo'),
+  (2025,'Gugu','finalista',7,'comillas'),
+  (2025,'LR','finalista',7,'cubo'),
+  (2025,'LR','finalista',10,'cubo'),
+  (2025,'Teta','finalista',8,'cubo'),
+  (2025,'Teta','finalista',12,'cubo'),
+  (2025,'Raka','finalista',10,'cubo'),
+  (2025,'Raka','finalista',9,'cubo'),
+  (2025,'Ash','finalista',17,'cubo'),
+  (2025,'Mora','finalista',8,'cubo'),
+  (2026,'Chori','ganador',15,'cubo'),
+  (2026,'Chori','ganador',7,'cubo'),
+  (2026,'Chori','ganador',8,'cubo'),
+  (2026,'Luggah','ganador',12,'cubo'),
+  (2026,'Gashe','ganador',7,'cubo'),
+  (2026,'Gashe','ganador',9,'cubo'),
+  (2026,'Gashe','ganador',11,'comillas'),
+  (2026,'Gashe','ganador',9,'cubo'),
+  (2026,'Raka','ganador',13,'cubo'),
+  (2026,'Raka','ganador',10,'cubo'),
+  (2026,'Raka','ganador',7,'comillas'),
+  (2026,'Raka','ganador',6,'cubo'),
+  (2026,'Raka','ganador',8,'cubo'),
+  (2026,'Turro','ganador',10,'cubo'),
+  (2026,'LR','ganador',10,'cubo'),
+  (2026,'LR','ganador',10,'cubo'),
+  (2026,'Taladro','ganador',7,'cubo'),
+  (2026,'Breas','ganador',10,'cubo'),
+  (2026,'Porter','ganador',7,'cubo'),
+  (2026,'LR','finalista',15,'cubo'),
+  (2026,'LR','finalista',10,'cubo'),
+  (2026,'Turro','finalista',12,'cubo'),
+  (2026,'Turro','finalista',9,'cubo'),
+  (2026,'Raka','finalista',13,'cubo'),
+  (2026,'Raka','finalista',10,'cubo'),
+  (2026,'Chori','finalista',7,'cubo'),
+  (2026,'Chori','finalista',10,'cubo'),
+  (2026,'Chori','finalista',6,'cubo'),
+  (2026,'Gashe','finalista',9,'cubo'),
+  (2026,'Manu','finalista',10,'cubo'),
+  (2026,'Taladro','finalista',7,'cubo'),
+  (2026,'Taladro','finalista',10,'cubo'),
+  (2026,'Luggah','finalista',7,'cubo'),
+  (2026,'Julito','finalista',8,'cubo'),
+  (2026,'Julito','finalista',8,'cubo'),
+  (2026,'Breas','descalificado',7,'cubo'),
+  (2026,'Breas','baneo_por_bobo',8,'cubo')
+) as v(season, nick, result, participants, kind)
+join members m on lower(m.nick) = lower(v.nick)
+where not exists (select 1 from hist_results);

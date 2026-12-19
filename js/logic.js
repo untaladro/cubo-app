@@ -155,7 +155,8 @@ export function nickClash(nick, nicks, own) {
 // ---------- Gastos ----------
 // Saldo de cada uno (positivo: le deben; negativo: debe) y las transferencias mínimas para saldar.
 // expenses: [{payer_id, amount, split|null}], settlements: [{from_id, to_id, amount}], players: ids anotados.
-export function settle(expenses, settlements, players) {
+// unit (opcional): redondea transferencias y saldos a esa cantidad de pesos (ej: 10) y descarta los restos.
+export function settle(expenses, settlements, players, unit = 0) {
   const bal = new Map();
   const add = (id, v) => bal.set(id, (bal.get(id) || 0) + v);
   for (const id of players) add(id, 0);
@@ -178,7 +179,12 @@ export function settle(expenses, settlements, players) {
     debt[i].v -= x; cred[j].v -= x;
     if (!debt[i].v) i++; if (!cred[j].v) j++;
   }
-  return { balance: new Map([...bal].map(([id, v]) => [id, v / 100])), transfers };
+  if (!unit) return { balance: new Map([...bal].map(([id, v]) => [id, v / 100])), transfers };
+  const r = x => Math.round(x / unit) * unit;
+  const tr = transfers.map(t => ({ ...t, amount: r(t.amount) })).filter(t => t.amount > 0);
+  const b2 = new Map([...bal.keys()].map(id => [id, 0]));
+  for (const t of tr) { b2.set(t.to, b2.get(t.to) + t.amount); b2.set(t.from, b2.get(t.from) - t.amount); }
+  return { balance: b2, transfers: tr };
 }
 
 // Lista típica de asado según la cantidad de gente.

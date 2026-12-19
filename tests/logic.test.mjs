@@ -71,5 +71,9 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   const lands = L.suggestLands([...Array(15).fill({ k: 'Red', v: 2 }), ...Array(8).fill({ k: 'Blue', v: 3 })]);
   if (lands.R + lands.U !== 17 || lands.R <= lands.U) throw new Error('tierras mal ' + JSON.stringify(lands));
   if (L.curve([{ k: 'Red', v: 1 }, { k: 'Lands', v: 0 }, { k: 'Blue', v: 9 }]).join() !== '0,1,0,0,0,0,1') throw new Error('curva mal');
+  const R = L.settle([{ payer_id: 'a', amount: 25000 }], [], ['a', 'b', 'c'], 10);
+  if (R.transfers.some(t => t.amount !== 8330) || R.balance.get('a') !== 16660) throw new Error('redondeo mal ' + JSON.stringify(R.transfers));
+  const R2 = L.settle([{ payer_id: 'a', amount: 25000 }], R.transfers.map(t => ({ from_id: t.from, to_id: t.to, amount: t.amount })), ['a', 'b', 'c'], 10);
+  if (R2.transfers.length || [...R2.balance.values()].some(v => v)) throw new Error('quedan restos de centavos tras pagar redondeado');
   console.log('gastos y mazo ok');
 }

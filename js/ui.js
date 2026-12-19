@@ -9,7 +9,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // Avatar: imagen subida si hay; si no, el cubero pixel armado (o uno por defecto según el apodo).
 export function avatarHtml(m) {
   if (!m) return fighterSvg(defaultTraits('?'));
-  if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated">`;
+  if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
   return fighterSvg(traitsOf(m));
 }
 export const traitsOf = m => ({ ...defaultTraits(m?.nick || '?'), ...(PRESETS[m?.nick] || {}), ...(m?.avatar || {}) });

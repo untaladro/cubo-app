@@ -212,21 +212,18 @@ function Pending({ me }) {
 }
 
 // ---------- AVATAR ----------
-async function pixelate(file, size = 32) {
-  const img = await createImageBitmap(file), s = Math.min(img.width, img.height);
-  const c = document.createElement('canvas'); c.width = c.height = size;
-  const x = c.getContext('2d'); x.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-  const d = x.getImageData(0, 0, size, size);
-  for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] = Math.round(Math.max(0, Math.min(255, (d.data[i + k] - 128) * 1.2 + 128)) / 51) * 51;
-  x.putImageData(d, 0, 0);
-  const big = document.createElement('canvas'); big.width = big.height = 256;
-  const bx = big.getContext('2d'); bx.imageSmoothingEnabled = false; bx.drawImage(c, 0, 0, 256, 256);
-  return new Promise(r => big.toBlob(b => r(new File([b], 'avatar.png', { type: 'image/png' })), 'image/png'));
+// Achica la imagen para que suba rápido (lado mayor 640 px), sin pixelarla ni recortarla.
+async function shrink(file, max = 640) {
+  const img = await createImageBitmap(file), k = Math.min(1, max / Math.max(img.width, img.height));
+  if (k === 1 && file.size < 400e3) return file;
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
+  const png = file.type === 'image/png' || file.type === 'image/gif';
+  return new Promise(r => c.toBlob(bl => r(new File([bl], png ? 'avatar.png' : 'avatar.jpg', { type: png ? 'image/png' : 'image/jpeg' })), png ? 'image/png' : 'image/jpeg', 0.88));
 }
 
 function AvatarEditor({ m, onClose }) {
   const [t, setT] = useState(traitsOf(m));
-  const [pix, setPix] = useState(true);
   const cap = TRAITS.hair.opts[t.hair].startsWith('gorra');
   const keys = ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
   const len = k => (TRAITS[k].opts || TRAITS[k].colors).length;
@@ -234,7 +231,8 @@ function AvatarEditor({ m, onClose }) {
   const save = run(async () => { await api.update('members', { id: m.id }, { avatar: t, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
   const upload = run(async e => {
     let f = e.target.files?.[0]; if (!f) return;
-    if (pix) f = await pixelate(f); else if (f.size > 3e6) throw new Error('La imagen tiene que pesar menos de 3 MB (o pixelala)');
+    if (!f.type.startsWith('image/')) throw new Error('Eso no es una imagen');
+    f = await shrink(f);
     const url = await api.uploadAvatar(m.id, f); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin'); onClose();
   });
   return html`<div class="card avedit">
@@ -245,7 +243,6 @@ function AvatarEditor({ m, onClose }) {
         <button type="button" aria-label=${T.label + ': siguiente'} onClick=${() => step(k, 1)}>▶</button></div>`; })}</div>
     <div class="row2"><button class="btn ghost" onClick=${() => { setT(defaultTraits(m.nick + Math.random())); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
     <p class="lbl">O subí una imagen propia: foto, arte de carta, lo que quieras</p>
-    <label class="chk"><input type="checkbox" checked=${pix} onChange=${e => setPix(e.target.checked)} /> Pixelarla estilo arcade</label>
     <label class="btn ghost aslink" for=${'up-' + m.id}>Subir imagen</label><input id=${'up-' + m.id} type="file" accept="image/*" hidden onChange=${upload} />
     ${m.avatar_url && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: null }); onClose(); })}>Sacar la imagen y usar el cubero</button>`}
     <button class="link" onClick=${onClose}>Cerrar</button>
@@ -415,6 +412,15 @@ function CuboView({ S, c }) {
   const [nd, setNd] = useState({ day: '', time: c.start_time || '16:00' });
   const addDate = run(async e => { e.preventDefault(); if (!nd.day) return; await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
   const day = c.status !== 'open';
+  // Accesos rápidos a las secciones de la pantalla, con un dato de cada una.
+  const exC = (S.expenses || []).filter(x => x.cubo_id === c.id), shC = (S.shop_items || []).filter(x => x.cubo_id === c.id);
+  const myBal = exC.length ? L.settle(exC, (S.settlements || []).filter(x => x.cubo_id === c.id), ids.length ? ids : [me], 10).balance.get(me) || 0 : 0;
+  const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jumps = items => html`<nav class="jumps" aria-label="Ir a">${items.map(([id, l, x, cls]) => id.startsWith('#')
+    ? html`<a href=${id} class=${'jp ' + (cls || '')}>${l}${x && html`<small>${x}</small>`}</a>`
+    : html`<button type="button" class=${'jp ' + (cls || '')} onClick=${() => go(id)}>${l}${x && html`<small>${x}</small>`}</button>`)}</nav>`;
+  const jAsado = ['asado-h', 'Asado', shC.length ? `${shC.filter(x => x.done).length}/${shC.length}` : ''];
+  const jGastos = ['gastos-h', 'Gastos', !exC.length ? '' : myBal > 4 ? 'te deben ' + money(myBal) : myBal < -4 ? 'debés ' + money(-myBal) : 'al día', myBal < -4 ? 'neg' : ''];
   const statusTxt = { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
 
   const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
@@ -437,6 +443,7 @@ function CuboView({ S, c }) {
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
     <div class="body">
+      ${jumps([['#torneo', 'Torneo', c.status === 'playing' ? 'en juego' : ''], jAsado, jGastos])}
       <div class="daycard">
         <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>
         <p class="dmeta"><span>${c.collection || 'Colección sin elegir'}</span><span>${c.clock_mode === 'chess' ? 'Ajedrez ' + c.clock_minutes + "' c/u" : 'Rondas de ' + c.clock_minutes + "'"}</span>${c.prize && html`<span>🏆 ${c.prize}</span>`}</p>
@@ -454,6 +461,7 @@ function CuboView({ S, c }) {
   return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
     <div class="hud"><span class="up">${tot}/8 ANOTADOS</span><span>${c.clock_mode === 'chess' ? 'AJEDREZ ' + c.clock_minutes + "'" : 'RONDAS ' + c.clock_minutes + "'"}</span><span class="cr">${tot < 5 ? `FALTAN ${5 - tot}` : tot < 8 ? `${8 - tot} LUGARES` : 'LLENO'}</span></div>
     <div class="body">
+      ${jumps([['sec-fecha', 'Fecha', c.day ? fmtDay(c.day) : 'votando'], ['sec-sede', 'Sede', venue ? venue.name : ''], jAsado, jGastos])}
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
       <div class="plgrid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
@@ -466,7 +474,7 @@ function CuboView({ S, c }) {
       <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
       ${addOther}
 
-      <h3 class="sec">Fecha y hora</h3>
+      <h3 class="sec" id="sec-fecha">Fecha y hora</h3>
       ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}${dates.length > 1 && html`<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button>`}</div>`
         : html`${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
           return html`<div class="card vote"><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás</span></div>
@@ -476,13 +484,14 @@ function CuboView({ S, c }) {
           <details class="more"><summary>Proponer otra fecha</summary>
             <form class="dtrow" onSubmit=${addDate}><input type="date" aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><input type="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
 
-      <h3 class="sec">Sede</h3>
+      <h3 class="sec" id="sec-sede">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} />
 
       ${canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
       ${!canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
 
       <${Asado} S=${S} c=${c} />
+      <${Gastos} S=${S} c=${c} />
       ${settingsBox}
     </div>`;
 }
@@ -522,7 +531,7 @@ function Gastos({ S, c }) {
   const ex = (S.expenses || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   const st = (S.settlements || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   const players = S.players.length ? S.players : [me];
-  const { balance, transfers } = L.settle(ex, st, players);
+  const { balance, transfers } = L.settle(ex, st, players, 10);
   const total = ex.reduce((t, e) => t + Number(e.amount), 0);
   const [concept, setConcept] = useState(''), [amount, setAmount] = useState(''), [payer, setPayer] = useState(me);
   const [pick, setPick] = useState(null); // null = todos
@@ -542,12 +551,12 @@ function Gastos({ S, c }) {
   const mine = balance.get(me) || 0;
   return html`<section class="dsec" aria-labelledby="gastos-h">
     <h3 class="sec" id="gastos-h"><${Icon} k="money" /> Gastos ${ex.length > 0 && html`<span class="mute">· ${money(total)} en total</span>`}</h3>
-    ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 0.004 ? 'pos' : mine < -0.004 ? 'neg' : '')}>${mine > 0.004 ? `Te deben ${money(mine)}` : mine < -0.004 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
+    ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 4 ? 'pos' : mine < -4 ? 'neg' : '')}>${mine > 4 ? `Te deben ${money(mine)}` : mine < -4 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
     ${transfers.length > 0 && html`<div class="xfers">${transfers.map(t => { const to = S.mem.get(t.to);
       return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
         <button class="xpay" onClick=${() => pay(t)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
         ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>
-      <p class="hint">Tocá ✓ cuando se haya hecho la transferencia.</p>`}
+      <p class="hint">Montos redondeados a $10. Tocá ✓ cuando se haya hecho la transferencia.</p>`}
     ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
     ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>

@@ -400,7 +400,7 @@ code{font-size:.9em}
 .gh.on{border-color:var(--a2)}
 .slot small.real{display:block;font-size:10px;opacity:.75;margin-top:-2px}
 .fan{margin:8px 0}
-.av img{image-rendering:pixelated}
+.av img{image-rendering:auto}
 .match .p{min-width:0}
 .match .p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .vsn{overflow-wrap:anywhere}
@@ -447,7 +447,7 @@ div.pl{cursor:default}
 .plp::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 30%,transparent 70%,rgba(0,0,0,.25));pointer-events:none}
 .plspr{position:absolute;left:-9%;right:-9%;bottom:0;height:116%;display:block;z-index:1}
 .plspr svg{width:100%;height:100%;display:block;image-rendering:pixelated}
-.plspr .plimg{position:absolute;left:9%;right:9%;bottom:0;width:82%;height:86%;object-fit:cover;image-rendering:pixelated}
+.plspr .plimg{position:absolute;left:9%;right:9%;bottom:0;width:82%;height:86%;object-fit:cover;object-position:50% 25%;image-rendering:auto}
 .pl.free .plp,.pl.empty .plp{filter:grayscale(1) brightness(.8) contrast(1.1)}
 .pl.free .plps{color:#fff}
 .pl:hover .plp,.pl:focus-visible .plp{filter:none}
@@ -699,3 +699,11 @@ button.led{cursor:pointer}
 .chips.scroll{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:4px}
 .chips.scroll::-webkit-scrollbar{display:none}
 .chips.scroll>*{flex:none}
+.jumps{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.jumps::-webkit-scrollbar{display:none}
+.jp{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:5px 10px;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);font:400 calc(12px*var(--dsz)) var(--disp);text-decoration:none;cursor:pointer}
+.jp small{font:400 14px/1 var(--body);color:var(--a2);white-space:nowrap}
+.jp.neg small{color:var(--a1)}
+.app[data-skin=arcade] .jp{font:400 8px "Press Start 2P",monospace;border:2px solid #000;box-shadow:2px 2px 0 #000;background:#1b1430}
+.jp:focus-visible{outline:3px solid var(--a3);outline-offset:2px}
+.dsec h3,.sec[id]{scroll-margin-top:8px}

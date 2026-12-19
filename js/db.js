@@ -34,12 +34,15 @@ export async function login(nick, pin, claimed) {
 
 export const logout = () => sb.auth.signOut();
 
-const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings'];
+const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
+  'shop_items', 'expenses', 'settlements', 'decks'];
+// Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
   const out = {};
-  res.forEach((r, i) => { if (r.error) throw r.error; out[TABLES[i]] = r.data; });
+  res.forEach((r, i) => { if (r.error && !OPTIONAL.has(TABLES[i])) throw r.error; out[TABLES[i]] = r.data || []; });
   return out;
 }
 
@@ -53,7 +56,7 @@ export async function loadTable(t) {
 // onStatus recibe true/false según el canal esté conectado.
 export function subscribe(onChange, onStatus = () => {}) {
   const ch = sb.channel('db');
-  for (const t of TABLES.filter(t => t !== 'hist_results' && t !== 'seasons' && t !== 'venues'))
+  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
   ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));
@@ -69,7 +72,7 @@ async function q(p) {
 export const api = {
   insert: (t, row) => q(sb.from(t).insert(row).select()),
   update: (t, match, patch) => q(sb.from(t).update(patch).match(match).select()),
-  upsert: (t, row) => q(sb.from(t).upsert(row).select()),
+  upsert: (t, row, onConflict) => q(sb.from(t).upsert(row, onConflict ? { onConflict } : undefined).select()),
   remove: (t, match) => q(sb.from(t).delete().match(match)),
   rpc: (fn, args) => q(sb.rpc(fn, args)),
   async uploadAvatar(memberId, file) {

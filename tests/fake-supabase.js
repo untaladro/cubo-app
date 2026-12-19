@@ -12,7 +12,7 @@
       members: nicks.map(n => ({ id: uid(), user_id: null, nick: n, status: 'ghost', avatar_url: null, pay_alias: null, created_at: now() })),
       venues: [], seasons: [{ year: 2026, name: 'IRUCUP', prize: 'Llaverito' }, { year: 2025, name: 'IORIOCUP', prize: null }],
       cubos: [], cubo_dates: [], date_votes: [], cubo_venues: [], signups: [], drafts: [], matches: [],
-      hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
+      shop_items: [], expenses: [], settlements: [], decks: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
     },
   };
   if (!load()) {
@@ -20,7 +20,7 @@
     db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Gashe', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const keys = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'] };
+  const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'] };
   const handlers = [];
   const emit = (table, eventType, nw, old) => setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
@@ -31,6 +31,8 @@
     if (t === 'cubos') Object.assign(d, { status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
     if (['signups', 'date_votes'].includes(t) && !d.member_id) d.member_id = meId();
     if (t === 'cubo_venues') d.state = d.state || 'proposed';
+    if (['shop_items', 'expenses', 'settlements'].includes(t)) Object.assign(d, { created_at: d.created_at || now(), created_by: d.created_by || meId(), ...(t === 'expenses' ? { payer_id: d.payer_id || meId() } : {}), ...(t === 'shop_items' ? { done: !!d.done } : {}) });
+    if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
     if (t === 'matches') Object.assign(d, { live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, updated_at: now() });
     if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0 });
     return d;

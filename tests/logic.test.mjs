@@ -55,3 +55,21 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   }
   console.log('dados ok');
 }
+
+// Gastos y mazo
+{
+  const L = await import('../js/logic.js');
+  const { balance, transfers } = L.settle([{ payer_id: 'a', amount: 9000 }, { payer_id: 'b', amount: 3000, split: ['a', 'b'] }], [], ['a', 'b', 'c']);
+  // a pagó 9000 entre 3 (3000 c/u) y debe 1500 de lo de b → a: +6000-1500=4500, b: -3000+1500=-1500, c: -3000
+  if (balance.get('a') !== 4500 || balance.get('b') !== -1500 || balance.get('c') !== -3000) throw new Error('saldos mal ' + [...balance]);
+  const sum = transfers.reduce((s, t) => s + t.amount, 0);
+  if (sum !== 4500 || transfers.some(t => t.to !== 'a')) throw new Error('transferencias mal ' + JSON.stringify(transfers));
+  const after = L.settle([{ payer_id: 'a', amount: 9000 }, { payer_id: 'b', amount: 3000, split: ['a', 'b'] }], transfers.map(t => ({ from_id: t.from, to_id: t.to, amount: t.amount })), ['a', 'b', 'c']);
+  if (after.transfers.length || [...after.balance.values()].some(v => v !== 0)) throw new Error('no salda');
+  const odd = L.settle([{ payer_id: 'a', amount: 100 }], [], ['a', 'b', 'c']);
+  if (Math.abs([...odd.balance.values()].reduce((s, v) => s + v, 0)) > 1e-9) throw new Error('centavos perdidos');
+  const lands = L.suggestLands([...Array(15).fill({ k: 'Red', v: 2 }), ...Array(8).fill({ k: 'Blue', v: 3 })]);
+  if (lands.R + lands.U !== 17 || lands.R <= lands.U) throw new Error('tierras mal ' + JSON.stringify(lands));
+  if (L.curve([{ k: 'Red', v: 1 }, { k: 'Lands', v: 0 }, { k: 'Blue', v: 9 }]).join() !== '0,1,0,0,0,0,1') throw new Error('curva mal');
+  console.log('gastos y mazo ok');
+}

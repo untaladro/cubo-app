@@ -13,7 +13,7 @@ Sitio: https://untaladro.github.io/cubo-app/ · Mockups originales: `/mockups/`
 - **Copa.** Ranking anual (cubos ganados; desempate por tamaño y finales), historial 2025–2026, premio anual.
 - **Gente.** Aprobar ingresos, avatar, alias/CBU, oscuro/claro, sonido, tema del grupo (lo cambia el Admin del cubo).
 
-Pendiente: asado y gastos, colecciones y propuestas de cartas, varias mesas, Elo, mazo ganador con foto.
+Pendiente: listas de las colecciones del grupo y propuestas/vetos de cartas, varias mesas, Elo, mazo ganador con foto.
 
 ## Puesta en marcha (una vez)
 

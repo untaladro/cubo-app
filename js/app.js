@@ -18,7 +18,7 @@ const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats }) => {
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
 const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
-const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} /></svg>`;
+const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} fill-rule=${k === 'gear' || k === 'money' ? 'evenodd' : undefined} /></svg>`;
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
@@ -52,7 +52,14 @@ function derive(D, userId) {
   const statTxt = id => { const s = stats.get(id); return s && (s.w || s.f) ? `♛${s.w} ★${s.f}` : ''; };
   const alias = new Map(signups.filter(s => s.alias).map(s => [s.member_id, s.alias]));
   const name = id => alias.get(id) || mem.get(id)?.nick;
-  return { ...D, mem, me, settings, cubo, closed, adminId, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
+  const year = new Date().getFullYear();
+  const season = (D.seasons || []).find(x => x.year === year);
+  const cupFromApp = closed.filter(c => (c.day || c.closed_at || '').startsWith(String(year))).flatMap(c => [
+    { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
+    ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])]);
+  const cupLeader = L.cupRanking([...(D.hist_results || []).filter(h => h.season === year), ...cupFromApp]).filter(r => r.wins)[0] || null;
+  const cup = { year, name: season?.name || 'Cucopa', leader: cupLeader };
+  return { ...D, mem, me, settings, cubo, closed, adminId, cup, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -109,19 +116,35 @@ function App() {
 
   const [tab, arg] = route.split('/');
   const pend = S.members.filter(m => m.status === 'pending').length;
-  const view = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, cartas: CartasTab, copa: CopaTab, gente: GenteTab }[tab] || CuboTab;
+  const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesTab };
+  const view = VIEWS[tab] || CuboTab;
+  const cur = tab === 'cartas' ? 'pool' : VIEWS[tab] ? tab : 'cubo';
+  barS = { S, pend, cur };
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
-    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['cartas', 'cube', 'Cartas'], ['copa', 'cup', 'Copa'], ['gente', 'people', 'Gente']].map(([r, k, l]) =>
-      html`<a href=${'#' + r} class=${tab === r || (!view && r === 'cubo') ? 'on' : ''}><${Icon} k=${k} />${l}${r === 'gente' && pend ? html`<b class="dot">${pend}</b>` : ''}</a>`)}</nav>`);
+    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['pool', 'cube', 'Pool']].map(([r, k, l]) =>
+      html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${l}</a>`)}</nav>`);
 }
 
-const Bar = ({ title, sub, chip, S }) => html`<header class="bar">
+// Banner de arriba: título, accesos (copa, gente, ajustes) y la cinta con el Admin y la copa del año.
+let barS = null;
+const Bar = ({ title, sub, chip }) => {
+  const b = barS, S = b?.S;
+  const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
+  return html`<header class="bar">
   <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
-  <div><h2>${title}</h2>${sub && html`<small>${sub}</small>`}</div>
-  ${chip ?? (S?.adminId && html`<span class="crown">♛ ${S.mem.get(S.adminId)?.nick}</span>`)}
+  <div class="bart"><h2>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
+  ${S && html`<nav class="barico" aria-label="Accesos">
+    <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
+    <a href="#gente" class=${b.cur === 'gente' ? 'on' : ''} aria-label=${'Gente' + (b.pend ? `, ${b.pend} para aprobar` : '')}><${Icon} k="people" />${b.pend > 0 && html`<b class="dot">${b.pend}</b>`}</a>
+    <a href="#ajustes" class=${b.cur === 'ajustes' ? 'on' : ''} aria-label="Ajustes"><${Icon} k="gear" /></a></nav>`}
+  ${S && html`<a class="ticker" href="#copa">
+    ${admin && html`<span class="tk-ad" title="Admin del cubo"><small>♛ ADMIN</small><${Av} m=${admin} /><b>${admin.nick}</b></span>`}
+    <span class="tk-cp" title=${'Copa ' + S.cup.year}><${Raw} h=${trophySvg} cls="tk-cup" /><small>${S.cup.name}</small><b>${lead ? `1° ${S.mem.get(lead.id)?.nick} (${lead.wins})` : 'arranca'}</b></span>
+    <i aria-hidden="true">›</i></a>`}
 </header>`;
+};
 
 // ---------- ingreso ----------
 function Login() {
@@ -237,15 +260,34 @@ const cardImg = (id, size = 'small') => `https://cards.scryfall.io/${size}/front
 const cubeCache = {};
 const loadJson = u => (cubeCache[u] ||= fetch(u).then(r => { if (!r.ok) throw new Error('No se pudo cargar ' + u); return r.json(); }));
 
-function CartasTab({ arg }) {
+function PoolTab({ S, arg }) {
   const [idx, setIdx] = useState(null);
   const [cube, setCube] = useState(null);
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
   const [zoom, setZoom] = useState(null);
+  const [mode, setModeS] = useState(pref.get('cubo-poolmode', 'ver'));
+  const setMode = m => { pref.set('cubo-poolmode', m); setModeS(m); play('tick'); };
   const sel = arg || pref.get('cubo-cartas', 'mtgo-vintage');
   useEffect(() => { loadJson('data/cubos/index.json').then(setIdx).catch(e => toast(e.message, true)); }, []);
   useEffect(() => { setCube(null); setCat(''); setQ(''); pref.set('cubo-cartas', sel); loadJson(`data/cubos/${sel}.json`).then(setCube).catch(e => toast(e.message, true)); }, [sel]);
+  // Mazo: se guarda en el servidor (uno por persona y por lista), con un respiro para no escribir en cada toque.
+  const saved = (S.decks || []).find(d => d.member_id === S.me.id && d.cube === sel);
+  const [deck, setDeck] = useState({ cards: [], lands: {} });
+  const dirty = useRef(false), saveT = useRef(null);
+  useEffect(() => { if (!dirty.current) setDeck({ cards: saved?.cards || [], lands: saved?.lands || {} }); }, [sel, saved?.updated_at]);
+  const change = nd => {
+    setDeck(nd); dirty.current = true; clearTimeout(saveT.current);
+    saveT.current = setTimeout(() => api.upsert('decks', { member_id: S.me.id, cube: sel, cubo_id: S.cubo?.id || null, cards: nd.cards, lands: nd.lands }, 'member_id,cube')
+      .then(() => { dirty.current = false; }).catch(e => toast(e.message, true)), 700);
+  };
+  const byName = useMemo(() => new Map((cube?.cards || []).map(c => [c.n, c])), [cube]);
+  const picked = deck.cards.map(n => byName.get(n)).filter(Boolean);
+  const nLands = Object.values(deck.lands).reduce((a, b) => a + b, 0);
+  const total = picked.length + nLands;
+  const inDeck = new Set(deck.cards);
+  const togglePick = c => { const has = inDeck.has(c.n); change({ ...deck, cards: has ? deck.cards.filter(n => n !== c.n) : [...deck.cards, c.n] }); play(has ? 'down' : 'up'); navigator.vibrate?.(8); };
+  const setLand = (k, d) => { const v = Math.max(0, (deck.lands[k] || 0) + d); const lands = { ...deck.lands, [k]: v }; if (!v) delete lands[k]; change({ ...deck, lands }); };
   const cards = useMemo(() => {
     if (!cube) return [];
     const t = q.trim().toLowerCase();
@@ -254,17 +296,36 @@ function CartasTab({ arg }) {
   }, [cube, cat, q]);
   const p9 = cube ? POWER9.map(n => cube.cards.find(c => c.n === n)).filter(Boolean) : [];
   const counts = cube ? Object.fromEntries(CATS.map(([k]) => [k, cube.cards.filter(c => c.k === k).length])) : {};
-  const card = c => html`<button key=${c.i + c.n} class="mcard" onClick=${() => { setZoom(c); play('up'); }} title=${c.n}><img loading="lazy" src=${cardImg(c.i)} alt=${c.n} width="146" height="204" /></button>`;
-  return html`<${Bar} title="Cartas" sub=${cube ? cube.name : 'Colecciones'} />
+  const building = mode === 'mazo';
+  const card = c => html`<button key=${c.i + c.n} class=${'mcard' + (inDeck.has(c.n) ? ' picked' : '')} onClick=${() => building ? togglePick(c) : (setZoom(c), play('up'))} title=${c.n} aria-pressed=${building ? inDeck.has(c.n) : undefined} aria-label=${building ? (inDeck.has(c.n) ? 'Sacar ' : 'Sumar ') + c.n : c.n}><img loading="lazy" src=${cardImg(c.i)} alt="" width="146" height="204" /></button>`;
+  const cv = L.curve(picked), cmax = Math.max(1, ...cv);
+  const groups = [['Criaturas', c => /Creature/.test(c.t)], ['Hechizos', c => /Instant|Sorcery/.test(c.t)], ['Otros', c => !/Creature|Instant|Sorcery|Land/.test(c.t)], ['Tierras', c => /Land/.test(c.t)]];
+  const exportTxt = () => {
+    const lines = [...picked.map(c => '1 ' + c.n), ...L.BASICS.filter(([k]) => deck.lands[k]).map(([k, en]) => `${deck.lands[k]} ${en}`)].join('\n');
+    navigator.clipboard?.writeText(lines).then(() => toast('Lista copiada'), () => toast('No se pudo copiar', true));
+  };
+  return html`<${Bar} title="Pool" sub=${cube ? cube.name : 'Colecciones'} />
     <div class="body">
-      <div class="chips">${(idx || []).map(x => html`<a class=${'chip ' + (x.id === sel ? 'on' : '')} href=${'#cartas/' + x.id}>${x.name}</a>`)}
+      <div class="seg2 poolmode"><button aria-pressed=${!building} onClick=${() => setMode('ver')}><b>Ver el cubo</b></button><button aria-pressed=${building} onClick=${() => setMode('mazo')}><b>Mi mazo${total ? ' ' + total : ''}</b></button></div>
+      <div class="chips scroll">${(idx || []).map(x => html`<a class=${'chip ' + (x.id === sel ? 'on' : '')} href=${'#pool/' + x.id}>${x.name}</a>`)}
         ${['Cubo Original', 'Cuchori', 'Cubreas'].map(n => html`<span class="chip off" title="Todavía sin lista">${n}</span>`)}</div>
       ${!cube ? html`<p class="lbl">Cargando cartas…</p>` : html`
-        <div class="card cubeinfo"><p><b>${cube.name}</b> · ${cube.cards.length} cartas</p><p class="mute">${cube.desc}</p>
-          <p class="mute">Actualizado ${fmtDay(cube.updated)} · <a href=${cube.source} target="_blank" rel="noopener">lista en CubeCobra ↗</a> · imágenes de Scryfall</p></div>
-        ${p9.length > 0 && !cat && !q && html`<div class="p9"><p class="p9t">POWER ${p9.length}</p><div class="p9r">${p9.map(c => html`${card(c)}`)}</div></div>`}
+        ${building ? html`<div class="deckbox">
+          <div class="dhead"><p class="dcount"><b class=${total === 40 ? 'ok' : total > 40 ? 'over' : ''}>${total}</b>/40</p><p class="mute">${picked.length} hechizos y tierras del cubo + ${nLands} básicas</p>
+            <div class="curve" aria-label="Curva de maná">${cv.map((n, i) => html`<span title=${`${n} de ${i === 6 ? '6+' : i}`}><i style=${{ height: (n / cmax * 100) + '%' }}></i><small>${i === 6 ? '6+' : i}</small></span>`)}</div></div>
+          <p class="lbl">Tierras básicas</p>
+          <div class="lands">${L.BASICS.map(([k, , es]) => html`<div class=${'land l' + k}><span class="mana">${k}</span><small>${es}</small>
+            <div class="lst"><button aria-label=${'Una ' + es + ' menos'} onClick=${() => setLand(k, -1)}>−</button><b>${deck.lands[k] || 0}</b><button aria-label=${'Una ' + es + ' más'} onClick=${() => setLand(k, 1)}>+</button></div></div>`)}</div>
+          <div class="row2"><button class="btn ghost small" onClick=${() => { change({ ...deck, lands: L.suggestLands(picked) }); play('coin'); }}>Sugerir básicas</button><button class="btn ghost small" disabled=${!total} onClick=${exportTxt}>Copiar lista</button></div>
+          ${picked.length ? groups.map(([g, f]) => { const xs = picked.filter(f); return xs.length > 0 && html`<p class="lbl">${g} · ${xs.length}</p>
+            <div class="dlist">${xs.sort((a, b) => a.v - b.v).map(c => html`<button class="dli" onClick=${() => togglePick(c)} aria-label=${'Sacar ' + c.n}><span class="cmc">${c.v}</span>${c.n}<i>✕</i></button>`)}</div>`; })
+            : html`<p class="hint">Tocá las cartas de abajo para sumarlas a tu mazo. Las tierras del cubo (duales, fetch) también se eligen tocándolas; las básicas, con los botones.</p>`}
+          ${total > 0 && html`<${Confirm2} label="Vaciar mazo" onYes=${() => change({ cards: [], lands: {} })} />`}
+        </div>` : html`<div class="card cubeinfo"><p><b>${cube.name}</b> · ${cube.cards.length} cartas</p><p class="mute">${cube.desc}</p>
+          <p class="mute">Actualizado ${fmtDay(cube.updated)} · <a href=${cube.source} target="_blank" rel="noopener">lista en CubeCobra ↗</a> · imágenes de Scryfall</p></div>`}
+        ${!building && p9.length > 0 && !cat && !q && html`<div class="p9"><p class="p9t">POWER ${p9.length}</p><div class="p9r">${p9.map(c => html`${card(c)}`)}</div></div>`}
         <div class="cfil">
-          <div class="pips"><button aria-pressed=${!cat} onClick=${() => setCat('')}>Todas</button>${CATS.filter(([k]) => counts[k]).map(([k, l, col]) => html`<button aria-pressed=${cat === k} onClick=${() => setCat(cat === k ? '' : k)} title=${l}><i style=${'background:' + col}></i>${counts[k]}</button>`)}</div>
+          <div class="pips"><button aria-pressed=${!cat} onClick=${() => setCat('')}>Todas</button>${CATS.filter(([k]) => counts[k]).map(([k, l, col]) => html`<button aria-pressed=${cat === k} onClick=${() => setCat(cat === k ? '' : k)} title=${l} aria-label=${l}><i style=${'background:' + col}></i>${counts[k]}</button>`)}</div>
           <input type="search" placeholder="Buscar carta o tipo (ej: Mox, Planeswalker)" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Buscar carta" />
         </div>
         ${CATS.filter(([k]) => cards.some(c => c.k === k)).map(([k, l, col]) => html`<h3 class="sec csec"><i style=${'background:' + col}></i>${l} · ${cards.filter(c => c.k === k).length}</h3>
@@ -294,28 +355,29 @@ function NoCubo({ S }) {
 }
 
 function NewCubo({ S, onDone }) {
-  const [dates, setDates] = useState([nextSat()]);
-  const [time, setTime] = useState('16:00');
+  const [dates, setDates] = useState([{ day: nextSat(), time: '16:00' }]);
   const [col, setCol] = useState(COLLECTIONS[0]);
   const [cm, setCm] = useState('round');
   const [min, setMin] = useState(40);
   const [prize, setPrize] = useState('');
+  const setRow = (i, k, v) => setDates(dates.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const save = run(async e => {
     e.preventDefault();
-    const ds = [...new Set(dates.filter(Boolean))];
+    const ds = dates.filter(d => d.day).filter((d, i, a) => a.findIndex(x => x.day === d.day && x.time === d.time) === i);
     if (!ds.length) throw new Error('Poné al menos una fecha');
-    const [cubo] = await api.insert('cubos', { start_time: time, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, day: ds.length === 1 ? ds[0] : null });
-    await api.insert('cubo_dates', ds.map(day => ({ cubo_id: cubo.id, day })));
+    const one = ds.length === 1 ? ds[0] : null;
+    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, day: one ? one.day : null });
+    await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
     await api.insert('signups', { cubo_id: cubo.id });
     play('full'); toast('Cubo propuesto. ¡A compartirlo en el grupo!'); onDone();
   });
-  return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
+  return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas con su horario" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
     <form class="body form" onSubmit=${save}>
-      <p class="lbl">Fechas posibles</p>
-      ${dates.map((d, i) => html`<div class="row2"><input type="date" aria-label=${'Fecha ' + (i + 1)} value=${d} onInput=${e => setDates(dates.map((x, j) => j === i ? e.target.value : x))} />
-        ${dates.length > 1 ? html`<button type="button" class="btn ghost" onClick=${() => setDates(dates.filter((_, j) => j !== i))}>Quitar</button>` : html`<span></span>`}</div>`)}
-      <button type="button" class="btn ghost" onClick=${() => setDates([...dates, ''])}>+ Otra fecha</button>
-      <label class="lbl" for="hr">Hora</label><input id="hr" type="time" value=${time} onInput=${e => setTime(e.target.value)} />
+      <p class="lbl">Fechas posibles y hora de arranque</p>
+      ${dates.map((d, i) => html`<div class="dtrow"><input type="date" aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
+        <input type="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
+        ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
+      <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
       <label class="lbl" for="co">Colección</label><select id="co" value=${col} onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
       <p class="lbl">Reloj de las partidas</p>
       <div class="seg2">${[['round', 'Ronda', 'Un tiempo igual para todos'], ['chess', 'Ajedrez', 'Cada uno gasta su tiempo']].map(([k, l, d]) =>
@@ -331,7 +393,7 @@ function CuboView({ S, c }) {
   const me = S.me.id;
   const venue = S.venues.find(v => v.id === c.venue_id);
   const ids = S.players, tot = ids.length, inList = ids.includes(me);
-  const dates = S.cubo_dates.filter(d => d.cubo_id === c.id).sort((a, b) => a.day.localeCompare(b.day));
+  const dates = S.cubo_dates.filter(d => d.cubo_id === c.id).sort((a, b) => a.day.localeCompare(b.day) || (a.start_time || '').localeCompare(b.start_time || ''));
   const cv = S.cubo_venues.filter(x => x.cubo_id === c.id);
   const lastNew = useRef(tot);
   const [banner, setBanner] = useState('');
@@ -343,15 +405,54 @@ function CuboView({ S, c }) {
   const vote = run(async (date_id, answer) => { await api.upsert('date_votes', { date_id, member_id: me, answer }); play('up'); });
   const setCubo = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
   const canConfirm = c.status === 'open' && c.day && c.venue_id && tot >= 5;
+  const when = [c.day && fmtDay(c.day), c.start_time && c.start_time + ' h'].filter(Boolean).join(' · ');
   const share = () => {
-    const txt = `🃏 Cubo ${c.day ? fmtDay(c.day) : '(votando fecha)'}${venue ? ' · ' + venue.name : ''}${c.start_time ? ' · ' + c.start_time + ' h' : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
+    const txt = `🃏 Cubo ${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
   const [other, setOther] = useState('');
   const notIn = S.members.filter(m => m.status !== 'inactive' && !ids.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick));
+  const [nd, setNd] = useState({ day: '', time: c.start_time || '16:00' });
+  const addDate = run(async e => { e.preventDefault(); if (!nd.day) return; await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
+  const day = c.status !== 'open';
   const statusTxt = { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
-  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.start_time && c.start_time + ' h', c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
-    <div class="hud"><span class="up">1UP ${String(tot * 500).padStart(6, '0')}</span><span>${c.clock_mode === 'chess' ? 'AJEDREZ ' + c.clock_minutes + "'" : 'RONDA ' + c.clock_minutes + "'"}</span><span class="cr">${S.adminId ? '♛ ' + S.name(S.adminId) : ''}</span></div>
+
+  const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
+    <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
+  const addOther = html`<details class="more"><summary>Anotar a alguien que no tiene la app</summary>
+    <div class="row2"><select aria-label="Jugador" value=${other} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+    <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>`;
+  const settingsBox = html`<details class="more"><summary>Ajustes del cubo</summary>
+    <div class="form">
+      <label class="lbl" for="co2">Colección</label><select id="co2" value=${c.collection || ''} onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+      <p class="lbl">Reloj</p>
+      <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
+      <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
+      <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
+      ${day && html`<button class="btn ghost" onClick=${() => setCubo({ status: 'open' })}>Volver a armado (reabrir inscripción)</button>`}
+      <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />
+    </div></details>`;
+  const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><input type="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
+
+  // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
+  if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
+    <div class="body">
+      <div class="daycard">
+        <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>
+        <p class="dmeta"><span>${c.collection || 'Colección sin elegir'}</span><span>${c.clock_mode === 'chess' ? 'Ajedrez ' + c.clock_minutes + "' c/u" : 'Rondas de ' + c.clock_minutes + "'"}</span>${c.prize && html`<span>🏆 ${c.prize}</span>`}</p>
+        <div class="dplayers" aria-label=${tot + ' jugadores'}>${ids.map(i => html`<span class=${i === me ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>
+        <div class="row2"><a class="btn aslink" href="#torneo">${c.status === 'playing' ? 'Torneo en juego ▶' : 'Ir al torneo ▶'}</a><button class="btn ghost" onClick=${share}>Compartir</button></div>
+      </div>
+      <${Asado} S=${S} c=${c} />
+      <${Gastos} S=${S} c=${c} />
+      <details class="more"><summary>Cambios de último momento (${tot} anotados)</summary>
+        <div class="form">${fanBox}<button class="btn ghost" onClick=${toggle}>${inList ? 'Me bajo' : 'Me sumo'}</button>${addOther}</div></details>
+      ${settingsBox}
+    </div>`;
+
+  // ---- En armado: inscripción, fecha y sede (y ya se puede ir armando el asado).
+  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
+    <div class="hud"><span class="up">${tot}/8 ANOTADOS</span><span>${c.clock_mode === 'chess' ? 'AJEDREZ ' + c.clock_minutes + "'" : 'RONDAS ' + c.clock_minutes + "'"}</span><span class="cr">${tot < 5 ? `FALTAN ${5 - tot}` : tot < 8 ? `${8 - tot} LUGARES` : 'LLENO'}</span></div>
     <div class="body">
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
@@ -361,39 +462,105 @@ function CuboView({ S, c }) {
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
       <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
       ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<span><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
-      <div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
-        <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>
+      ${fanBox}
       <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
-      <details class="more"><summary>Anotar a alguien que no tiene la app</summary>
-        <div class="row2"><select aria-label="Jugador" value=${other} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
-        <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>
+      ${addOther}
 
-      <h3 class="sec">Fecha</h3>
-      ${c.day ? html`<div class="card"><b>${fmtDay(c.day)}</b>${c.start_time && ' · ' + c.start_time + ' h'} ${dates.length > 1 && html`<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button>`}</div>`
-        : dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
-          return html`<div class="card vote"><div class="vh"><b>${fmtDay(d.day)}</b><span class="mute">${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás</span></div>
+      <h3 class="sec">Fecha y hora</h3>
+      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}${dates.length > 1 && html`<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button>`}</div>`
+        : html`${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
+          return html`<div class="card vote"><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás</span></div>
             <div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
             <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(d.id, k)}>${l}</button>`)}</div>
-            <button class="link" onClick=${() => { setCubo({ day: d.day }); play('ding'); }}>Elegir esta fecha</button></div>`; })}
+            <button class="link" onClick=${() => { setCubo({ day: d.day, start_time: d.start_time || c.start_time }); play('ding'); }}>Elegir esta fecha</button></div>`; })}
+          <details class="more"><summary>Proponer otra fecha</summary>
+            <form class="dtrow" onSubmit=${addDate}><input type="date" aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><input type="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
 
       <h3 class="sec">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} />
 
       ${canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
-      ${c.status === 'open' && !canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados.</p>`}
-      ${c.status !== 'open' && html`<a class="btn ghost aslink" href="#torneo">Ir al torneo</a>`}
+      ${!canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
 
-      <details class="more"><summary>Ajustes del cubo</summary>
-        <div class="form">
-          <label class="lbl" for="hr2">Hora</label><input id="hr2" type="time" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value })} />
-          <label class="lbl" for="co2">Colección</label><select id="co2" value=${c.collection || ''} onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
-          <p class="lbl">Reloj</p>
-          <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
-          <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
-          <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
-          <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />
-        </div></details>
+      <${Asado} S=${S} c=${c} />
+      ${settingsBox}
     </div>`;
+}
+
+const money = n => '$' + Number(n || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+// "12.000", "12000", "1.234,50", "$ 3500" → número.
+const parseMoney = t => {
+  let x = String(t || '').replace(/[^\d.,]/g, '');
+  if (x.includes(',')) x = x.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(x)) x = x.replace(/\./g, '');
+  return Number(x);
+};
+
+function Asado({ S, c }) {
+  const me = S.me.id;
+  const items = (S.shop_items || []).filter(x => x.cubo_id === c.id).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
+  const [it, setIt] = useState(''), [q, setQ] = useState('');
+  const add = run(async e => { e.preventDefault(); if (!it.trim()) return; await api.insert('shop_items', { cubo_id: c.id, item: it.trim().slice(0, 60), qty: q.trim().slice(0, 20) || null }); setIt(''); setQ(''); play('up'); });
+  const typical = run(async () => { await api.insert('shop_items', L.asadoList(Math.max(S.players.length, 5)).map(([item, qty]) => ({ cubo_id: c.id, item, qty: qty || null }))); play('coin'); });
+  const upd = (x, patch) => run(() => api.update('shop_items', { id: x.id }, patch))();
+  const done = items.filter(x => x.done).length;
+  return html`<section class="dsec" aria-labelledby="asado-h">
+    <h3 class="sec" id="asado-h"><${Icon} k="grill" /> Asado ${items.length > 0 && html`<span class="mute">· ${done}/${items.length} listos</span>`}</h3>
+    ${items.length === 0 && html`<button class="btn ghost" onClick=${typical}>Cargar lista típica para ${Math.max(S.players.length, 5)}</button>`}
+    <ul class="shop">${items.map(x => html`<li key=${x.id} class=${x.done ? 'done' : ''}>
+      <button class="chk" aria-pressed=${!!x.done} aria-label=${(x.done ? 'Desmarcar ' : 'Marcar listo ') + x.item} onClick=${() => upd(x, { done: !x.done })}>✓</button>
+      <span class="it"><b>${x.item}</b>${x.qty && html`<small>${x.qty}</small>`}</span>
+      ${x.who ? html`<button class="whob" title=${x.who === me ? 'Tocá para soltarlo' : ''} onClick=${() => x.who === me && upd(x, { who: null })}><${Av} m=${S.mem.get(x.who)} />${x.who === me ? 'Yo' : S.name(x.who)}</button>`
+        : html`<button class="btn ghost small" onClick=${() => { upd(x, { who: me }); play('coin'); }}>Lo llevo</button>`}
+      <button class="del" aria-label=${'Borrar ' + x.item} onClick=${run(() => api.remove('shop_items', { id: x.id }))}>✕</button></li>`)}</ul>
+    <form class="addrow" onSubmit=${add}><input placeholder="Agregar (ej: Fernet)" aria-label="Qué hace falta" maxlength="60" value=${it} onInput=${e => setIt(e.target.value)} /><input class="qty" placeholder="Cant." aria-label="Cantidad" maxlength="20" value=${q} onInput=${e => setQ(e.target.value)} /><button class="btn ghost small" type="submit" aria-label="Agregar a la lista">+</button></form>
+  </section>`;
+}
+
+function Gastos({ S, c }) {
+  const me = S.me.id;
+  const ex = (S.expenses || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const st = (S.settlements || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+  const players = S.players.length ? S.players : [me];
+  const { balance, transfers } = L.settle(ex, st, players);
+  const total = ex.reduce((t, e) => t + Number(e.amount), 0);
+  const [concept, setConcept] = useState(''), [amount, setAmount] = useState(''), [payer, setPayer] = useState(me);
+  const [pick, setPick] = useState(null); // null = todos
+  const [open, setOpen] = useState(false);
+  const people = [...new Set([...players, ...S.members.filter(m => m.status === 'active').map(m => m.id)])];
+  const add = run(async e => {
+    e.preventDefault();
+    const n = parseMoney(amount);
+    if (!concept.trim()) throw new Error('¿En qué se gastó?');
+    if (!(n > 0)) throw new Error('Poné un monto válido (ej: 12000)');
+    if (pick && !pick.length) throw new Error('Elegí entre quiénes se divide');
+    await api.insert('expenses', { cubo_id: c.id, concept: concept.trim().slice(0, 60), amount: n, payer_id: payer, split: pick });
+    setConcept(''); setAmount(''); setPick(null); setOpen(false); play('coin'); toast(`${money(n)} cargados`);
+  });
+  const pay = run(async t => { await api.insert('settlements', { cubo_id: c.id, from_id: t.from, to_id: t.to, amount: t.amount }); play('ding'); });
+  const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Alias copiado: ' + t), () => toast(t));
+  const mine = balance.get(me) || 0;
+  return html`<section class="dsec" aria-labelledby="gastos-h">
+    <h3 class="sec" id="gastos-h"><${Icon} k="money" /> Gastos ${ex.length > 0 && html`<span class="mute">· ${money(total)} en total</span>`}</h3>
+    ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 0.004 ? 'pos' : mine < -0.004 ? 'neg' : '')}>${mine > 0.004 ? `Te deben ${money(mine)}` : mine < -0.004 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
+    ${transfers.length > 0 && html`<div class="xfers">${transfers.map(t => { const to = S.mem.get(t.to);
+      return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
+        <button class="xpay" onClick=${() => pay(t)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
+        ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>
+      <p class="hint">Tocá ✓ cuando se haya hecho la transferencia.</p>`}
+    ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
+    ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
+        <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>
+        <label class="lbl" for="gp">Pagó</label><select id="gp" value=${payer} onChange=${e => setPayer(e.target.value)}>${people.map(id => html`<option value=${id}>${id === me ? 'Yo (' + S.name(id) + ')' : S.name(id)}</option>`)}</select>
+        <p class="lbl">Se divide entre</p>
+        <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${players.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...players])}><b>Algunos</b></button></div>
+        ${pick && html`<div class="chips">${players.map(id => html`<button type="button" aria-pressed=${pick.includes(id)} onClick=${() => setPick(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id])}>${S.name(id)}</button>`)}</div>`}
+        <div class="row2"><button class="btn" type="submit">Cargar gasto</button>${ex.length > 0 && html`<button type="button" class="btn ghost" onClick=${() => setOpen(false)}>Cancelar</button>`}</div>
+      </form>` : html`<button class="btn ghost" onClick=${() => setOpen(true)}>+ Cargar gasto</button>`}
+    ${ex.length > 0 && html`<ul class="exl">${ex.map(e => html`<li key=${e.id}><span><b>${e.concept}</b><small>pagó ${S.name(e.payer_id)} · ${e.split?.length ? 'entre ' + e.split.length : 'entre todos'}</small></span><span class="xa">${money(e.amount)}</span>
+      ${(e.created_by === me || e.payer_id === me) && html`<button class="del" aria-label=${'Borrar gasto ' + e.concept} onClick=${run(() => api.remove('expenses', { id: e.id }))}>✕</button>`}</li>`)}</ul>`}
+    ${st.length > 0 && html`<details class="more"><summary>Pagos hechos (${st.length})</summary><ul class="exl">${st.map(x => html`<li key=${x.id}><span>${S.name(x.from_id)} le pasó a ${S.name(x.to_id)}</span><span class="xa">${money(x.amount)}</span><button class="del" aria-label="Deshacer pago" onClick=${run(() => api.remove('settlements', { id: x.id }))}>✕</button></li>`)}</ul></details>`}
+  </section>`;
 }
 
 function Confirm2({ label, onYes }) {
@@ -688,15 +855,12 @@ function CopaTab({ S }) {
 }
 
 // ---------- GENTE ----------
-function GenteTab({ S, mode, setMode }) {
+function GenteTab({ S }) {
   const me = S.me;
   const pend = S.members.filter(m => m.status === 'pending');
   const act = S.members.filter(m => m.status === 'active').sort((a, b) => a.nick.localeCompare(b.nick));
   const ghosts = S.members.filter(m => m.status === 'ghost').sort((a, b) => a.nick.localeCompare(b.nick));
-  const [alias, setAlias] = useState(me.pay_alias || '');
-  const [snd, setSnd] = useState(sound.on);
   const isAdmin = S.adminId === me.id;
-  const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
   const [edit, setEdit] = useState(null);
   const [kicking, setKicking] = useState(null);
   const isMod = (S.settings.mods || []).some(n => n.toLowerCase() === me.nick.toLowerCase());
@@ -708,19 +872,6 @@ function GenteTab({ S, mode, setMode }) {
       ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
         <p class="hint">${m.self_made ? 'Apodo nuevo.' : 'Reclama un apodo de la lista: fijate que sea él antes de aprobar.'}</p>
         <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
-      <h3 class="sec">Mi perfil</h3>
-      <div class="card form">
-        <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
-        ${edit === me.id ? html`<${AvatarEditor} m=${me} onClose=${() => setEdit(null)} />` : html`<button class="btn ghost" onClick=${() => setEdit(me.id)}>Cambiar avatar</button>`}
-        <label class="lbl" for="al">Alias o CBU (para gastos)</label>
-        <div class="row2"><input id="al" value=${alias} onInput=${e => setAlias(e.target.value)} /><button class="btn ghost" onClick=${run(async () => { await api.update('members', { id: me.id }, { pay_alias: alias || null }); toast('Guardado'); })}>Guardar</button></div>
-        <p class="lbl">Pantalla</p>
-        <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
-        <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
-        <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
-        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
-        <button class="btn ghost" onClick=${logout}>Salir</button>
-      </div>
       <h3 class="sec">Miembros</h3>
       <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}${(S.settings.mods || []).includes(m.nick) ? ' MOD' : ''}</span>
         ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>
@@ -731,6 +882,38 @@ function GenteTab({ S, mode, setMode }) {
         <div class="ghosts">${ghosts.map(g => html`<button class=${'gh ' + (edit === g.id ? 'on' : '')} onClick=${() => setEdit(edit === g.id ? null : g.id)}><${Av} m=${g} /><span>${g.nick}</span></button>`)}</div>
         ${ghosts.some(g => g.id === edit) && html`<${AvatarEditor} m=${S.mem.get(edit)} onClose=${() => setEdit(null)} />`}`}
       <p class="hint">Para sumar a alguien, mandale el link de la app: elige su apodo, pone un PIN y cualquiera lo aprueba acá.</p>
+    </div>`;
+}
+
+// ---------- AJUSTES ----------
+function AjustesTab({ S, mode, setMode }) {
+  const me = S.me;
+  const [alias, setAlias] = useState(me.pay_alias || '');
+  const [snd, setSnd] = useState(sound.on);
+  const [edit, setEdit] = useState(false);
+  const isAdmin = S.adminId === me.id;
+  const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
+  return html`<${Bar} title="Ajustes" sub=${me.nick} />
+    <div class="body">
+      <h3 class="sec">Mi cubero</h3>
+      <div class="card form">
+        <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
+        ${edit ? html`<${AvatarEditor} m=${me} onClose=${() => setEdit(false)} />` : html`<button class="btn ghost" onClick=${() => setEdit(true)}>Cambiar avatar</button>`}
+      </div>
+      <h3 class="sec">Para los gastos</h3>
+      <div class="card form">
+        <label class="lbl" for="al">Mi alias o CBU</label>
+        <div class="row2"><input id="al" value=${alias} placeholder="ej: taladro.mp" onInput=${e => setAlias(e.target.value)} /><button class="btn ghost" onClick=${run(async () => { await api.update('members', { id: me.id }, { pay_alias: alias.trim() || null }); toast('Guardado'); })}>Guardar</button></div>
+        <p class="hint">Aparece cuando alguien te tiene que pasar plata en un cubo.</p>
+      </div>
+      <h3 class="sec">Pantalla y sonido</h3>
+      <div class="card form">
+        <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
+        <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
+        <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
+        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+      </div>
+      <button class="btn ghost" onClick=${logout}>Salir</button>
     </div>`;
 }
 

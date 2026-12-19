@@ -34,3 +34,13 @@ insert into signups (cubo_id, alias) select id, 'voysinbilletera' from cubos whe
 select alias from signups;
 update signups set alias = 'Raaaka' where member_id = me();
 update signups set alias = 'Taladro' where member_id = me(); select alias as propio_apodo_ok from signups;
+\echo '11) Gasto con pagador por defecto y lista del asado'
+select as_user(1); insert into expenses (cubo_id, amount, concept) select id, 12000, 'Carne' from cubos where title='prueba';
+select concept, amount, (payer_id = me()) as pago_yo from expenses;
+insert into shop_items (cubo_id, item, qty) select id, 'Carbón', '2 bolsas' from cubos where title='prueba'; select item, qty from shop_items;
+\echo '12) Raka guarda su mazo; Taladro lo ve pero no lo puede tocar'
+select as_user(4); insert into decks (cube, cards, lands) values ('lsv', '{"Black Lotus","Lightning Bolt"}', '{"R":16}'); select cube, array_length(cards,1) from decks;
+select as_user(1); select count(*) as ve_mazos from decks;
+update decks set cards = '{}' where cube='lsv'; select array_length(cards,1) as sigue_intacto from decks where cube='lsv';
+\echo '13) Sin sesión no se puede echar ni mover vidas (debe fallar)'
+reset role; set role anon; select kick_member(gen_random_uuid());

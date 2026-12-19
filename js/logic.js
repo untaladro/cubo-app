@@ -151,3 +151,58 @@ export function nickClash(nick, nicks, own) {
   const n = normNick(nick); if (!n) return null;
   return nicks.find(x => x && x.toLowerCase() !== String(own || '').toLowerCase() && normNick(x) === n) || null;
 }
+
+// ---------- Gastos ----------
+// Saldo de cada uno (positivo: le deben; negativo: debe) y las transferencias mínimas para saldar.
+// expenses: [{payer_id, amount, split|null}], settlements: [{from_id, to_id, amount}], players: ids anotados.
+export function settle(expenses, settlements, players) {
+  const bal = new Map();
+  const add = (id, v) => bal.set(id, (bal.get(id) || 0) + v);
+  for (const id of players) add(id, 0);
+  for (const e of expenses) {
+    const among = (e.split && e.split.length ? e.split : players).filter(Boolean);
+    if (!among.length) continue;
+    const cents = Math.round(Number(e.amount) * 100), share = Math.floor(cents / among.length);
+    let rest = cents - share * among.length; // los centavos que sobran los absorben los primeros
+    add(e.payer_id, cents);
+    for (const id of among) { add(id, -(share + (rest > 0 ? 1 : 0))); if (rest > 0) rest--; }
+  }
+  for (const s of settlements) { const c = Math.round(Number(s.amount) * 100); add(s.from_id, c); add(s.to_id, -c); }
+  const debt = [...bal].filter(([, v]) => v < 0).map(([id, v]) => ({ id, v: -v })).sort((a, b) => b.v - a.v);
+  const cred = [...bal].filter(([, v]) => v > 0).map(([id, v]) => ({ id, v })).sort((a, b) => b.v - a.v);
+  const transfers = [];
+  let i = 0, j = 0;
+  while (i < debt.length && j < cred.length) {
+    const x = Math.min(debt[i].v, cred[j].v);
+    if (x > 0) transfers.push({ from: debt[i].id, to: cred[j].id, amount: x / 100 });
+    debt[i].v -= x; cred[j].v -= x;
+    if (!debt[i].v) i++; if (!cred[j].v) j++;
+  }
+  return { balance: new Map([...bal].map(([id, v]) => [id, v / 100])), transfers };
+}
+
+// Lista típica de asado según la cantidad de gente.
+export function asadoList(n) {
+  const kg = Math.max(1, Math.round(n * 0.4 * 2) / 2);
+  return [['Carne (asado/vacío)', kg + ' kg'], ['Chorizos', n + ''], ['Morcillas', Math.ceil(n / 2) + ''], ['Pan', Math.ceil(n / 4) + ' kg'],
+    ['Carbón', Math.ceil(n / 5) + ' bolsas'], ['Ensalada', ''], ['Bebida', Math.ceil(n * 0.75) + ' L'], ['Hielo', Math.ceil(n / 6) + ' bolsas']];
+}
+
+// ---------- Pool: mazo ----------
+export const BASICS = [['W', 'Plains', 'Llanura'], ['U', 'Island', 'Isla'], ['B', 'Swamp', 'Pantano'], ['R', 'Mountain', 'Montaña'], ['G', 'Forest', 'Bosque'], ['C', 'Wastes', 'Páramo']];
+const CAT_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
+// Reparte las tierras básicas que faltan para llegar a `target` según los colores de las cartas monocolor.
+export function suggestLands(cards, target = 40) {
+  const spells = cards.filter(c => c.k !== 'Lands').length, nonbasic = cards.length - spells;
+  const want = Math.max(0, Math.min(target - cards.length, 17 - nonbasic)); // ~17 tierras en 40
+  const w = {}; for (const c of cards) { const k = CAT_COLOR[c.k]; if (k) w[k] = (w[k] || 0) + 1; }
+  const tot = Object.values(w).reduce((a, b) => a + b, 0);
+  if (!want) return {};
+  if (!tot) return { C: want };
+  const out = {}, rems = [];
+  let used = 0;
+  for (const [k, v] of Object.entries(w)) { const x = want * v / tot; out[k] = Math.floor(x); used += out[k]; rems.push([k, x - out[k]]); }
+  rems.sort((a, b) => b[1] - a[1]); for (let i = 0; used < want; i++, used++) out[rems[i % rems.length][0]]++;
+  return out;
+}
+export const curve = cards => { const c = [0, 0, 0, 0, 0, 0, 0]; for (const x of cards) if (x.k !== 'Lands') c[Math.min(6, Math.floor(x.v || 0))]++; return c; };

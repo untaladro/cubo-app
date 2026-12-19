@@ -129,10 +129,12 @@ function Login() {
     const p = d === 'del' ? pin.slice(0, -1) : (pin + d).slice(0, 4);
     setPin(p); play('up');
     if (p.length < 4) return;
+    const mine = pref.get('cubo-device', '');
+    if (!pick.claimed && mine && mine.toLowerCase() !== pick.nick.toLowerCase()) { setErr(`Este celu ya es de ${mine}. Cada uno se registra desde su propio celu.`); setPin(''); play('down'); return; }
     if (!pick.claimed && first === null) { setFirst(p); setPin(''); return; }
     if (!pick.claimed && first !== p) { setErr('Los PIN no coinciden. Probá de nuevo.'); setFirst(null); setPin(''); return; }
     setBusy(true);
-    try { await login(pick.nick, p, pick.claimed); play('coin'); location.reload(); return; }
+    try { await login(pick.nick, p, pick.claimed); if (!pick.claimed || !pref.get('cubo-device', '')) pref.set('cubo-device', pick.nick); play('coin'); location.reload(); return; }
     catch (e) { setErr(e.message); setPin(''); play('down'); }
     setBusy(false);
   };
@@ -151,7 +153,10 @@ function Login() {
       ${err && html`<p class="err">${err}</p>`}
       ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<h1 class="sel-t">SELECT YOUR CUBERO</h1><div class="plgrid">${nicks.map((n, i) => html`
         <${Panel} m=${n} i=${i} top=${n.nick} sub=${n.claimed ? 'PRESS START' : 'INSERT COIN'} free=${!n.claimed} onClick=${() => { setPick(n); play('coin'); }} />`)}</div>`}
-      <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase()); setPick(ex || { nick: n, claimed: false }); }}>
+      <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase());
+        const sim = !ex && L.nickClash(n, (nicks || []).map(x => x.nick)); if (sim) { setErr(`"${n}" se parece demasiado a ${sim}. Elegí otro apodo.`); play('down'); return; }
+        if (!L.normNick(n)) { setErr('El apodo tiene que tener letras.'); return; }
+        setPick(ex || { nick: n, claimed: false }); }}>
         <label class="lbl" for="nn">¿No estás en la lista?</label>
         <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => setNewNick(e.target.value)} /><button class="btn" type="submit">Soy nuevo</button></div>
       </form>
@@ -323,8 +328,9 @@ function CuboView({ S, c }) {
   const [banner, setBanner] = useState('');
   useEffect(() => { if (tot > lastNew.current) { const n = S.name(ids[tot - 1]); setBanner(tot === 8 ? `¡${n} se suma! Cubo lleno` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
   const [fan, setFan] = useState(S.alias.get(me) || '');
-  const toggle = run(async () => { if (inList) await api.remove('signups', { cubo_id: c.id, member_id: me }); else { await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null }); } });
-  const saveFan = run(async () => { await api.update('signups', { cubo_id: c.id, member_id: me }, { alias: fan.trim() || null }); toast(fan.trim() ? 'Hoy jugás como ' + fan.trim() : 'Volviste a tu apodo'); play('up'); });
+  const checkFan = () => { const f = fan.trim(); if (!f) return; const sim = L.nickClash(f, S.members.map(m => m.nick), S.me.nick); if (sim) throw new Error(`"${f}" es el apodo de ${sim}: inventá otro nombre.`); };
+  const toggle = run(async () => { if (inList) await api.remove('signups', { cubo_id: c.id, member_id: me }); else { checkFan(); await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null }); } });
+  const saveFan = run(async () => { checkFan(); await api.update('signups', { cubo_id: c.id, member_id: me }, { alias: fan.trim() || null }); toast(fan.trim() ? 'Hoy jugás como ' + fan.trim() : 'Volviste a tu apodo'); play('up'); });
   const vote = run(async (date_id, answer) => { await api.upsert('date_votes', { date_id, member_id: me, answer }); play('up'); });
   const setCubo = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
   const canConfirm = c.status === 'open' && c.day && c.venue_id && tot >= 5;
@@ -633,11 +639,13 @@ function GenteTab({ S, mode, setMode }) {
   const [edit, setEdit] = useState(null);
   const [kicking, setKicking] = useState(null);
   const isMod = (S.settings.mods || []).some(n => n.toLowerCase() === me.nick.toLowerCase());
-  const canKick = m => m.id !== me.id && (m.status === 'pending' || isAdmin || isMod);
+  const modList = (S.settings.mods || []).map(n => n.toLowerCase());
+  const canKick = m => m.id !== me.id && (m.status === 'pending' || isMod || (isAdmin && !modList.includes(m.nick.toLowerCase())));
   const kick = run(async m => { const r = await api.rpc('kick_member', { p_member: m.id }); setKicking(null); play('ko'); toast(r === 'borrado' ? `${m.nick} afuera: apodo borrado` : `${m.nick} afuera: el apodo quedó libre para su dueño`); });
   return html`<${Bar} title="Gente" sub=${act.length + ' en el grupo'} S=${S} />
     <div class="body">
       ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
+        <p class="hint">${m.self_made ? 'Apodo nuevo.' : 'Reclama un apodo de la lista: fijate que sea él antes de aprobar.'}</p>
         <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
       <h3 class="sec">Mi perfil</h3>
       <div class="card form">

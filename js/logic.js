@@ -138,3 +138,16 @@ export function chessLeft(clock, side, now = Date.now()) {
   if (clock?.run && clock.turn === side && clock.since) return Math.max(0, base - (now - clock.since) / 1000);
   return base;
 }
+
+// Apodo normalizado para detectar imitaciones: sin acentos, mayúsculas, símbolos ni letras repetidas,
+// y con los reemplazos típicos (0→o, 1/l→i, 3→e, 4→a, 5→s, 7→t, 8→b, @→a, $→s).
+export function normNick(s) {
+  const map = { 0: 'o', 1: 'i', l: 'i', '|': 'i', '!': 'i', 3: 'e', 4: 'a', '@': 'a', 5: 's', $: 's', 7: 't', 8: 'b' };
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .split('').map(c => map[c] ?? c).join('').replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1');
+}
+// Devuelve el apodo existente que se parece al dado (sin contar el propio), o null.
+export function nickClash(nick, nicks, own) {
+  const n = normNick(nick); if (!n) return null;
+  return nicks.find(x => x && x.toLowerCase() !== String(own || '').toLowerCase() && normNick(x) === n) || null;
+}

@@ -24,3 +24,15 @@ assert.equal(category(5,2),'cupanchito'); assert.equal(category(8,1),'comillas')
 assert.equal(Math.round(chessLeft({a:600,b:600,run:true,turn:'a',since:1000},'a',61000)), 540);
 console.log('ok');
 function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; return {p1,p2,g1:w?2:1,g2:w?1:2}; }
+
+// Imitaciones de apodo
+{
+  const { normNick, nickClash } = await import('../js/logic.js');
+  const seeds = ['Ash','Bachi','Breas','Chori','Gashe','Goma','Gugu','Julito','LR','Luggah','Manu','Maxi','Mora','Pedi','Porter','Raka','Taladro','Teta','Turro'];
+  const ns = seeds.map(normNick); if (new Set(ns).size !== seeds.length) throw new Error('los apodos del grupo chocan entre sí: ' + ns);
+  for (const fake of ['Taladr0', 'TALADROOO', 'Ta-la.dro', 'Tálädro', 'T4l4dr0', 'R@ka', 'raka ', 'Lugah', 'Ch0ri!'])
+    if (!nickClash(fake, seeds)) throw new Error('no detectó imitación: ' + fake);
+  for (const ok of ['Taladrito', 'Rakita', 'voysinbilletera', 'Nacho']) if (nickClash(ok, seeds)) throw new Error('falso positivo: ' + ok);
+  if (nickClash('Taladro', seeds, 'Taladro')) throw new Error('el propio apodo no debería chocar');
+  console.log('apodos ok');
+}

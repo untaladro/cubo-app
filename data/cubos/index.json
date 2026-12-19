@@ -1,0 +1,42 @@
+[
+ {
+  "id": "mtgo-vintage",
+  "name": "MTGO Vintage Cube",
+  "desc": "El cubo oficial de Wizards en MTGO",
+  "updated": "2026-10-13",
+  "count": 540,
+  "source": "https://cubecobra.com/cube/list/modovintage"
+ },
+ {
+  "id": "lsv",
+  "name": "LSVCube",
+  "desc": "El cubo de Luis Scott-Vargas",
+  "updated": "2026-11-29",
+  "count": 515,
+  "source": "https://cubecobra.com/cube/list/LSVCube"
+ },
+ {
+  "id": "wtwlf123",
+  "name": "wtwlf123's Cube",
+  "desc": "Uno de los cubos más viejos y seguidos, 720 cartas",
+  "updated": "2026-11-22",
+  "count": 720,
+  "source": "https://cubecobra.com/cube/list/wtwlf123"
+ },
+ {
+  "id": "alphafrog",
+  "name": "AlphaFrog Vintage Cube",
+  "desc": "Vintage con mucho fetch y dual",
+  "updated": "2025-04-06",
+  "count": 519,
+  "source": "https://cubecobra.com/cube/list/AlphaFrog"
+ },
+ {
+  "id": "pauper",
+  "name": "The Pauper Cube",
+  "desc": "Solo comunes: para contrastar",
+  "updated": "2026-10-30",
+  "count": 450,
+  "source": "https://cubecobra.com/cube/list/thepaupercube"
+ }
+]

@@ -15,7 +15,7 @@ const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
-const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas'];
+const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
 const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
 const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
@@ -85,11 +85,11 @@ function App() {
 
   const [tab, arg] = route.split('/');
   const pend = S.members.filter(m => m.status === 'pending').length;
-  const view = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, copa: CopaTab, gente: GenteTab }[tab] || CuboTab;
+  const view = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, cartas: CartasTab, copa: CopaTab, gente: GenteTab }[tab] || CuboTab;
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
-    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['copa', 'cup', 'Copa'], ['gente', 'people', 'Gente']].map(([r, k, l]) =>
+    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['cartas', 'cube', 'Cartas'], ['copa', 'cup', 'Copa'], ['gente', 'people', 'Gente']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${tab === r || (!view && r === 'cubo') ? 'on' : ''}><${Icon} k=${k} />${l}${r === 'gente' && pend ? html`<b class="dot">${pend}</b>` : ''}</a>`)}</nav>`);
 }
 
@@ -199,6 +199,51 @@ function AvatarEditor({ m, onClose }) {
     ${m.avatar_url && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: null }); onClose(); })}>Sacar la imagen y usar el luchador</button>`}
     <button class="link" onClick=${onClose}>Cerrar</button>
   </div>`;
+}
+
+// ---------- CARTAS ----------
+const CATS = [['White', 'Blanco', '#f4f1e8'], ['Blue', 'Azul', '#21a1d8'], ['Black', 'Negro', '#3a3a3a'], ['Red', 'Rojo', '#e0322b'], ['Green', 'Verde', '#3fa34d'],
+  ['Multicolored', 'Multicolor', '#d9a441'], ['Hybrid', 'Híbrido', '#b59cff'], ['Colorless', 'Incoloro', '#9a9a9a'], ['Lands', 'Tierras', '#8a5a2b']];
+const POWER9 = ['Black Lotus', 'Ancestral Recall', 'Time Walk', 'Timetwister', 'Mox Pearl', 'Mox Sapphire', 'Mox Jet', 'Mox Ruby', 'Mox Emerald'];
+const cardImg = (id, size = 'small') => `https://cards.scryfall.io/${size}/front/${id[0]}/${id[1]}/${id}.jpg`;
+const cubeCache = {};
+const loadJson = u => (cubeCache[u] ||= fetch(u).then(r => { if (!r.ok) throw new Error('No se pudo cargar ' + u); return r.json(); }));
+
+function CartasTab({ arg }) {
+  const [idx, setIdx] = useState(null);
+  const [cube, setCube] = useState(null);
+  const [cat, setCat] = useState('');
+  const [q, setQ] = useState('');
+  const [zoom, setZoom] = useState(null);
+  const sel = arg || pref.get('cubo-cartas', 'mtgo-vintage');
+  useEffect(() => { loadJson('data/cubos/index.json').then(setIdx).catch(e => toast(e.message, true)); }, []);
+  useEffect(() => { setCube(null); setCat(''); setQ(''); pref.set('cubo-cartas', sel); loadJson(`data/cubos/${sel}.json`).then(setCube).catch(e => toast(e.message, true)); }, [sel]);
+  const cards = useMemo(() => {
+    if (!cube) return [];
+    const t = q.trim().toLowerCase();
+    return cube.cards.filter(c => (!cat || c.k === cat) && (!t || c.n.toLowerCase().includes(t) || (c.t || '').toLowerCase().includes(t)))
+      .sort((a, b) => (a.v - b.v) || a.n.localeCompare(b.n));
+  }, [cube, cat, q]);
+  const p9 = cube ? POWER9.map(n => cube.cards.find(c => c.n === n)).filter(Boolean) : [];
+  const counts = cube ? Object.fromEntries(CATS.map(([k]) => [k, cube.cards.filter(c => c.k === k).length])) : {};
+  const card = c => html`<button key=${c.i + c.n} class="mcard" onClick=${() => { setZoom(c); play('up'); }} title=${c.n}><img loading="lazy" src=${cardImg(c.i)} alt=${c.n} width="146" height="204" /></button>`;
+  return html`<${Bar} title="Cartas" sub=${cube ? cube.name : 'Colecciones'} />
+    <div class="body">
+      <div class="chips">${(idx || []).map(x => html`<a class=${'chip ' + (x.id === sel ? 'on' : '')} href=${'#cartas/' + x.id}>${x.name}</a>`)}
+        ${['Cubo Original', 'Cuchori', 'Cubreas'].map(n => html`<span class="chip off" title="Todavía sin lista">${n}</span>`)}</div>
+      ${!cube ? html`<p class="lbl">Cargando cartas…</p>` : html`
+        <div class="card cubeinfo"><p><b>${cube.name}</b> · ${cube.cards.length} cartas</p><p class="mute">${cube.desc}</p>
+          <p class="mute">Actualizado ${fmtDay(cube.updated)} · <a href=${cube.source} target="_blank" rel="noopener">lista en CubeCobra ↗</a> · imágenes de Scryfall</p></div>
+        ${p9.length > 0 && !cat && !q && html`<div class="p9"><p class="p9t">POWER ${p9.length}</p><div class="p9r">${p9.map(c => html`${card(c)}`)}</div></div>`}
+        <div class="cfil">
+          <div class="pips"><button aria-pressed=${!cat} onClick=${() => setCat('')}>Todas</button>${CATS.filter(([k]) => counts[k]).map(([k, l, col]) => html`<button aria-pressed=${cat === k} onClick=${() => setCat(cat === k ? '' : k)} title=${l}><i style=${'background:' + col}></i>${counts[k]}</button>`)}</div>
+          <input type="search" placeholder="Buscar carta o tipo (ej: Mox, Planeswalker)" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Buscar carta" />
+        </div>
+        ${CATS.filter(([k]) => cards.some(c => c.k === k)).map(([k, l, col]) => html`<h3 class="sec csec"><i style=${'background:' + col}></i>${l} · ${cards.filter(c => c.k === k).length}</h3>
+          <div class="mgrid">${cards.filter(c => c.k === k).map(c => html`${card(c)}`)}</div>`)}
+        ${cards.length === 0 && html`<p class="hint">No hay cartas con ese filtro.</p>`}`}
+    </div>
+    ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${cardImg(zoom.i, 'normal')} alt=${zoom.n} /><p><b>${zoom.n}</b></p><p class="mute">${zoom.t} · ${zoom.r || ''}</p><p class="mute">Tocá para cerrar</p></div>`}`;
 }
 
 // ---------- CUBO ----------

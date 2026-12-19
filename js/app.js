@@ -18,7 +18,7 @@ const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats }) => {
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
 const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
-const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} fill-rule=${k === 'gear' || k === 'money' ? 'evenodd' : undefined} /></svg>`;
+const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} fill-rule=${k === 'gear' || k === 'money' || k === 'cal' ? 'evenodd' : undefined} /></svg>`;
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
@@ -59,7 +59,15 @@ function derive(D, userId) {
     ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])]);
   const cupLeader = L.cupRanking([...(D.hist_results || []).filter(h => h.season === year), ...cupFromApp]).filter(r => r.wins)[0] || null;
   const cup = { year, name: season?.name || 'Cucopa', leader: cupLeader };
-  return { ...D, mem, me, settings, cubo, closed, adminId, cup, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
+  const playersOf = id => D.signups.filter(s => s.cubo_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(s => s.member_id);
+  // Gastos que quedaron sin saldar en cubos ya cerrados.
+  const owed = new Map();
+  for (const c of closed) {
+    const ex = (D.expenses || []).filter(x => x.cubo_id === c.id); if (!ex.length) continue;
+    const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), playersOf(c.id), 10);
+    if (r.transfers.length) owed.set(c.id, r);
+  }
+  return { ...D, mem, me, settings, cubo, closed, adminId, cup, playersOf, owed, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -116,14 +124,14 @@ function App() {
 
   const [tab, arg] = route.split('/');
   const pend = S.members.filter(m => m.status === 'pending').length;
-  const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesTab };
+  const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesTab, historial: HistTab };
   const view = VIEWS[tab] || CuboTab;
-  const cur = tab === 'cartas' ? 'pool' : tab === 'partida' ? 'torneo' : VIEWS[tab] ? tab : 'cubo';
+  const cur = { cartas: 'pool', partida: 'torneo', historial: 'cubo' }[tab] || (VIEWS[tab] ? tab : 'cubo');
   barS = { S, pend, cur };
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
-    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['pool', 'cube', 'Pool']].map(([r, k, l]) =>
+    <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'cube', 'Cubo'], ['pool', 'cards', 'Draft']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${l}</a>`)}</nav>`);
 }
 
@@ -356,6 +364,7 @@ function NoCubo({ S }) {
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <p class="ready">PUSH START</p>
       <button class="btn" onClick=${() => { setForm(true); play('coin'); }}>Proponer cubo</button>
+      <${Pasados} S=${S} />
     </div>`;
 }
 
@@ -451,18 +460,20 @@ function CuboView({ S, c }) {
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
     <div class="body">
-      ${jumps([['#torneo', 'Torneo', c.status === 'playing' ? 'en juego' : ''], jAsado, jGastos])}
+      ${jumps([['#torneo', 'Cubo', c.status === 'playing' ? 'en juego' : ''], ...(S.cubo_photos ? [['fotos-' + c.id, 'Fotos', String(S.cubo_photos.filter(p => p.cubo_id === c.id).length || '')]] : []), jAsado, jGastos])}
       <div class="daycard">
         <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>
         <p class="dmeta"><span>${c.collection || 'Colección sin elegir'}</span><span>${c.clock_mode === 'chess' ? 'Ajedrez ' + c.clock_minutes + "' c/u" : 'Rondas de ' + c.clock_minutes + "'"}</span>${c.prize && html`<span>🏆 ${c.prize}</span>`}</p>
         <div class="dplayers" aria-label=${tot + ' jugadores'}>${ids.map(i => html`<span class=${i === me ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>
-        <div class="row2"><a class="btn aslink" href="#torneo">${c.status === 'playing' ? 'Torneo en juego ▶' : 'Ir al torneo ▶'}</a><button class="btn ghost" onClick=${share}>Compartir</button></div>
+        <div class="row2"><a class="btn aslink" href="#torneo">${c.status === 'playing' ? 'Cubo en juego ▶' : 'Arrancar el cubo ▶'}</a><button class="btn ghost" onClick=${share}>Compartir</button></div>
       </div>
+      <${Fotos} S=${S} c=${c} />
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
       <details class="more"><summary>Cambios de último momento (${tot} anotados)</summary>
         <div class="form">${fanBox}<button class="btn ghost" onClick=${toggle}>${inList ? 'Me bajo' : 'Me sumo'}</button>${addOther}</div></details>
       ${settingsBox}
+      <${Pasados} S=${S} />
     </div>`;
 
   // ---- En armado: inscripción, fecha y sede (y ya se puede ir armando el asado).
@@ -501,6 +512,7 @@ function CuboView({ S, c }) {
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
       ${settingsBox}
+      <${Pasados} S=${S} />
     </div>`;
 }
 
@@ -534,11 +546,12 @@ function Asado({ S, c }) {
   </section>`;
 }
 
-function Gastos({ S, c }) {
+function Gastos({ S, c, players: pl }) {
   const me = S.me.id;
   const ex = (S.expenses || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   const st = (S.settlements || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-  const players = S.players.length ? S.players : [me];
+  const base = pl || S.players;
+  const players = base.length ? base : [me];
   const { balance, transfers } = L.settle(ex, st, players, 10);
   const total = ex.reduce((t, e) => t + Number(e.amount), 0);
   const [concept, setConcept] = useState(''), [amount, setAmount] = useState(''), [payer, setPayer] = useState(me);
@@ -580,6 +593,45 @@ function Gastos({ S, c }) {
   </section>`;
 }
 
+// Lo que me deben o debo de cubos cerrados, y el acceso al registro.
+function Pasados({ S }) {
+  const me = S.me.id;
+  let mine = 0; for (const r of S.owed.values()) mine += r.balance.get(me) || 0;
+  const pend = S.owed.size;
+  return html`<section class="dsec">
+    <h3 class="sec">Cubos pasados</h3>
+    ${Math.abs(mine) > 4 && html`<a class=${'mybal aslink ' + (mine > 0 ? 'pos' : 'neg')} href="#historial">${mine > 0 ? `De cubos pasados te deben ${money(mine)}` : `De cubos pasados debés ${money(-mine)}`}</a>`}
+    <a class="btn ghost aslink" href="#historial">Registro de cubos${S.closed.length ? ' (' + S.closed.length + ')' : ''}${pend ? ` · ${pend} con gastos pendientes` : ''}</a>
+  </section>`;
+}
+
+// Registro: cada cubo cerrado con su foto de admin, resultado, fotos del día y gastos por saldar.
+function HistTab({ S, arg }) {
+  const c = arg && S.cubos.find(x => x.id === arg);
+  if (c) {
+    const players = S.playersOf(c.id), adminPh = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin');
+    const venue = S.venues.find(v => v.id === c.venue_id);
+    const drafts = S.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
+    return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
+      <div class="body">
+        <div class="hero">${adminPh ? html`<img class="hph" src=${adminPh.url} alt="Foto del admin" />` : html`<${Av} m=${S.mem.get(c.winner_id)} cls="av56" />`}
+          <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cubo "con comillas"' : 'cupanchito') : ''}</small></div></div>
+        ${drafts.length > 0 && html`<ul class="dlines">${drafts.map(d => html`<li>Draft ${d.n}${d.collection ? ' · ' + d.collection : ''}<b>♛ ${S.name(d.winner_id) || '—'}</b></li>`)}</ul>`}
+        <div class="dplayers">${players.map(i => html`<span class=${i === S.me.id ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b></span>`)}</div>
+        <${Fotos} S=${S} c=${c} title="Fotos" />
+        <${Gastos} S=${S} c=${c} players=${players} />
+      </div>`;
+  }
+  return html`<${Bar} title="Registro de cubos" sub=${S.closed.length === 1 ? "1 cubo jugado en la app" : S.closed.length + " cubos jugados en la app"} chip=${html`<a class="crown" href="#cubo">◀ Volver</a>`} />
+    <div class="body">
+      ${S.closed.length === 0 && html`<p class="hint">Todavía no se cerró ningún cubo en la app. El historial anterior está en la Copa.</p>`}
+      <div class="hlist">${S.closed.map(c => { const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin'), o = S.owed.get(c.id), n = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).length;
+        return html`<a class="hrow" href=${'#historial/' + c.id}>${ph ? html`<img src=${ph.url} alt="" />` : html`<${Av} m=${S.mem.get(c.winner_id)} />`}
+          <span class="hx"><b>${fmtDay(c.day || (c.closed_at || '').slice(0, 10))} · ♛ ${S.mem.get(c.winner_id)?.nick || '—'}</b><small>${c.players || '?'} jugadores · ${n} ${n === 1 ? 'foto' : 'fotos'}</small></span>
+          ${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="hok">✓</span>`}</a>`; })}</div>
+    </div>`;
+}
+
 function Confirm2({ label, onYes }) {
   const [ask, setAsk] = useState(false);
   return ask ? html`<div class="row2"><button class="btn" onClick=${() => { setAsk(false); onYes(); }}>Sí, ${label.toLowerCase()}</button><button class="btn ghost" onClick=${() => setAsk(false)}>No</button></div>`
@@ -613,8 +665,8 @@ function Venues({ S, c, cv, venue, setCubo }) {
 function TorneoTab({ S }) {
   const c = S.cubo;
   const [force, setForce] = useState(false);
-  if (!c) return html`<${Bar} title="Torneo" sub="No hay cubo armado" /><div class="body"><${MyMatch} S=${S} /><a class="btn aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
-  if (c.status === 'open' && !force) return html`<${Bar} title="Torneo" sub="El cubo todavía no está confirmado" />
+  if (!c) return html`<${Bar} title="Cubo" sub="No hay cubo armado" /><div class="body"><${MyMatch} S=${S} /><a class="btn aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
+  if (c.status === 'open' && !force) return html`<${Bar} title="Cubo" sub="El cubo todavía no está confirmado" />
     <div class="body"><${MyMatch} S=${S} /><p>${S.players.length} anotados.</p><button class="btn ghost" onClick=${() => setForce(true)}>Arrancar igual</button><${Tools} /></div>`;
   return html`<${Tourney} S=${S} c=${c} />`;
 }
@@ -649,38 +701,82 @@ function Tourney({ S, c }) {
     play('vs');
   });
 
-  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.collection, cur && `Ronda ${cur.current_round}/${cur.rounds}`, { random: 'azar', seat: 'por asiento', elo: 'por Elo' }[cur?.pairing_mode]].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
+  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Cubo'} sub=${[c.collection, cur && `Ronda ${cur.current_round}/${cur.rounds}`, { random: 'azar', seat: 'por asiento', elo: 'por Elo' }[cur?.pairing_mode]].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
     <div class="body">
       <${MyMatch} S=${S} c=${c} />
       ${done.map(d => html`<div class="card"><b>Draft ${d.n}</b> — ganó <b class="win">${nick(d.winner_id)}</b></div>`)}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
         ${!final && done.length >= 2 && (() => { const ws = [...new Set(done.map(d => d.winner_id))];
-          return ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó los dos drafts: es ganador directo y suma una final.</p><button class="btn" onClick=${() => closeCubo(ws[0], ws[0])}>Cerrar cubo</button></div>`
+          return ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó los dos drafts: es ganador directo y suma una final.</p><${CloseCubo} S=${S} c=${c} label="Cerrar cubo" onClose=${() => closeCubo(ws[0], ws[0])} /></div>`
             : html`<button class="btn" onClick=${createFinal}>Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}</button>`; })()}
         ${final && html`<h3 class="sec">Final del cubo</h3><${MatchRow} S=${S} m=${final} />
-          ${final.winner_id && html`<button class="btn" onClick=${() => closeCubo(final.winner_id, final.winner_id === final.p1 ? final.p2 : final.p1)}>Cerrar cubo: gana ${nick(final.winner_id)}</button>`}`}
+          ${final.winner_id && signed(final) && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(final.winner_id)} onClose=${() => closeCubo(final.winner_id, final.winner_id === final.p1 ? final.p2 : final.p1)} />`}`}
         ${!final && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
           <label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].map(n => html`<option value=${n}>${n}</option>`)}</select>
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
           <button class="btn" onClick=${startDraft}>Sortear y arrancar</button></div>`}
-        ${done.length === 1 && !final && html`<${Confirm2} label=${`Cerrar cubo con un solo draft (gana ${nick(done[0].winner_id)})`} onYes=${() => closeCubo(done[0].winner_id, null)} />`}`}
+        ${done.length === 1 && !final && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
       <${Tools} />
     </div>`;
+}
+
+// Para cerrar el cubo (y pasar el adminato) hace falta la foto del nuevo admin.
+function CloseCubo({ S, c, label, onClose }) {
+  if (S.cubo_photos == null) return html`<button class="btn" onClick=${onClose}>${label}</button>`;
+  const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin');
+  if (!ph) return html`<div class="card adminph"><p><b>Antes de cerrar: la foto del nuevo admin</b></p>
+    <p class="hint">La de siempre, con el ganador al final. Queda en el registro del cubo y en la Copa.</p>
+    <${PhotoUp} S=${S} c=${c} kind="admin" label="📷 Subir foto del nuevo admin" /></div>`;
+  return html`<div class="adminok"><img src=${ph.url} alt="Foto del nuevo admin" /><button class="btn" onClick=${onClose}>${label}</button></div>`;
+}
+
+// Subir fotos al cubo: las achica a 1600 px para que suban rápido.
+function PhotoUp({ S, c, kind = 'dia', label = '📷 Subir fotos' }) {
+  const [busy, setBusy] = useState(0);
+  const up = run(async e => {
+    const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/')); e.target.value = '';
+    if (!files.length) return;
+    setBusy(files.length);
+    try { for (const f of files) { const url = await api.uploadPhoto(c.id, await shrink(f, 1600)); await api.insert('cubo_photos', { cubo_id: c.id, url, kind }); setBusy(b => b - 1); } }
+    finally { setBusy(0); }
+    play('coin'); toast(kind === 'admin' ? '¡Foto del admin guardada!' : files.length === 1 ? 'Foto subida' : files.length + ' fotos subidas');
+  });
+  const id = 'ph-' + kind + '-' + c.id;
+  return html`<label class=${'btn ' + (kind === 'admin' ? '' : 'ghost ') + 'aslink'} for=${id} aria-disabled=${busy > 0}>${busy ? `Subiendo… (${busy})` : label}</label>
+    <input id=${id} type="file" accept="image/*" multiple=${kind !== 'admin'} hidden disabled=${busy > 0} onChange=${up} />`;
+}
+
+// Galería de fotos de un cubo (la del admin primero).
+function Fotos({ S, c, title = 'Fotos del día' }) {
+  if (S.cubo_photos == null) return null;
+  const me = S.me.id;
+  const ps = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).sort((a, b) => (a.kind === 'admin' ? -1 : 0) - (b.kind === 'admin' ? -1 : 0) || (a.created_at || '').localeCompare(b.created_at || ''));
+  const [zoom, setZoom] = useState(null);
+  return html`<section class="dsec" aria-labelledby=${'fotos-' + c.id}>
+    <h3 class="sec" id=${'fotos-' + c.id}>📷 ${title} ${ps.length > 0 && html`<span class="mute">· ${ps.length}</span>`}</h3>
+    ${ps.length > 0 ? html`<div class="pgrid">${ps.map(p => html`<button class=${'ph ' + p.kind} onClick=${() => setZoom(p)} aria-label=${p.kind === 'admin' ? 'Foto del admin' : 'Foto'}><img loading="lazy" src=${p.url} alt="" />${p.kind === 'admin' && html`<b>♛ ADMIN</b>`}</button>`)}</div>`
+      : html`<p class="hint">La foto de antes de arrancar a draftear y las que vayan sacando: todas quedan acá.</p>`}
+    <${PhotoUp} S=${S} c=${c} />
+    ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${zoom.url} alt="" /><p class="mute">${zoom.kind === 'admin' ? '♛ Foto del admin · ' : ''}subió ${S.name(zoom.uploaded_by) || '—'}</p>
+      ${zoom.uploaded_by === me && html`<button class="link" onClick=${run(async e => { e.stopPropagation(); await api.remove('cubo_photos', { id: zoom.id }); setZoom(null); })}>Borrar foto</button>`}<p class="mute">Tocá para cerrar</p></div>`}
+  </section>`;
 }
 
 // Tu partida en juego, arriba de todo en Torneo: un toque y abre el contador a pantalla completa.
 function MyMatch({ S, c }) {
   const me = S.me.id;
-  const m = S.matches.filter(x => x.p2 && x.g1 == null && (x.p1 === me || x.p2 === me) && (!c || x.cubo_id === c.id))
-    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+  const mine = x => x.p2 && (x.p1 === me || x.p2 === me) && (!c || x.cubo_id === c.id);
+  const toSign = S.matches.find(x => mine(x) && x.g1 != null && !signed(x));
+  if (toSign) return html`<div class="mymatch sigcard"><span class="mmt">FIRMÁ EL RESULTADO</span><${Sign} S=${S} m=${toSign} /></div>`;
+  const m = S.matches.filter(x => mine(x) && x.g1 == null).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
   if (!m) return null;
-  const mine = m.p1 === me ? 'a' : 'b', opp = mine === 'a' ? m.p2 : m.p1, lv = m.live || {};
+  const side = m.p1 === me ? 'a' : 'b', opp = side === 'a' ? m.p2 : m.p1, lv = m.live || {};
   const life = k => lv['l' + k] ?? 20;
   return html`<a class="mymatch" href=${'#partida/' + m.id}>
     <span class="mmt">${m.is_final ? 'FINAL' : 'TU PARTIDA · RONDA ' + m.round}</span>
-    <span class="mmv"><span class="mmp"><${Av} m=${S.me} /><b>${life(mine)}</b></span><i>VS</i><span class="mmp"><b>${life(mine === 'a' ? 'b' : 'a')}</b><${Av} m=${S.mem.get(opp)} /></span></span>
-    <span class="mmn">${S.name(opp)} · games ${lv['g' + mine] || 0}-${lv['g' + (mine === 'a' ? 'b' : 'a')] || 0}</span>
+    <span class="mmv"><span class="mmp"><${Av} m=${S.me} /><b>${life(side)}</b></span><i>VS</i><span class="mmp"><b>${life(side === 'a' ? 'b' : 'a')}</b><${Av} m=${S.mem.get(opp)} /></span></span>
+    <span class="mmn">${S.name(opp)} · games ${lv['g' + side] || 0}-${lv['g' + (side === 'a' ? 'b' : 'a')] || 0}</span>
     <span class="mmgo">Abrir partida ▶</span></a>`;
 }
 
@@ -692,7 +788,8 @@ function useNow(ms = 1000) { const [n, setN] = useState(Date.now()); useEffect((
 function DraftView({ S, c, d, matches, players }) {
   const now = useNow();
   const round = matches.filter(m => m.round === d.current_round);
-  const allIn = round.length && round.every(m => m.winner_id || (m.g1 != null && m.g2 != null));
+  const allIn = round.length && round.every(signed);
+  const missing = round.filter(m => m.g1 != null && !signed(m));
   const table = L.standings(players, matches.filter(m => m.g1 != null || !m.p2));
   const left = c.clock_minutes * 60 - (now - Date.parse(d.round_started_at)) / 1000;
   const nextRound = run(async () => {
@@ -709,6 +806,7 @@ function DraftView({ S, c, d, matches, players }) {
     ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${(d.seats || []).map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
     <p class="hint">Sorteo #${round[0]?.seed || '----'}</p>
+    ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
     ${allIn && (d.current_round < d.rounds ? html`<button class="btn" onClick=${nextRound}>Sortear ronda ${d.current_round + 1}</button>`
       : html`<button class="btn" onClick=${closeDraft}>Cerrar draft: gana ${S.name(table[0]?.id)}</button>`)}
     <h3 class="sec">Standings</h3>
@@ -727,7 +825,35 @@ function MatchRow({ S, m }) {
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
     ${(!reported || edit) ? html`<div class="scores">${SCORES.map(s => html`<button onClick=${() => { report(s); setEdit(false); }}>${s[0]}-${s[1]}</button>`)}</div>`
-      : html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
+      : html`<${Sign} S=${S} m=${m} /><button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
+}
+
+// Una partida vale cuando la firman los dos (los byes y quienes no tienen la app firman solos).
+const signed = m => !m.p2 || (m.g1 != null && (m.p1_ok === undefined || (m.p1_ok && m.p2_ok)));
+const isModOf = S => (S.settings.mods || []).some(n => n.toLowerCase() === S.me.nick.toLowerCase());
+
+// El papelito: quién firmó, y botones para firmar en tu celu, con el PIN del rival en este mismo celu,
+// o (Admin del cubo / moderador) por alguien que no puede.
+function Sign({ S, m }) {
+  const me = S.me.id;
+  const [pinFor, setPinFor] = useState(null), [pin, setPin] = useState('');
+  if (m.g1 == null || !m.p2 || m.p1_ok === undefined) return null;
+  const boss = S.adminId === me || isModOf(S);
+  const self = run(async () => { await api.rpc('sign_match', { p_match: m.id }); play('ding'); toast('Firmaste ' + m.g1 + '-' + m.g2); });
+  const withPin = run(async e => { e.preventDefault(); await api.signWithPin(m.id, S.mem.get(pinFor), pin.trim()); toast('Firmó ' + S.name(pinFor)); setPinFor(null); setPin(''); play('ding'); });
+  const force = run(async id => { await api.rpc('sign_match', { p_match: m.id, p_member: id }); toast('Firmado por ' + S.name(id)); });
+  const sides = [[m.p1, m.p1_ok], [m.p2, m.p2_ok]];
+  return html`<div class=${'sign ' + (signed(m) ? 'done' : '')}>
+    <p class="sgt">${signed(m) ? `✓ Firmada ${m.g1}-${m.g2}` : `Resultado ${m.g1}-${m.g2}: falta firmar`}</p>
+    <div class="sgs">${sides.map(([id, ok]) => html`<span class=${'sg ' + (ok ? 'ok' : '')}><${Av} m=${S.mem.get(id)} />${ok ? '✓' : '✍'} ${S.name(id)}</span>`)}</div>
+    ${!signed(m) && html`<div class="sgb">${sides.filter(([, ok]) => !ok).map(([id]) => id === me
+      ? html`<button class="btn small" onClick=${self}>Firmo ${m.g1}-${m.g2}</button>`
+      : html`<button class="btn ghost small" onClick=${() => { setPinFor(pinFor === id ? null : id); setPin(''); }}>Firma ${S.name(id)} acá con su PIN</button>
+        ${boss && html`<button class="link small" onClick=${() => force(id)}>Firmar por ${S.name(id)}</button>`}`)}</div>`}
+    ${pinFor && html`<form class="pinrow" onSubmit=${withPin}><label class="lbl" for=${'pin-' + m.id}>PIN de ${S.name(pinFor)}</label>
+      <input id=${'pin-' + m.id} type="password" inputmode="numeric" autocomplete="off" maxlength="8" value=${pin} onInput=${e => setPin(e.target.value)} />
+      <button class="btn small" type="submit" disabled=${pin.trim().length < 4}>Firmar</button></form>`}
+  </div>`;
 }
 
 // ---------- PARTIDA ----------
@@ -786,7 +912,7 @@ function Live({ S, m, c }) {
   const rleft = draft ? (c.clock_minutes * 60 - (now - Date.parse(draft.round_started_at)) / 1000) : null;
   const games = [val('ga'), val('gb')];
   const giveGame = run(async s => { await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
-  const report = run(async () => { const [g1, g2] = games; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado'); location.hash = 'torneo'; });
+  const report = run(async () => { const [g1, g2] = games; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
 
   const mine = m.p1 === me || m.p2 === me;
   const low = m.p1 === me ? 'a' : 'b', high = low === 'a' ? 'b' : 'a';
@@ -888,6 +1014,8 @@ function CopaTab({ S }) {
       ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
       <div class="key"><span><i></i>Cubo</span><span><i class="q"></i>Con comillas o cupanchito</span><span><i class="f"></i>Final</span></div>
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
+      ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
+        return adm.length > 0 && html`<h3 class="sec">Admins del ${y}</h3><div class="pgrid">${adm.map(([c, p]) => html`<a class="ph admin" href=${'#historial/' + c.id}><img loading="lazy" src=${p.url} alt=${'Admin ' + (S.mem.get(c.winner_id)?.nick || '')} /><b>♛ ${S.mem.get(c.winner_id)?.nick || ''} · ${fmtDay(c.day)}</b></a>`)}</div>`; })()}
     </div>`;
 }
 

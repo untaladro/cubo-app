@@ -5,23 +5,23 @@
   const uid = () => crypto.randomUUID();
   const now = () => new Date().toISOString();
   const load = () => JSON.parse(localStorage.getItem(K) || 'null');
-  const nicks = ['Ash','Breas','Chori','Gashe','LR','Luggah','Manu','Raka','Taladro','Turro'];
+  const nicks = ['Ash','Bachi','Breas','Chino','Chori','LR','Luggah','Manu','Mardia','Raka','Taladro','Turro'];
   let db = load() || {
     users: [], session: null,
     t: {
       members: nicks.map(n => ({ id: uid(), user_id: null, nick: n, status: 'ghost', avatar_url: null, pay_alias: null, created_at: now() })),
       venues: [], seasons: [{ year: 2026, name: 'IRUCUP', prize: 'Llaverito' }, { year: 2025, name: 'IORIOCUP', prize: null }],
       cubos: [], cubo_dates: [], date_votes: [], cubo_venues: [], signups: [], drafts: [], matches: [],
-      shop_items: [], expenses: [], settlements: [], decks: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
+      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
     },
   };
   if (!load()) {
     const id = n => db.t.members.find(m => m.nick === n).id;
-    db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Gashe', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
+    db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Ash', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
   const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'] };
-  const handlers = [];
+  const handlers = [], files = {};
   const emit = (table, eventType, nw, old) => setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
   const defaults = (t, r) => {
@@ -33,7 +33,8 @@
     if (t === 'cubo_venues') d.state = d.state || 'proposed';
     if (['shop_items', 'expenses', 'settlements'].includes(t)) Object.assign(d, { created_at: d.created_at || now(), created_by: d.created_by || meId(), ...(t === 'expenses' ? { payer_id: d.payer_id || meId() } : {}), ...(t === 'shop_items' ? { done: !!d.done } : {}) });
     if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
-    if (t === 'matches') Object.assign(d, { live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, updated_at: now() });
+    if (t === 'matches') Object.assign(d, { live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, p1_ok: false, p2_ok: false, updated_at: now() });
+    if (t === 'cubo_photos') Object.assign(d, { kind: d.kind || 'dia', uploaded_by: d.uploaded_by || meId(), created_at: now() });
     if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0 });
     return d;
   };
@@ -61,7 +62,9 @@
         save(); return { select: () => res([r]) };
       },
       update(patch) {
-        return { match(m) { const out = []; db.t[t] = db.t[t].map(r => { if (!match(r, m)) return r; const n = { ...r, ...patch, ...(t === 'matches' ? { updated_at: now() } : {}) }; out.push(n); emit(t, 'UPDATE', n, r); return n; }); save(); return { select: () => res(out) }; } };
+        return { match(m) { try { const out = []; db.t[t] = db.t[t].map(r => { if (!match(r, m)) return r; const n = { ...r, ...patch, ...(t === 'matches' ? { updated_at: now() } : {}) };
+          if (t === 'matches') { if (n.g1 !== r.g1 || n.g2 !== r.g2) { const ok = p => !p || p === meId() || !db.t.members.find(x => x.id === p)?.user_id; n.p1_ok = ok(n.p1); n.p2_ok = ok(n.p2); } else { n.p1_ok = r.p1_ok; n.p2_ok = r.p2_ok; } }
+          if (t === 'cubos' && n.status === 'closed' && r.status !== 'closed' && !db.t.cubo_photos.some(p => p.cubo_id === r.id && p.kind === 'admin')) throw new Error('Falta la foto del nuevo admin para cerrar el cubo'); out.push(n); emit(t, 'UPDATE', n, r); return n; }); save(); return { select: () => res(out) }; } catch (e) { return { select: () => err(e.message) }; } } };
       },
       delete() {
         return { match(m) { const gone = db.t[t].filter(r => match(r, m)); db.t[t] = db.t[t].filter(r => !match(r, m)); save(); gone.forEach(r => emit(t, 'DELETE', {}, r)); return res(null); } };
@@ -108,6 +111,19 @@
       m.live = { ...m.live, [a.p_key]: fn === 'live_add' ? (m.live[a.p_key] ?? (['la','lb'].includes(a.p_key) ? 20 : 0)) + a.p_delta : a.p_value };
       m.updated_at = now(); save(); emit('matches', 'UPDATE', { ...m }, old); return res(m.live);
     }
+    if (fn === 'sign_match') {
+      const m = db.t.matches.find(x => x.id === a.p_match); if (!m) return err('No existe esa partida');
+      const who = a.p_member || meId(), me = meId();
+      if (who !== me) {
+        const t = M.find(x => x.id === who), u = db.users.find(x => x.id === t?.user_id);
+        const mod = (db.t.settings.find(x => x.key === 'mods')?.value || []).includes(M.find(x => x.id === me)?.nick);
+        if (a.p_pass != null) { if (!u || u.password !== a.p_pass) return err('PIN incorrecto'); }
+        else if (!mod) return err('Tiene que firmar el otro jugador (o un admin/mod)');
+      }
+      const old = { ...m };
+      if (who === m.p1) m.p1_ok = true; else if (who === m.p2) m.p2_ok = true; else return err('No jugaste esta partida');
+      save(); emit('matches', 'UPDATE', { ...m }, old); return res(true);
+    }
     return err('rpc desconocida ' + fn);
   }
 
@@ -116,7 +132,10 @@
       auth, from, rpc,
       channel: () => { const ch = { on(_e, f, cb) { handlers.push({ table: f.table, cb }); return ch; }, subscribe(st) { st && setTimeout(() => st('SUBSCRIBED'), 0); return ch; } }; return ch; },
       removeChannel() {},
-      storage: { from: () => ({ upload: () => res({}), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
+      storage: { from: () => ({
+        async upload(path, blob) { files[path] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); return { data: { path }, error: null }; },
+        getPublicUrl: path => ({ data: { publicUrl: files[path] || '' } }),
+      }) },
     }),
   };
   window.__fakeDb = () => db;

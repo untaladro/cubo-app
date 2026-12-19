@@ -35,14 +35,16 @@ export async function login(nick, pin, claimed) {
 export const logout = () => sb.auth.signOut();
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
   const out = {};
   res.forEach((r, i) => { if (r.error && !OPTIONAL.has(TABLES[i])) throw r.error; out[TABLES[i]] = r.data || []; });
+  // Sin la migración de firmas y fotos la app sigue andando como antes (null = no disponible).
+  if (res[TABLES.indexOf('cubo_photos')].error) out.cubo_photos = null;
   return out;
 }
 
@@ -75,6 +77,15 @@ export const api = {
   upsert: (t, row, onConflict) => q(sb.from(t).upsert(row, onConflict ? { onConflict } : undefined).select()),
   remove: (t, match) => q(sb.from(t).delete().match(match)),
   rpc: (fn, args) => q(sb.rpc(fn, args)),
+  // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
+  signWithPin: (matchId, member, pin) => q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) })),
+  async uploadPhoto(cuboId, file) {
+    const ext = file.type === 'image/png' ? 'png' : 'jpg';
+    const path = `${cuboId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const { error } = await sb.storage.from('fotos').upload(path, file, { contentType: file.type });
+    if (error) throw new Error(error.message);
+    return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
+  },
   async uploadAvatar(memberId, file) {
     const ext = (file.name.split('.').pop() || 'png').toLowerCase();
     const path = `${memberId}-${Date.now()}.${ext}`;

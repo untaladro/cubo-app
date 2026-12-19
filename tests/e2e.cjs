@@ -6,13 +6,14 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const OUT = process.argv[2] || '/tmp';
 
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg==', 'base64');
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await p.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await p.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
@@ -31,7 +32,7 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('button:has-text("Proponer cubo")'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
       await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForTimeout(300);
-      for (const n of ['Raka', 'Gashe', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
+      for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
         if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
         await p.selectOption('select[aria-label=Jugador]', { label: n }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
       }
@@ -50,27 +51,39 @@ const OUT = process.argv[2] || '/tmp';
       await shot('04c-dia');
     });
     await step('pool', async () => {
-      await p.click('.tabs a:has-text("Pool")'); await p.waitForSelector('.mgrid', { timeout: 8000 });
+      await p.click('.tabs a:has-text("Draft")'); await p.waitForSelector('.mgrid', { timeout: 8000 });
       await p.click('button:has-text("Mi mazo")'); for (let i = 0; i < 3; i++) await p.click(`.mgrid .mcard >> nth=${i}`);
       await p.click('button[aria-label="Una Montaña más"]'); await p.waitForTimeout(900);
       const d = await p.evaluate(() => window.__fakeDb().t.decks[0]);
       if (!d || d.cards.length !== 3 || d.lands.R !== 1) throw new Error('mazo no guardado: ' + JSON.stringify(d));
-      await shot('04d-mazo'); await p.click('.tabs a:has-text("Cubo")');
+      await shot('04d-mazo'); await p.click('.tabs a:has-text("iasejuega")');
     });
+    let badPin = false;
+    const signAll = async () => {
+      let b;
+      while ((b = await p.$('.sgb button:has-text("Firmo")'))) { await b.click(); await p.waitForTimeout(150); }
+      while ((b = await p.$('.sgb button:has-text("con su PIN")'))) {
+        await b.click(); await p.fill('.pinrow input', badPin ? '5555' : '9999'); await p.click('.pinrow button[type=submit]'); await p.waitForTimeout(250);
+        if (!badPin) { if (!(await p.isVisible('.pinrow'))) throw new Error('un PIN incorrecto no debería firmar'); badPin = true; await shot('08b-firma'); await p.fill('.pinrow input', '5555'); await p.click('.pinrow button[type=submit]'); await p.waitForTimeout(250); }
+      }
+    };
+    const scoreRound = async pick => { let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); } await signAll(); };
     const playDraft = async pick => {
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(800); await closeOverlay();
       for (let r = 1; r <= 3; r++) {
-        let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); }
+        await scoreRound(pick);
         const nx = await p.$('button:has-text("Sortear ronda")'); if (nx) { await nx.click(); await p.waitForTimeout(500); await closeOverlay(); }
       }
       await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
     };
     await step('draft1', async () => {
-      await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
+      await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', password: 'cubo-5555-chori' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
+      await p.reload(); await p.waitForSelector('.tabs');
+      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(250);
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
       if ((await p.locator('.tabs a').count()) !== 3) throw new Error('la barra debería tener 3 pestañas');
       await shot('06a-mi-partida'); await p.click('.mymatch'); await p.waitForTimeout(400);
-      if (!(await p.getAttribute('.tabs a:has-text("Torneo")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
+      if (!(await p.getAttribute('.tabs a:has-text("Cubo")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
       if (await p.locator('.pside.top').count()) throw new Error('por defecto no debería estar dado vuelta');
       for (let i = 0; i < 3; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
       await p.click('.pside:not(.opp) .pb >> nth=1');
@@ -82,9 +95,9 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('.ctl button[aria-label^="Cambiar a cada uno"]'); await p.waitForSelector('.pside.opp');
       await p.click('.ctl button[aria-label="Tirar d20"]'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
       await p.click('.rbar button[aria-label="Cerrar"]'); await p.waitForTimeout(300); await shot('08-partida');
-      await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
+      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
-        let btns; while ((btns = await p.$$('.scores button')).length) { await btns[0].click(); await p.waitForTimeout(100); }
+        await scoreRound(() => 0);
         const nx = await p.$('button:has-text("Sortear ronda")'); if (nx) { await nx.click(); await p.waitForTimeout(500); await closeOverlay(); }
       }
       await shot('09-standings');
@@ -95,8 +108,14 @@ const OUT = process.argv[2] || '/tmp';
       await shot('10-drafts');
       const fin = await p.$('button:has-text("Jugar la final")');
       if (fin) { await fin.click(); await p.waitForTimeout(500); await closeOverlay(); await p.click('.scores button >> nth=1'); await p.waitForTimeout(250); }
+      await signAll();
+      if (await p.isVisible('button:has-text("Cerrar cubo")')) throw new Error('sin foto del admin no debería poder cerrar');
+      await p.setInputFiles('input[id^="ph-admin-"]', { name: 'admin.png', mimeType: 'image/png', buffer: PNG }); await p.waitForSelector('.adminok img', { timeout: 5000 });
       await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(1200); await shot('11-win');
       await closeOverlay(); await p.click('.barico a[aria-label="Copa anual"]'); await p.waitForTimeout(300); await shot('12-copa');
+      if (!(await p.locator('.pgrid .ph.admin').count())) throw new Error('la Copa debería mostrar la foto del admin');
+      await p.click('.pgrid .ph.admin'); await p.waitForSelector('.hero img.hph'); await shot('12b-registro');
+      await p.click('a.crown:has-text("Registro")'); await p.waitForSelector('.hrow', { timeout: 3000 }); await shot('12c-lista');
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');
       await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForTimeout(300);
       await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
@@ -107,11 +126,12 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('.gh >> nth=0'); await p.waitForTimeout(200); await shot('13c-fantasmas');
       const kicked = await p.evaluate(async () => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Raka'); m.user_id = 'intruso'; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); return m.id; });
       await p.reload(); await p.waitForSelector('.tabs');
-      await p.click('.tabs a:has-text("Cubo")'); await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);
+      await p.click('.tabs a:has-text("iasejuega")'); await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);
       await p.click('.st:has-text("Raka") .kick'); await p.click('button:text-is("Sí, echarlo")'); await p.waitForTimeout(400); await shot('13d-echado');
       const after = await p.evaluate(id => window.__fakeDb().t.members.find(x => x.id === id), kicked);
       if (after.user_id || after.status !== 'ghost') throw new Error('kick no liberó el apodo');
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
+      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
+      await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
   } catch {}
   console.log(errs.length ? errs.join('\n') : 'ok');

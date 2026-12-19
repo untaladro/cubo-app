@@ -68,7 +68,9 @@ const OUT = process.argv[2] || '/tmp';
     await step('draft1', async () => {
       await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(400);
+      if ((await p.locator('.tabs a').count()) !== 3) throw new Error('la barra debería tener 3 pestañas');
+      await shot('06a-mi-partida'); await p.click('.mymatch'); await p.waitForTimeout(400);
+      if (!(await p.getAttribute('.tabs a:has-text("Torneo")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
       if (await p.locator('.pside.top').count()) throw new Error('por defecto no debería estar dado vuelta');
       for (let i = 0; i < 3; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
       await p.click('.pside:not(.opp) .pb >> nth=1');

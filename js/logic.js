@@ -197,11 +197,26 @@ export function asadoList(n) {
 // ---------- Pool: mazo ----------
 export const BASICS = [['W', 'Plains', 'Llanura'], ['U', 'Island', 'Isla'], ['B', 'Swamp', 'Pantano'], ['R', 'Mountain', 'Montaña'], ['G', 'Forest', 'Bosque'], ['C', 'Wastes', 'Páramo']];
 const CAT_COLOR = { White: 'W', Blue: 'U', Black: 'B', Red: 'R', Green: 'G' };
-// Reparte las tierras básicas que faltan para llegar a `target` según los colores de las cartas monocolor.
+// Símbolos de color de un costo de maná: "{1}{W}{W/U}{B/P}" → {W:1.5, U:.5, B:1}.
+export function pips(m) {
+  const out = {};
+  for (const [, sym] of String(m || '').matchAll(/\{([^}]+)\}/g)) {
+    const cols = sym.split('/').filter(x => 'WUBRG'.includes(x));
+    for (const x of cols) out[x] = (out[x] || 0) + 1 / cols.length;
+  }
+  return out;
+}
+// Reparte las tierras básicas (~17 en 40) según los símbolos de maná de los hechizos.
+// Si una carta no trae costo, usa su color general.
 export function suggestLands(cards, target = 40) {
-  const spells = cards.filter(c => c.k !== 'Lands').length, nonbasic = cards.length - spells;
-  const want = Math.max(0, Math.min(target - cards.length, 17 - nonbasic)); // ~17 tierras en 40
-  const w = {}; for (const c of cards) { const k = CAT_COLOR[c.k]; if (k) w[k] = (w[k] || 0) + 1; }
+  const nonbasic = cards.filter(c => c.k === 'Lands' || /Land/.test(c.t || '')).length;
+  const want = Math.max(0, Math.min(target - cards.length, 17 - nonbasic));
+  const w = {};
+  for (const c of cards) {
+    if (c.k === 'Lands' || /Land/.test(c.t || '')) continue;
+    const p = c.m != null ? pips(c.m) : (CAT_COLOR[c.k] ? { [CAT_COLOR[c.k]]: 1 } : {});
+    for (const [k, v] of Object.entries(p)) w[k] = (w[k] || 0) + v;
+  }
   const tot = Object.values(w).reduce((a, b) => a + b, 0);
   if (!want) return {};
   if (!tot) return { C: want };
@@ -209,6 +224,7 @@ export function suggestLands(cards, target = 40) {
   let used = 0;
   for (const [k, v] of Object.entries(w)) { const x = want * v / tot; out[k] = Math.floor(x); used += out[k]; rems.push([k, x - out[k]]); }
   rems.sort((a, b) => b[1] - a[1]); for (let i = 0; used < want; i++, used++) out[rems[i % rems.length][0]]++;
+  for (const k of Object.keys(out)) if (!out[k]) delete out[k];
   return out;
 }
 export const curve = cards => { const c = [0, 0, 0, 0, 0, 0, 0]; for (const x of cards) if (x.k !== 'Lands') c[Math.min(6, Math.floor(x.v || 0))]++; return c; };

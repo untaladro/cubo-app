@@ -118,12 +118,12 @@ function App() {
   const pend = S.members.filter(m => m.status === 'pending').length;
   const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesTab };
   const view = VIEWS[tab] || CuboTab;
-  const cur = tab === 'cartas' ? 'pool' : VIEWS[tab] ? tab : 'cubo';
+  const cur = tab === 'cartas' ? 'pool' : tab === 'partida' ? 'torneo' : VIEWS[tab] ? tab : 'cubo';
   barS = { S, pend, cur };
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
-    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['pool', 'cube', 'Pool']].map(([r, k, l]) =>
+    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['pool', 'cube', 'Pool']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${l}</a>`)}</nav>`);
 }
 
@@ -315,7 +315,7 @@ function PoolTab({ S, arg }) {
             <div class="lst"><button aria-label=${'Una ' + es + ' menos'} onClick=${() => setLand(k, -1)}>−</button><b>${deck.lands[k] || 0}</b><button aria-label=${'Una ' + es + ' más'} onClick=${() => setLand(k, 1)}>+</button></div></div>`)}</div>
           <div class="row2"><button class="btn ghost small" onClick=${() => { change({ ...deck, lands: L.suggestLands(picked) }); play('coin'); }}>Sugerir básicas</button><button class="btn ghost small" disabled=${!total} onClick=${exportTxt}>Copiar lista</button></div>
           ${picked.length ? groups.map(([g, f]) => { const xs = picked.filter(f); return xs.length > 0 && html`<p class="lbl">${g} · ${xs.length}</p>
-            <div class="dlist">${xs.sort((a, b) => a.v - b.v).map(c => html`<button class="dli" onClick=${() => togglePick(c)} aria-label=${'Sacar ' + c.n}><span class="cmc">${c.v}</span>${c.n}<i>✕</i></button>`)}</div>`; })
+            <div class="dlist">${xs.sort((a, b) => a.v - b.v).map(c => html`<button class="dli" onClick=${() => togglePick(c)} aria-label=${'Sacar ' + c.n}>${c.n}<${Mana} m=${c.m} v=${c.v} /><i>✕</i></button>`)}</div>`; })
             : html`<p class="hint">Tocá las cartas de abajo para sumarlas a tu mazo. Las tierras del cubo (duales, fetch) también se eligen tocándolas; las básicas, con los botones.</p>`}
           ${total > 0 && html`<${Confirm2} label="Vaciar mazo" onYes=${() => change({ cards: [], lands: {} })} />`}
         </div>` : html`<div class="card cubeinfo"><p><b>${cube.name}</b> · ${cube.cards.length} cartas</p><p class="mute">${cube.desc}</p>
@@ -331,6 +331,14 @@ function PoolTab({ S, arg }) {
     </div>
     ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${cardImg(zoom.i, 'normal')} alt=${zoom.n} /><p><b>${zoom.n}</b></p><p class="mute">${zoom.t} · ${zoom.r || ''}</p><p class="mute">Tocá para cerrar</p></div>`}`;
 }
+
+// Costo de maná con circulitos de color: "{2}{U}{R/G}".
+const Mana = ({ m, v }) => {
+  const syms = [...String(m || '').matchAll(/\{([^}]+)\}/g)].map(x => x[1]);
+  if (!syms.length) return m === '' ? null : html`<span class="mana-c"><i class="ms mC">${v ?? 0}</i></span>`;
+  return html`<span class="mana-c" aria-label=${'Costo ' + m}>${syms.map(x => { const cols = x.split('/').filter(y => 'WUBRG'.includes(y));
+    return html`<i class=${'ms ' + (cols.length > 1 ? 'mH' : cols.length ? 'm' + cols[0] : 'mC')} style=${cols.length > 1 ? `--h1:var(--m${cols[0]});--h2:var(--m${cols[1]})` : undefined}>${cols.length ? (x.includes('P') ? 'φ' : '') : x}</i>`; })}</span>`;
+};
 
 // ---------- CUBO ----------
 function CuboTab({ S }) {
@@ -605,9 +613,9 @@ function Venues({ S, c, cv, venue, setCubo }) {
 function TorneoTab({ S }) {
   const c = S.cubo;
   const [force, setForce] = useState(false);
-  if (!c) return html`<${Bar} title="Torneo" sub="No hay cubo armado" S=${S} /><div class="body center"><a class="btn aslink" href="#cubo">Proponer cubo</a></div>`;
-  if (c.status === 'open' && !force) return html`<${Bar} title="Torneo" sub="El cubo todavía no está confirmado" S=${S} />
-    <div class="body center"><p>${S.players.length} anotados.</p><button class="btn ghost" onClick=${() => setForce(true)}>Arrancar igual</button></div>`;
+  if (!c) return html`<${Bar} title="Torneo" sub="No hay cubo armado" /><div class="body"><${MyMatch} S=${S} /><a class="btn aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
+  if (c.status === 'open' && !force) return html`<${Bar} title="Torneo" sub="El cubo todavía no está confirmado" />
+    <div class="body"><${MyMatch} S=${S} /><p>${S.players.length} anotados.</p><button class="btn ghost" onClick=${() => setForce(true)}>Arrancar igual</button><${Tools} /></div>`;
   return html`<${Tourney} S=${S} c=${c} />`;
 }
 
@@ -643,6 +651,7 @@ function Tourney({ S, c }) {
 
   return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.collection, cur && `Ronda ${cur.current_round}/${cur.rounds}`, { random: 'azar', seat: 'por asiento', elo: 'por Elo' }[cur?.pairing_mode]].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
     <div class="body">
+      <${MyMatch} S=${S} c=${c} />
       ${done.map(d => html`<div class="card"><b>Draft ${d.n}</b> — ganó <b class="win">${nick(d.winner_id)}</b></div>`)}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
         ${!final && done.length >= 2 && (() => { const ws = [...new Set(done.map(d => d.winner_id))];
@@ -656,8 +665,27 @@ function Tourney({ S, c }) {
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
           <button class="btn" onClick=${startDraft}>Sortear y arrancar</button></div>`}
         ${done.length === 1 && !final && html`<${Confirm2} label=${`Cerrar cubo con un solo draft (gana ${nick(done[0].winner_id)})`} onYes=${() => closeCubo(done[0].winner_id, null)} />`}`}
+      <${Tools} />
     </div>`;
 }
+
+// Tu partida en juego, arriba de todo en Torneo: un toque y abre el contador a pantalla completa.
+function MyMatch({ S, c }) {
+  const me = S.me.id;
+  const m = S.matches.filter(x => x.p2 && x.g1 == null && (x.p1 === me || x.p2 === me) && (!c || x.cubo_id === c.id))
+    .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
+  if (!m) return null;
+  const mine = m.p1 === me ? 'a' : 'b', opp = mine === 'a' ? m.p2 : m.p1, lv = m.live || {};
+  const life = k => lv['l' + k] ?? 20;
+  return html`<a class="mymatch" href=${'#partida/' + m.id}>
+    <span class="mmt">${m.is_final ? 'FINAL' : 'TU PARTIDA · RONDA ' + m.round}</span>
+    <span class="mmv"><span class="mmp"><${Av} m=${S.me} /><b>${life(mine)}</b></span><i>VS</i><span class="mmp"><b>${life(mine === 'a' ? 'b' : 'a')}</b><${Av} m=${S.mem.get(opp)} /></span></span>
+    <span class="mmn">${S.name(opp)} · games ${lv['g' + mine] || 0}-${lv['g' + (mine === 'a' ? 'b' : 'a')] || 0}</span>
+    <span class="mmgo">Abrir partida ▶</span></a>`;
+}
+
+// Dados y moneda siempre a mano en Torneo (en la partida están en la botonera).
+const Tools = () => html`<details class="more tools"><summary>Dados y moneda</summary><${Dice} inline /></details>`;
 
 function useNow(ms = 1000) { const [n, setN] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setN(Date.now()), ms); return () => clearInterval(i); }, [ms]); return n; }
 
@@ -698,7 +726,7 @@ function MatchRow({ S, m }) {
       <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
-    ${(!reported || edit) ? html`<div class="scores">${SCORES.map(s => html`<button onClick=${() => { report(s); setEdit(false); }}>${s[0]}-${s[1]}</button>`)}${mine && html`<a class="aslink" href=${'#partida/' + m.id}>Partida ▶</a>`}</div>`
+    ${(!reported || edit) ? html`<div class="scores">${SCORES.map(s => html`<button onClick=${() => { report(s); setEdit(false); }}>${s[0]}-${s[1]}</button>`)}</div>`
       : html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
 }
 

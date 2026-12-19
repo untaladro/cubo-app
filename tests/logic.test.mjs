@@ -75,5 +75,9 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (R.transfers.some(t => t.amount !== 8330) || R.balance.get('a') !== 16660) throw new Error('redondeo mal ' + JSON.stringify(R.transfers));
   const R2 = L.settle([{ payer_id: 'a', amount: 25000 }], R.transfers.map(t => ({ from_id: t.from, to_id: t.to, amount: t.amount })), ['a', 'b', 'c'], 10);
   if (R2.transfers.length || [...R2.balance.values()].some(v => v)) throw new Error('quedan restos de centavos tras pagar redondeado');
+  const pp = L.pips('{1}{W}{W/U}{B/P}');
+  if (pp.W !== 1.5 || pp.U !== .5 || pp.B !== 1) throw new Error('pips mal ' + JSON.stringify(pp));
+  const mix = L.suggestLands([...Array(20).fill({ k: 'Multicolored', v: 2, m: '{U}{R}', t: 'Instant' }), { k: 'Lands', t: 'Land', v: 0 }, { k: 'Lands', t: 'Land', v: 0 }]);
+  if (mix.U + mix.R !== 15 || Math.abs(mix.U - mix.R) > 1) throw new Error('multicolor mal ' + JSON.stringify(mix));
   console.log('gastos y mazo ok');
 }

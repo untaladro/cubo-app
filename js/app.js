@@ -114,7 +114,7 @@ function Login() {
     if (!pick.claimed && first === null) { setFirst(p); setPin(''); return; }
     if (!pick.claimed && first !== p) { setErr('Los PIN no coinciden. Probá de nuevo.'); setFirst(null); setPin(''); return; }
     setBusy(true);
-    try { await login(pick.nick, p, pick.claimed); play('coin'); }
+    try { await login(pick.nick, p, pick.claimed); play('coin'); location.reload(); return; }
     catch (e) { setErr(e.message); setPin(''); play('down'); }
     setBusy(false);
   };

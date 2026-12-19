@@ -1,4 +1,2 @@
-// Datos públicos del proyecto de Supabase (Project Settings > API).
-// La clave anon/publishable es pública por diseño: la seguridad la dan las reglas de la base.
-export const SUPABASE_URL = '';
-export const SUPABASE_KEY = '';
+export const SUPABASE_URL = 'https://adezgrzimwbwcecuekkt.supabase.co';
+export const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFkZXpncnppbXdid2NlY3Vla2t0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3MDgxMTgsImV4cCI6MjExMzI4NDExOH0.KEahepuw-dv04fkyqoD3Sm2VstiCbJyOIn01MlKfI8U';

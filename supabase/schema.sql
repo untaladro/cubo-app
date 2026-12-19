@@ -210,7 +210,7 @@ create trigger matches_touch before update on matches for each row execute funct
 do $$
 declare t text;
 begin
-  foreach t in array array['members','cubos','cubo_dates','date_votes','cubo_venues','signups','drafts','matches','settings'] loop
+  foreach t in array array['members','cubos','cubo_dates','date_votes','cubo_venues','signups','drafts','matches','settings','venues','seasons'] loop
     begin
       execute format('alter publication supabase_realtime add table %I', t);
     exception when duplicate_object then null;

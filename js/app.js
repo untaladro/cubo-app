@@ -631,10 +631,14 @@ function GenteTab({ S, mode, setMode }) {
   const isAdmin = S.adminId === me.id;
   const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
   const [edit, setEdit] = useState(null);
+  const [kicking, setKicking] = useState(null);
+  const isMod = (S.settings.mods || []).some(n => n.toLowerCase() === me.nick.toLowerCase());
+  const canKick = m => m.id !== me.id && (m.status === 'pending' || isAdmin || isMod);
+  const kick = run(async m => { const r = await api.rpc('kick_member', { p_member: m.id }); setKicking(null); play('ko'); toast(r === 'borrado' ? `${m.nick} afuera: apodo borrado` : `${m.nick} afuera: el apodo quedó libre para su dueño`); });
   return html`<${Bar} title="Gente" sub=${act.length + ' en el grupo'} S=${S} />
     <div class="body">
       ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
-        <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'inactive' }))}>Rechazar</button></div></div>`)}`}
+        <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
       <h3 class="sec">Mi perfil</h3>
       <div class="card form">
         <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
@@ -649,7 +653,11 @@ function GenteTab({ S, mode, setMode }) {
         <button class="btn ghost" onClick=${logout}>Salir</button>
       </div>
       <h3 class="sec">Miembros</h3>
-      <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}</span></div>`)}</div>
+      <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}${(S.settings.mods || []).includes(m.nick) ? ' MOD' : ''}</span>
+        ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>
+        ${kicking === m.id && html`<div class="card kickc"><p>¿Echar a <b>${m.nick}</b>? Se borra su usuario y el apodo queda libre, con su cubero, para que lo reclame el verdadero dueño con su PIN.</p>
+          <div class="row2"><button class="btn" onClick=${() => kick(m)}>Sí, echarlo</button><button class="btn ghost" onClick=${() => setKicking(null)}>No</button></div></div>`}`)}</div>
+      ${(isAdmin || isMod) ? html`<p class="hint">Como ${isAdmin ? 'Admin del cubo' : 'moderador'} podés echar a cualquiera que se haya agarrado un apodo ajeno.</p>` : html`<p class="hint">Si alguien se agarró tu apodo, avisale al Admin del cubo o a un moderador: lo echan y el apodo vuelve a quedar libre.</p>`}
       ${ghosts.length > 0 && html`<h3 class="sec">Del historial, todavía sin entrar</h3><p class="hint">Tocá uno para armarle el cubero hasta que entre.</p>
         <div class="ghosts">${ghosts.map(g => html`<button class=${'gh ' + (edit === g.id ? 'on' : '')} onClick=${() => setEdit(edit === g.id ? null : g.id)}><${Av} m=${g} /><span>${g.nick}</span></button>`)}</div>
         ${ghosts.some(g => g.id === edit) && html`<${AvatarEditor} m=${S.mem.get(edit)} onClose=${() => setEdit(null)} />`}`}

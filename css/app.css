@@ -466,3 +466,5 @@ div.pl{cursor:default}
 @keyframes pscol{50%{color:#fff}}
 .pl.free .plps{color:#7fe3ff}
 .plps{position:relative;z-index:3}
+.st .kick{margin-left:auto;color:var(--a1);font-size:13px}
+.kickc{margin:4px 0 8px}

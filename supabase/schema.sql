@@ -16,6 +16,7 @@ create table if not exists members (
   created_at timestamptz not null default now()
 );
 create unique index if not exists members_nick_ci on members (lower(nick));
+alter table members add column if not exists self_made boolean not null default false;
 
 create or replace function me() returns uuid
 language sql stable security definer set search_path = public as $$
@@ -44,8 +45,8 @@ begin
     update members set user_id = auth.uid(), status = case when first then 'active' else 'pending' end
       where id = m.id returning * into m;
   else
-    insert into members (user_id, nick, status)
-      values (auth.uid(), trim(p_nick), case when first then 'active' else 'pending' end)
+    insert into members (user_id, nick, status, self_made)
+      values (auth.uid(), trim(p_nick), case when first then 'active' else 'pending' end, true)
       returning * into m;
   end if;
   return m;
@@ -289,3 +290,38 @@ end $$;
 
 insert into settings (key, value) values ('theme', '"arcade"'), ('admin_nick', '"Raka"')
 on conflict (key) do nothing;
+
+-- Echar a alguien y liberar su apodo: borra su usuario, el apodo queda LIBRE (o se borra si era trucho y sin datos).
+-- Pendientes: cualquier activo. Activos: solo el Admin del cubo o un moderador (settings 'mods').
+create or replace function kick_member(p_member uuid) returns text
+language plpgsql security definer set search_path = public, auth as $$
+declare t members; caller members; admin_id uuid; is_mod boolean;
+begin
+  select * into caller from members where user_id = auth.uid();
+  if caller.id is null or caller.status <> 'active' then raise exception 'Solo un miembro activo puede echar'; end if;
+  select * into t from members where id = p_member;
+  if t.id is null then raise exception 'No existe ese miembro'; end if;
+  if t.id = caller.id then raise exception 'No te podés echar a vos mismo'; end if;
+  if t.status = 'active' then
+    select coalesce(
+      (select winner_id from cubos where status = 'closed' and winner_id is not null order by closed_at desc nulls last limit 1),
+      (select m.id from members m where lower(m.nick) = lower((select value #>> '{}' from settings where key = 'admin_nick')))) into admin_id;
+    select exists(select 1 from settings, jsonb_array_elements_text(value) n where key = 'mods' and lower(n) = lower(caller.nick)) into is_mod;
+    if caller.id is distinct from admin_id and not is_mod then raise exception 'A un miembro activo solo lo puede echar el Admin del cubo o un moderador'; end if;
+  end if;
+  perform set_config('cubo.claim', '1', true);
+  if t.user_id is not null then delete from auth.users where id = t.user_id; end if;
+  if t.self_made then
+    begin
+      delete from members where id = t.id;
+      return 'borrado';
+    exception when foreign_key_violation then null;
+    end;
+  end if;
+  update members set user_id = null, status = 'ghost', approved_by = null where id = t.id;
+  return 'liberado';
+end $$;
+grant execute on function kick_member(uuid) to authenticated;
+
+insert into settings (key, value) values ('mods', '["Taladro"]') on conflict (key) do nothing;
+

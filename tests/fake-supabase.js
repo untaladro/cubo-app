@@ -87,13 +87,18 @@
   function rpc(fn, a) {
     const M = db.t.members;
     if (fn === 'public_nicks') return res(M.filter(m => m.status !== 'inactive').map(m => ({ nick: m.nick, claimed: !!m.user_id, status: m.status, avatar_url: m.avatar_url, avatar: m.avatar })));
+    if (fn === 'kick_member') {
+      const t = M.find(x => x.id === a.p_member); if (!t) return err('No existe ese miembro');
+      if (t.self_made) { db.t.members = M.filter(x => x !== t); save(); emit('members', 'DELETE', {}, t); return res('borrado'); }
+      const old = { ...t }; Object.assign(t, { user_id: null, status: 'ghost' }); save(); emit('members', 'UPDATE', { ...t }, old); return res('liberado');
+    }
     if (fn === 'claim_member') {
       const u = db.session?.user.id; if (!u) return err('no autenticado');
       let m = M.find(x => x.user_id === u); if (m) return res(m);
       const first = !M.some(x => x.status === 'active' && x.user_id);
       m = M.find(x => x.nick.toLowerCase() === a.p_nick.trim().toLowerCase());
       if (m) { if (m.user_id) return err('Ese apodo ya tiene dueño'); const old = { ...m }; m.user_id = u; m.status = first ? 'active' : 'pending'; emit('members', 'UPDATE', m, old); }
-      else { m = defaults('members', { user_id: u, nick: a.p_nick.trim(), status: first ? 'active' : 'pending' }); M.push(m); emit('members', 'INSERT', m, {}); }
+      else { m = defaults('members', { user_id: u, nick: a.p_nick.trim(), status: first ? 'active' : 'pending', self_made: true }); M.push(m); emit('members', 'INSERT', m, {}); }
       save(); return res(m);
     }
     if (fn === 'live_add' || fn === 'live_set') {
@@ -113,4 +118,5 @@
     }),
   };
   window.__fakeDb = () => db;
+  window.__fakeKey = K;
 })();

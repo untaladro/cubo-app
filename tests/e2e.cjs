@@ -77,6 +77,12 @@ const OUT = process.argv[2] || '/tmp';
       await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
       await p.click('button:text-is("Guardar cubero")'); await p.waitForTimeout(300);
       await p.click('.gh >> nth=0'); await p.waitForTimeout(200); await shot('13c-fantasmas');
+      const kicked = await p.evaluate(async () => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Raka'); m.user_id = 'intruso'; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); return m.id; });
+      await p.reload(); await p.waitForSelector('.tabs');
+      await p.click('.tabs a:has-text("Cubo")'); await p.click('.tabs a:has-text("Gente")'); await p.waitForTimeout(300);
+      await p.click('.st:has-text("Raka") .kick'); await p.click('button:text-is("Sí, echarlo")'); await p.waitForTimeout(400); await shot('13d-echado');
+      const after = await p.evaluate(id => window.__fakeDb().t.members.find(x => x.id === id), kicked);
+      if (after.user_id || after.status !== 'ghost') throw new Error('kick no liberó el apodo');
       await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
     });
   } catch {}

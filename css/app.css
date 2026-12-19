@@ -767,3 +767,11 @@ a.mybal{display:block;text-decoration:none}
 .dlines li{display:flex;justify-content:space-between;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
 .dlines li:last-child{border-bottom:0}
 .dlines b{color:var(--a2)}
+
+/* fechas y sedes: quitar, vencidas */
+.vfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.vfoot .rm{color:var(--mute);margin-left:auto}
+.rmq{margin-left:auto;font-size:.85em}
+.card.vote.gone{opacity:.55}
+.warn{background:rgba(255,80,80,.12);border:var(--bw) solid var(--a1);border-radius:var(--r);padding:8px 10px;margin:6px 0}
+.hrow.cx{opacity:.7}

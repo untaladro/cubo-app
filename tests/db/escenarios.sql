@@ -61,3 +61,36 @@ insert into cubo_photos (cubo_id, url, kind) select id, 'https://x/y.jpg', 'admi
 update cubos set status = 'closed' where title='prueba'; select status from cubos where title='prueba';
 \echo '19) Miembros: Gashe y Mora fuera, Chino y Mardia adentro'
 reset role; select string_agg(nick, ',' order by nick) from members where nick in ('Gashe','Mora','Ash','Breas','Chino','Mardia');
+\echo '20) Un solo cubo activo: el segundo a la vez debe fallar'
+set role authenticated; select as_user(1); insert into cubos (title) values ('p2');
+insert into cubos (title) values ('p3');
+\echo '21) Fecha pasada y fecha repetida (deben fallar); dos fechas buenas'
+insert into cubo_dates (cubo_id, day) select id, current_date - 3 from cubos where title='p2';
+insert into cubo_dates (cubo_id, day) select id, current_date + 7 from cubos where title='p2';
+insert into cubo_dates (cubo_id, day) select id, current_date + 7 from cubos where title='p2';
+insert into cubo_dates (cubo_id, day) select id, current_date + 9 from cubos where title='p2';
+select count(*) as fechas, bool_and(proposed_by = me()) as con_dueno from cubo_dates where cubo_id = (select id from cubos where title='p2');
+\echo '22) Elegir una fecha que no está propuesta (debe fallar); elegir +7 y quitarla: vuelve a votación'
+update cubos set day = current_date + 30 where title='p2';
+update cubos set day = current_date + 7 where title='p2';
+delete from cubo_dates where day = current_date + 7; select day is null as volvio_a_votar from cubos where title='p2';
+\echo '23) Confirmar sin sede (debe fallar)'
+update cubos set day = current_date + 9 where title='p2'; update cubos set status = 'confirmed' where title='p2';
+\echo '24) Elegir sede no disponible (debe fallar); disponible sí; confirmar'
+insert into venues (name) values ('Casa test'); insert into cubo_venues (cubo_id, venue_id) select c.id, v.id from cubos c, venues v where c.title='p2' and v.name='Casa test';
+update cubos set venue_id = (select id from venues where name='Casa test') where title='p2';
+update cubo_venues set state = 'available'; update cubos set venue_id = (select id from venues where name='Casa test') where title='p2';
+update cubos set status = 'confirmed' where title='p2'; select status from cubos where title='p2';
+\echo '25) Confirmado: quitar la fecha elegida (debe fallar)'
+delete from cubo_dates where day = current_date + 9;
+\echo '26) El dueño avisa que no está disponible: sin sede y de vuelta en armado'
+update cubo_venues set state = 'unavailable'; select status, venue_id is null as sin_sede from cubos where title='p2';
+\echo '27) Cancelado: no deja proponer fechas; reactivarlo funciona'
+update cubos set status = 'cancelled' where title='p2';
+insert into cubo_dates (cubo_id, day) select id, current_date + 12 from cubos where title='p2';
+update cubos set status = 'open' where title='p2'; select status from cubos where title='p2';
+\echo '28) Al cerrar quedan solo las fechas jugadas'
+insert into cubo_dates (cubo_id, day) select id, current_date + 12 from cubos where title='p2';
+update cubo_venues set state = 'available'; update cubos set venue_id = (select id from venues where name='Casa test') where title='p2';
+insert into cubo_photos (cubo_id, url, kind) select id, 'https://x/z.jpg', 'admin' from cubos where title='p2';
+update cubos set status = 'closed' where title='p2'; select count(*) as fechas_que_quedan from cubo_dates where cubo_id = (select id from cubos where title='p2');

@@ -26,7 +26,7 @@ export async function login(nick, pin, claimed) {
     if (error && /registered|exists/i.test(error.message)) {
       ({ error } = await sb.auth.signInWithPassword({ email: email(nick), password: pass(nick, pin) }));
     }
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(nice(error.message));
   }
   const { error } = await sb.rpc('claim_member', { p_nick: nick });
   if (error) throw new Error(error.message);
@@ -65,6 +65,10 @@ export function subscribe(onChange, onStatus = () => {}) {
   return () => sb.removeChannel(ch);
 }
 
+// Errores de la base en castellano para la gente.
+const nice = m => /un_cubo_activo/.test(m) ? 'Ya hay otro cubo armándose: recargá la página para verlo'
+  : /cubo_dates_cubo_id_day_key/.test(m) ? 'Esa fecha ya está propuesta'
+  : /Failed to fetch|NetworkError|Load failed/.test(m) ? 'Sin conexión: probá de nuevo en un rato' : m;
 async function q(p) {
   const { data, error } = await p;
   if (error) throw new Error(error.message);

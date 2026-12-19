@@ -30,7 +30,8 @@
     if (['cubos', 'signups', 'drafts', 'matches', 'venues', 'members'].includes(t) && !d.created_at) d.created_at = now();
     if (t === 'cubos') Object.assign(d, { status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
     if (['signups', 'date_votes'].includes(t) && !d.member_id) d.member_id = meId();
-    if (t === 'cubo_venues') d.state = d.state || 'proposed';
+    if (t === 'cubo_venues') Object.assign(d, { state: d.state || 'proposed', proposed_by: d.proposed_by || meId() });
+    if (t === 'cubo_dates') d.proposed_by = d.proposed_by || meId();
     if (['shop_items', 'expenses', 'settlements'].includes(t)) Object.assign(d, { created_at: d.created_at || now(), created_by: d.created_by || meId(), ...(t === 'expenses' ? { payer_id: d.payer_id || meId() } : {}), ...(t === 'shop_items' ? { done: !!d.done } : {}) });
     if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
     if (t === 'matches') Object.assign(d, { live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, p1_ok: false, p2_ok: false, updated_at: now() });
@@ -67,7 +68,11 @@
           if (t === 'cubos' && n.status === 'closed' && r.status !== 'closed' && !db.t.cubo_photos.some(p => p.cubo_id === r.id && p.kind === 'admin')) throw new Error('Falta la foto del nuevo admin para cerrar el cubo'); out.push(n); emit(t, 'UPDATE', n, r); return n; }); save(); return { select: () => res(out) }; } catch (e) { return { select: () => err(e.message) }; } } };
       },
       delete() {
-        return { match(m) { const gone = db.t[t].filter(r => match(r, m)); db.t[t] = db.t[t].filter(r => !match(r, m)); save(); gone.forEach(r => emit(t, 'DELETE', {}, r)); return res(null); } };
+        return { match(m) { const gone = db.t[t].filter(r => match(r, m)); db.t[t] = db.t[t].filter(r => !match(r, m));
+          // Igual que los triggers: si se quita la fecha o la sede elegida, el cubo en armado la suelta.
+          for (const r of gone) for (const c of db.t.cubos) if (c.id === r.cubo_id && c.status === 'open' && ((t === 'cubo_dates' && c.day === r.day) || (t === 'cubo_venues' && c.venue_id === r.venue_id))) {
+            const old = { ...c }; if (t === 'cubo_dates') c.day = null; else c.venue_id = null; emit('cubos', 'UPDATE', { ...c }, old); }
+          save(); gone.forEach(r => emit(t, 'DELETE', {}, r)); return res(null); } };
       },
     };
   }

@@ -23,6 +23,7 @@ const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
@@ -43,6 +44,7 @@ function derive(D, userId) {
   const byNew = (a, b) => (b.created_at || '').localeCompare(a.created_at || '');
   const cubo = D.cubos.filter(c => ['open', 'confirmed', 'playing'].includes(c.status)).sort(byNew)[0] || null;
   const closed = D.cubos.filter(c => c.status === 'closed').sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
+  const cancelled = D.cubos.filter(c => c.status === 'cancelled').sort(byNew);
   const adminId = closed[0]?.winner_id || D.members.find(m => m.nick.toLowerCase() === String(settings.admin_nick || '').toLowerCase())?.id;
   const signups = cubo ? D.signups.filter(s => s.cubo_id === cubo.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
   const stats = new Map();
@@ -62,12 +64,12 @@ function derive(D, userId) {
   const playersOf = id => D.signups.filter(s => s.cubo_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(s => s.member_id);
   // Gastos que quedaron sin saldar en cubos ya cerrados.
   const owed = new Map();
-  for (const c of closed) {
+  for (const c of [...closed, ...cancelled]) {
     const ex = (D.expenses || []).filter(x => x.cubo_id === c.id); if (!ex.length) continue;
     const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), playersOf(c.id), 10);
     if (r.transfers.length) owed.set(c.id, r);
   }
-  return { ...D, mem, me, settings, cubo, closed, adminId, cup, playersOf, owed, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
+  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -380,18 +382,23 @@ function NewCubo({ S, onDone }) {
   const setRow = (i, k, v) => setDates(dates.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const save = run(async e => {
     e.preventDefault();
-    const ds = dates.filter(d => d.day).filter((d, i, a) => a.findIndex(x => x.day === d.day && x.time === d.time) === i);
+    const ds = dates.filter(d => d.day);
     if (!ds.length) throw new Error('Poné al menos una fecha');
+    const past = ds.find(d => d.day < today()); if (past) throw new Error(`El ${fmtDay(past.day)} ya pasó`);
+    const dup = ds.find((d, i) => ds.findIndex(x => x.day === d.day) !== i); if (dup) throw new Error(`Pusiste dos veces el ${fmtDay(dup.day)}: dejá una sola con su hora`);
     const one = ds.length === 1 ? ds[0] : null;
-    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, day: one ? one.day : null });
-    await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
-    await api.insert('signups', { cubo_id: cubo.id });
+    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null });
+    try {
+      await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
+      if (one) await api.update('cubos', { id: cubo.id }, { day: one.day });
+      await api.insert('signups', { cubo_id: cubo.id });
+    } catch (e) { await api.remove('cubos', { id: cubo.id }).catch(() => {}); throw e; }
     play('full'); toast('Cubo propuesto. ¡A compartirlo en el grupo!'); onDone();
   });
   return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas con su horario" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
     <form class="body form" onSubmit=${save}>
       <p class="lbl">Fechas posibles y hora de arranque</p>
-      ${dates.map((d, i) => html`<div class="dtrow"><input type="date" aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
+      ${dates.map((d, i) => html`<div class="dtrow"><input type="date" min=${today()} aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
         <input type="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
@@ -430,7 +437,14 @@ function CuboView({ S, c }) {
   const [other, setOther] = useState('');
   const notIn = S.members.filter(m => m.status !== 'inactive' && !ids.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick));
   const [nd, setNd] = useState({ day: '', time: c.start_time || '16:00' });
-  const addDate = run(async e => { e.preventDefault(); if (!nd.day) return; await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
+  const boss = S.adminId === me || isModOf(S) || c.created_by === me;
+  const [rmDate, setRmDate] = useState(null);
+  const delDate = run(async d => { await api.remove('cubo_dates', { id: d.id }); setRmDate(null); toast(`Se quitó el ${fmtDay(d.day)}`); });
+  const pastDay = c.day && c.day < today();
+  const addDate = run(async e => { e.preventDefault(); if (!nd.day) return;
+    if (nd.day < today()) throw new Error('Esa fecha ya pasó');
+    if (dates.some(d => d.day === nd.day)) throw new Error(`El ${fmtDay(nd.day)} ya está propuesto`);
+    await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
   const day = c.status !== 'open';
   // Accesos rápidos a las secciones de la pantalla, con un dato de cada una.
   const exC = (S.expenses || []).filter(x => x.cubo_id === c.id), shC = (S.shop_items || []).filter(x => x.cubo_id === c.id);
@@ -497,17 +511,23 @@ function CuboView({ S, c }) {
       ${addOther}
 
       <h3 class="sec" id="sec-fecha">Fecha y hora</h3>
-      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}${dates.length > 1 && html`<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button>`}</div>`
-        : html`${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
-          return html`<div class="card vote"><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás</span></div>
-            <div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
-            <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(d.id, k)}>${l}</button>`)}</div>
-            <button class="link" onClick=${() => { setCubo({ day: d.day, start_time: d.start_time || c.start_time }); play('ding'); }}>Elegir esta fecha</button></div>`; })}
-          <details class="more"><summary>Proponer otra fecha</summary>
-            <form class="dtrow" onSubmit=${addDate}><input type="date" aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><input type="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
+      ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en Ajustes del cubo.</p>`}
+      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button></div>`
+        : html`${dates.length === 0 && html`<p class="hint">No quedó ninguna fecha propuesta: proponé una abajo.</p>`}
+          ${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
+          const gone = d.day < today(), canRm = gone || boss || d.proposed_by === me;
+          return html`<div class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás`}</span></div>
+            ${!gone && html`<div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
+            <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(d.id, k)}>${l}</button>`)}</div>`}
+            <div class="vfoot">${!gone && html`<button class="link" onClick=${() => { setCubo({ day: d.day, start_time: d.start_time || c.start_time }); play('ding'); }}>Elegir esta fecha</button>`}
+              ${canRm && (rmDate === d.id
+                ? html`<span class="rmq">${vs.length ? `¿Quitarla? Se pierden ${vs.length} ${vs.length === 1 ? 'voto' : 'votos'}` : '¿Quitarla?'} <button class="link" onClick=${() => delDate(d)}>Sí</button> <button class="link" onClick=${() => setRmDate(null)}>No</button></span>`
+                : html`<button class="link rm" aria-label=${'Quitar la fecha ' + fmtDay(d.day)} onClick=${() => setRmDate(d.id)}>Quitar</button>`)}</div></div>`; })}
+          <details class="more" open=${dates.length === 0}><summary>Proponer otra fecha</summary>
+            <form class="dtrow" onSubmit=${addDate}><input type="date" min=${today()} aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><input type="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
 
       <h3 class="sec" id="sec-sede">Sede</h3>
-      <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} />
+      <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
 
       ${canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
       ${!canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
@@ -615,6 +635,13 @@ function HistTab({ S, arg }) {
     const players = S.playersOf(c.id), adminPh = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin');
     const venue = S.venues.find(v => v.id === c.venue_id);
     const drafts = S.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
+    const revive = run(async () => { await api.update('cubos', { id: c.id }, { status: 'open' }); toast('Cubo reactivado'); location.hash = 'cubo'; });
+    if (c.status !== 'closed') return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${c.status === 'cancelled' ? 'Cancelado' : 'En curso'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
+      <div class="body">
+        ${c.status === 'cancelled' && html`<p class="hint">Este cubo se canceló. Si fue sin querer, se puede reactivar${S.cubo ? ' cuando no haya otro cubo armándose' : ''}.</p>
+          ${!S.cubo && html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />`}`}
+        <${Gastos} S=${S} c=${c} players=${players} />
+      </div>`;
     return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
         <div class="hero">${adminPh ? html`<img class="hph" src=${adminPh.url} alt="Foto del admin" />` : html`<${Av} m=${S.mem.get(c.winner_id)} cls="av56" />`}
@@ -628,7 +655,9 @@ function HistTab({ S, arg }) {
   return html`<${Bar} title="Registro de cubos" sub=${S.closed.length === 1 ? "1 cubo jugado en la app" : S.closed.length + " cubos jugados en la app"} chip=${html`<a class="crown" href="#cubo">◀ Volver</a>`} />
     <div class="body">
       ${S.closed.length === 0 && html`<p class="hint">Todavía no se cerró ningún cubo en la app. El historial anterior está en la Copa.</p>`}
-      <div class="hlist">${S.closed.map(c => { const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin'), o = S.owed.get(c.id), n = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).length;
+      <div class="hlist">${S.cancelled.map(c => { const o = S.owed.get(c.id);
+        return html`<a class="hrow cx" href=${'#historial/' + c.id}><span class="hx"><b>${c.day ? fmtDay(c.day) : 'Sin fecha'} · cancelado</b><small>Propuesto el ${fmtDay((c.created_at || '').slice(0, 10))}</small></span>${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="mute">↺</span>`}</a>`; })}
+        ${S.closed.map(c => { const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin'), o = S.owed.get(c.id), n = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).length;
         return html`<a class="hrow" href=${'#historial/' + c.id}>${ph ? html`<img src=${ph.url} alt="" />` : html`<${Av} m=${S.mem.get(c.winner_id)} />`}
           <span class="hx"><b>${fmtDay(c.day || (c.closed_at || '').slice(0, 10))} · ♛ ${S.mem.get(c.winner_id)?.nick || '—'}</b><small>${c.players || '?'} jugadores · ${n} ${n === 1 ? 'foto' : 'fotos'}</small></span>
           ${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="hok">✓</span>`}</a>`; })}</div>
@@ -641,20 +670,28 @@ function Confirm2({ label, onYes }) {
     : html`<button class="btn ghost" onClick=${() => setAsk(true)}>${label}</button>`;
 }
 
-function Venues({ S, c, cv, venue, setCubo }) {
+function Venues({ S, c, cv, venue, setCubo, boss }) {
   const [add, setAdd] = useState(false);
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const me = S.me.id;
   if (venue) return html`<div class="card"><b>${venue.name}</b>${venue.address && html`<span class="mute"> · ${venue.address}</span>`} <button class="link" onClick=${() => setCubo({ venue_id: null })}>Cambiar</button></div>`;
   const propose = run(async vid => { await api.upsert('cubo_venues', { cubo_id: c.id, venue_id: vid, state: S.venues.find(v => v.id === vid)?.owner_id === me ? 'available' : 'proposed' }); setAdd(false); });
-  const newVenue = run(async e => { e.preventDefault(); if (!name.trim()) return; const [v] = await api.insert('venues', { name: name.trim(), owner_id: owner || null }); await propose(v.id); setName(''); setOwner(''); });
+  const [rmV, setRmV] = useState(null);
+  const delV = run(async v => { await api.remove('cubo_venues', { cubo_id: c.id, venue_id: v.id }); setRmV(null); toast(`Se quitó ${v.name}`); });
+  const newVenue = run(async e => { e.preventDefault(); if (!name.trim()) return;
+    const same = S.venues.find(v => v.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (same) { if (cv.some(x => x.venue_id === same.id)) throw new Error(`${same.name} ya está propuesta`); await propose(same.id); setName(''); setOwner(''); return; }
+    const [v] = await api.insert('venues', { name: name.trim(), owner_id: owner || null }); await propose(v.id); setName(''); setOwner(''); });
   const st = { proposed: 'Falta que el dueño confirme', available: 'Disponible', unavailable: 'No disponible' };
   return html`
     ${cv.map(x => { const v = S.venues.find(v => v.id === x.venue_id); if (!v) return null; const own = S.mem.get(v.owner_id); const mine = v.owner_id === me || !own?.user_id || S.adminId === me;
       return html`<div class="card vote"><div class="vh"><b>${v.name}</b><span class=${'mute st-' + x.state}>${st[x.state]}</span></div>
         ${mine && html`<div class="seg3">${[['available', 'Disponible'], ['unavailable', 'No disponible']].map(([k, l]) => html`<button aria-pressed=${x.state === k} onClick=${run(() => api.update('cubo_venues', { cubo_id: c.id, venue_id: v.id }, { state: k }))}>${l}</button>`)}</div>`}
-        ${x.state === 'available' && html`<button class="link" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}</div>`; })}
+        <div class="vfoot">${x.state === 'available' && html`<button class="link" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}
+          ${(boss || x.proposed_by === me || mine) && (rmV === v.id
+            ? html`<span class="rmq">¿Quitarla? <button class="link" onClick=${() => delV(v)}>Sí</button> <button class="link" onClick=${() => setRmV(null)}>No</button></span>`
+            : html`<button class="link rm" aria-label=${'Quitar la sede ' + v.name} onClick=${() => setRmV(v.id)}>Quitar</button>`)}</div></div>`; })}
     ${add ? html`<div class="card form">
         <p class="lbl">Sedes guardadas</p>
         <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>

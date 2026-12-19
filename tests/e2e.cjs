@@ -37,6 +37,18 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
         if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
         await p.selectOption('select[aria-label=Jugador]', { label: n }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
       }
+      // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
+      await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
+      await p.click('summary:has-text("Proponer otra fecha")');
+      const later = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 4); return d.toISOString().slice(0, 10); });
+      const past = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10); });
+      await p.fill('input[aria-label="Nueva fecha"]', past); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(200);
+      if ((await p.locator('.card.vote').count()) !== 1) throw new Error('dejó proponer una fecha pasada');
+      await p.fill('input[aria-label="Nueva fecha"]', later); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(250);
+      if ((await p.locator('.card.vote').count()) !== 2) throw new Error('no apareció la fecha nueva');
+      await p.click('.card.vote >> nth=0 >> button.rm'); await shot('04a-quitar-fecha'); await p.click('.card.vote >> nth=0 >> .rmq button:text-is("Sí")'); await p.waitForTimeout(250);
+      if ((await p.locator('.card.vote').count()) !== 1) throw new Error('no se quitó la fecha');
+      await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
       await p.click('button:has-text("+ Proponer sede")'); await p.fill('#vn', 'Casa de Chori');
       await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);

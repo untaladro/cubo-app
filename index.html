@@ -19,6 +19,23 @@
 </head>
 <body>
 <div id="app"></div>
+<script>
+// Si el celular muestra la página en "modo computadora" (Chrome ignora el viewport y dibuja a ~980 px),
+// agrandamos la app para que ocupe la pantalla real.
+(function () {
+  function fit() {
+    var app = document.getElementById('app'); if (!app) return;
+    var touch = matchMedia('(pointer: coarse)').matches, dev = Math.min(screen.width, screen.height), w = innerWidth;
+    var portrait = innerHeight >= innerWidth;
+    var z = touch && dev < 700 && portrait && w > dev * 1.3 ? w / dev : 1;
+    document.documentElement.classList.toggle('zoomfit', z > 1);
+    app.style.zoom = z > 1 ? z : '';
+    app.style.height = z > 1 ? (innerHeight / z) + 'px' : '';
+  }
+  addEventListener('resize', fit); addEventListener('orientationchange', fit);
+  document.addEventListener('DOMContentLoaded', fit); fit();
+})();
+</script>
 <script src="vendor/supabase.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>

@@ -468,3 +468,25 @@ div.pl{cursor:default}
 .plps{position:relative;z-index:3}
 .st .kick{margin-left:auto;color:var(--a1);font-size:13px}
 .kickc{margin:4px 0 8px}
+
+/* Adaptación a cada pantalla */
+#app{max-width:min(100%,1040px)}
+.zoomfit #app{max-width:none}
+.overlay{max-width:min(100%,1040px)}
+.plgrid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+.tabs{padding-bottom:env(safe-area-inset-bottom)}
+@media (min-width:600px){
+  html:not(.zoomfit) .plgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:26px 14px}
+  html:not(.zoomfit) .plnm{font-size:11px}
+  html:not(.zoomfit) .plps,html:not(.zoomfit) .plup,html:not(.zoomfit) .plst{font-size:8px}
+  html:not(.zoomfit) .mgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
+  html:not(.zoomfit) .p9r{grid-template-columns:repeat(9,1fr)}
+  html:not(.zoomfit) .body{padding-left:24px;padding-right:24px}
+  html:not(.zoomfit) .sel-t{font-size:30px}
+  html:not(.zoomfit) .tabs a{font-size:.8em}
+}
+@media (min-width:900px){
+  html:not(.zoomfit) .plgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  html:not(.zoomfit) .grid2col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+}

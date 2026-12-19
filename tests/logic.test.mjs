@@ -36,3 +36,22 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (nickClash('Taladro', seeds, 'Taladro')) throw new Error('el propio apodo no debería chocar');
   console.log('apodos ok');
 }
+
+// Dados 3D: geometría y orientación final
+{
+  const { _test: { CUBE, D20, targetQ, qRot } } = await import('../js/dice3d.js');
+  const labs = d => d.faces.map(f => f.label).sort((a, b) => a - b).join();
+  if (D20.faces.length !== 20 || labs(D20) !== Array.from({ length: 20 }, (_, i) => i + 1).join()) throw new Error('d20 mal numerado');
+  if (labs(CUBE) !== '1,2,3,4,5,6') throw new Error('d6 mal numerado');
+  for (const [d, sum] of [[D20, 21], [CUBE, 7]]) for (const f of d.faces) {
+    const o = d.faces.find(g => g.n.every((x, i) => Math.abs(x + f.n[i]) < 1e-6));
+    if (f.label + o.label !== sum) throw new Error('caras opuestas no suman ' + sum);
+  }
+  for (const [d, n] of [[D20, 20], [CUBE, 6]]) for (let v = 1; v <= n; v++) {
+    const q = targetQ(d, v), f = d.faces.find(x => x.label === v), z = qRot(q, f.n)[2];
+    const best = d.faces.map(g => qRot(q, g.n)[2]).sort((a, b) => b - a)[0];
+    if (Math.abs(z - best) > 1e-9 || z < 0.8) throw new Error(`d${n}: la cara ${v} no queda de frente (${z})`);
+    const up = qRot(q, f.up); if (up[1] < 0.6) throw new Error(`d${n}: la cara ${v} queda torcida`);
+  }
+  console.log('dados ok');
+}

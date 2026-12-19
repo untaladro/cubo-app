@@ -55,7 +55,8 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(400);
       for (let i = 0; i < 3; i++) await p.click('.pside:not(.top) .lb >> nth=0');
       await p.click('.pside:not(.top) .pb >> nth=1');
-      await p.click('.mid2 button:text-is("d20")'); await p.waitForTimeout(400); await shot('07-dado'); await p.waitForTimeout(3000); await shot('08-partida');
+      await p.click('.mid2 button:text-is("d20")'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
+      await p.click('.rbar button:text-is("Cerrar")'); await p.waitForTimeout(300); await shot('08-partida');
       await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
         let btns; while ((btns = await p.$$('.scores button')).length) { await btns[0].click(); await p.waitForTimeout(100); }

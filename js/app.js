@@ -1,6 +1,7 @@
 import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
 import { configured, sb, publicNicks, login, logout, loadAll, subscribe, api } from './db.js';
 import * as L from './logic.js';
+import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
 import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
 
@@ -539,7 +540,13 @@ function Live({ S, m, c }) {
   const [opt, setOpt] = useState({});
   useEffect(() => setOpt({}), [m.updated_at]);
   const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + (opt[k] || 0);
-  const add = (k, d) => { setOpt(o => ({ ...o, [k]: (o[k] || 0) + d })); play(d > 0 ? 'up' : 'down'); api.rpc('live_add', { p_match: m.id, p_key: k, p_delta: d }).catch(e => toast(e.message, true)); };
+  const [del, setDel] = useState({});
+  const delT = useRef({});
+  const add = (k, d) => {
+    setDel(x => ({ ...x, [k]: { d: (x[k] && Date.now() - x[k].t < 1600 ? x[k].d : 0) + d, t: Date.now() } }));
+    clearTimeout(delT.current[k]); delT.current[k] = setTimeout(() => setDel(x => ({ ...x, [k]: null })), 1700);
+    navigator.vibrate?.(8);
+    setOpt(o => ({ ...o, [k]: (o[k] || 0) + d })); play(d > 0 ? 'up' : 'down'); api.rpc('live_add', { p_match: m.id, p_key: k, p_delta: d }).catch(e => toast(e.message, true)); };
   const chess = c?.clock_mode === 'chess';
   const base = (c?.clock_minutes || 20) * 60;
   const clock = lv.clock || { a: base, b: base, run: false, turn: 'a' };
@@ -568,11 +575,11 @@ function Live({ S, m, c }) {
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
         <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
       <div class="hp"><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
-      <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n">${life}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
+      <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${del['l' + s] && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>
         <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
         <button class="pb" onClick=${() => pz < 10 && add('p' + s, 1)} aria-label=${'Sumar veneno a ' + S.name(p?.id)}>+</button></div>
-      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : pz >= 10 ? 'ENVENENADO' : 'K.O.'}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
+      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : 'K.O.'}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? ' · ☠ 10 venenos' : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
     </div>`;
   };
   return html`<div class="life2">
@@ -588,21 +595,38 @@ function Live({ S, m, c }) {
 
 function Dice({ inline }) {
   const [r, setR] = useState(null);
-  const roll = n => {
-    if (r?.rolling) return;
-    let i = 0; setR({ n, v: '?', rolling: true });
-    const face = v => n === 2 ? (v === 1 ? 'Cara' : 'Ceca') : v;
-    const tm = setInterval(() => {
-      play('tick'); i++;
-      if (i < 12) { setR({ n, v: face(L.rnd(n) + 1), rolling: true }); return; }
-      clearInterval(tm); const v = L.rnd(n) + 1;
-      setR({ n, v: face(v), label: n === 2 ? `Salió ${face(v)}` : n === 20 && v === 20 ? '¡20 NATURAL!' : n === 20 && v === 1 ? 'Pifia: 1' : `Salió ${v} en d${n}` });
-      play(n === 20 && v === 20 ? 'full' : 'ding');
-      setTimeout(() => setR(null), 2400);
-    }, 70);
+  const cv = useRef(null), busy = useRef(false), seq = useRef(0);
+  const go = async kind => {
+    if (busy.current) return; busy.current = true;
+    const v = L.rnd(kind) + 1, n = ++seq.current;
+    setR({ kind, v, done: false, n });
+    await new Promise(requestAnimationFrame); await new Promise(requestAnimationFrame);
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches, buzz = p => navigator.vibrate?.(p);
+    try {
+      if (kind === 2) await flipCoin(cv.current, v === 1, { reduced, onLand: () => { play('tick'); buzz(25); } });
+      else await rollDie(cv.current, kind, v, { reduced, onBounce: b => { play('tick'); buzz(b === 1 ? 30 : 12); } });
+    } catch (e) { console.error(e); }
+    const crit = kind === 20 && v === 20, fail = kind === 20 && v === 1;
+    play(crit ? 'full' : fail ? 'ko' : 'ding'); if (crit) buzz([40, 40, 90]); if (fail) buzz(200);
+    setR({ kind, v, done: true, n }); busy.current = false;
   };
-  return html`${[[6, 'd6'], [20, 'd20'], [2, 'Moneda']].map(([n, l]) => html`<button class=${inline ? 'btn ghost' : ''} onClick=${() => roll(n)}>${l}</button>`)}
-    ${r && html`<div class=${'dice ' + (r.rolling ? '' : 'done')} onClick=${() => !r.rolling && setR(null)}><div class="die"><span>${r.v}</span></div><p>${r.label || (r.n === 2 ? 'Tirando moneda…' : `Tirando d${r.n}…`)}</p></div>`}`;
+  useEffect(() => { document.documentElement.classList.toggle('rolling', !!r); return () => document.documentElement.classList.remove('rolling'); }, [!!r]);
+  useEffect(() => {
+    if (!r) return;
+    let t = 0;
+    const h = e => { const a = e.accelerationIncludingGravity; if (!a) return; if (Math.hypot(a.x || 0, a.y || 0, a.z || 0) > 25 && Date.now() - t > 1300) { t = Date.now(); go(r.kind); } };
+    addEventListener('devicemotion', h); return () => removeEventListener('devicemotion', h);
+  }, [r?.kind, !!r]);
+  const crit = r?.done && r.kind === 20 && r.v === 20, fail = r?.done && r.kind === 20 && r.v === 1;
+  const big = !r?.done ? '' : r.kind === 2 ? (r.v === 1 ? 'CARA' : 'CECA') : crit ? '¡20 NATURAL!' : fail ? 'PIFIA' : String(r.v);
+  const kinds = [[6, 'd6'], [20, 'd20'], [2, 'Moneda']];
+  return html`${kinds.map(([n, l]) => html`<button class=${inline ? 'btn ghost' : ''} onClick=${() => go(n)}>${l}</button>`)}
+    ${r && html`<div class=${'roll3d' + (r.done ? ' done' : '') + (crit ? ' crit' : '') + (fail ? ' fail' : '')} role="dialog" aria-label="Tirada">
+      <div class="rres" aria-live="polite">${r.done ? html`<b key=${r.n}>${big}</b><small>${r.kind === 2 ? 'Moneda' : 'd' + r.kind}${crit || fail ? ' · salió ' + r.v : ''}</small>` : html`<small>${r.kind === 2 ? 'Tirando la moneda…' : 'Rodando…'}</small>`}</div>
+      <canvas ref=${cv} onClick=${() => go(r.kind)} aria-label="Tocá para tirar de nuevo"></canvas>
+      <div class="rbar">${kinds.map(([n, l]) => html`<button aria-pressed=${r.kind === n} onClick=${() => go(n)}>${l}</button>`)}<button onClick=${() => !busy.current && setR(null)}>Cerrar</button></div>
+      <p class="rhint">Tocá el dado o sacudí el celu para tirar de nuevo</p>
+    </div>`}`;
 }
 
 // ---------- COPA ----------

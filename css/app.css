@@ -490,3 +490,34 @@ div.pl{cursor:default}
   html:not(.zoomfit) .plgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   html:not(.zoomfit) .grid2col{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 }
+
+/* Tirada 3D */
+.roll3d{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;align-items:center;background:radial-gradient(ellipse at 50% 60%,#3a2a5c 0%,#140c22 70%);color:#fff;overflow:hidden}
+.roll3d::before{content:"";position:absolute;inset:-50%;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.045) 0 10deg,transparent 10deg 20deg);animation:rays 18s linear infinite;pointer-events:none}
+.roll3d canvas{position:relative;width:100%;flex:1;min-height:0;cursor:pointer;touch-action:manipulation}
+.rres{position:relative;z-index:1;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-top:calc(18px + env(safe-area-inset-top))}
+.rres b{font:400 76px/1 "Luckiest Guy",var(--disp);color:#ffd23f;-webkit-text-stroke:3px #000;text-shadow:5px 5px 0 #e0322b,8px 8px 0 #000;animation:resPop .45s cubic-bezier(.2,1.9,.4,1)}
+.rres small{font:400 11px "Press Start 2P",monospace;color:#cfc3ff;margin-top:8px;letter-spacing:1px}
+.rbar{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:min(100%,520px);padding:0 14px}
+.rbar button{min-height:50px;border:3px solid #000;box-shadow:4px 4px 0 #000;background:#33d0f0;color:#000;font:400 11px "Press Start 2P",monospace;cursor:pointer}
+.rbar button[aria-pressed=true]{background:#ffd23f}
+.rbar button:last-child{background:#f4f1e8}
+.rbar button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 #000}
+.rhint{position:relative;z-index:1;font-size:13px;color:#a99bd6;margin:10px 0 calc(14px + env(safe-area-inset-bottom));text-align:center}
+.roll3d.crit{background:radial-gradient(ellipse at 50% 55%,#fff2a8 0%,#f2a516 35%,#5a2a00 85%)}
+.roll3d.crit::before{background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.25) 0 8deg,transparent 8deg 16deg);animation-duration:6s}
+.roll3d.crit .rres b{font-size:54px;color:#fff;text-shadow:4px 4px 0 #e0322b,7px 7px 0 #000}
+.roll3d.fail{animation:shake .5s}
+.roll3d.fail .rres b{color:#9a9a9a;text-shadow:4px 4px 0 #2b2b2b,7px 7px 0 #000}
+@keyframes resPop{0%{transform:scale(.2) rotate(-12deg);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rays{to{transform:rotate(360deg)}}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-10px,4px)}40%{transform:translate(9px,-5px)}60%{transform:translate(-7px,3px)}80%{transform:translate(5px,-2px)}}
+@media (prefers-reduced-motion:reduce){.roll3d::before,.rres b,.roll3d.fail{animation:none}}
+/* Contadores */
+.lrow .n{position:relative;display:inline-block;animation:numPop .22s ease-out}
+.delta{position:absolute;left:100%;top:-6px;margin-left:6px;font:400 26px "Luckiest Guy",var(--disp);font-style:normal;-webkit-text-stroke:1.5px #000;animation:deltaIn .25s ease-out}
+.delta.up{color:#7ed957}.delta.dn{color:#ff5a4f}
+.kogg{margin:-4px 0 8px;font:400 18px "Luckiest Guy",var(--disp);color:#ffd23f;-webkit-text-stroke:1px #000;letter-spacing:1px}
+@keyframes numPop{0%{transform:scale(1.18)}100%{transform:none}}
+@keyframes deltaIn{0%{transform:translateY(8px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.rolling .tabs{display:none}

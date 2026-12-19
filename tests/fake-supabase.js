@@ -22,7 +22,7 @@
   const save = () => localStorage.setItem(K, JSON.stringify(db));
   const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'] };
   const handlers = [], files = {};
-  const emit = (table, eventType, nw, old) => setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
+  const emit = (table, eventType, nw, old) => !window.__noLive && setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
   const defaults = (t, r) => {
     const d = { ...r };
@@ -44,7 +44,7 @@
 
   function from(t) {
     return {
-      select: () => res(db.t[t].map(r => ({ ...r }))),
+      select: () => { const all = res(db.t[t].map(r => ({ ...r }))); all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all; },
       insert(rows) {
         const list = (Array.isArray(rows) ? rows : [rows]).map(r => defaults(t, r));
         for (const r of list) {

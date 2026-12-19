@@ -71,14 +71,27 @@ async function q(p) {
   return data;
 }
 
+// Lo que escribe uno se aplica en pantalla con la respuesta de la base, sin depender del canal en vivo
+// (en el celu el canal se corta seguido y el botón parecía no responder).
+let echo = () => {};
+export const onEcho = f => { echo = f; };
+const mine = (t, ev, rows) => { (rows || []).forEach(r => echo(t, { eventType: ev, new: ev === 'DELETE' ? {} : r, old: r })); return rows; };
+
+const refetch = async (t, id) => { const { data } = await sb.from(t).select('*').match({ id }); mine(t, 'UPDATE', data); };
+
 export const api = {
-  insert: (t, row) => q(sb.from(t).insert(row).select()),
-  update: (t, match, patch) => q(sb.from(t).update(patch).match(match).select()),
-  upsert: (t, row, onConflict) => q(sb.from(t).upsert(row, onConflict ? { onConflict } : undefined).select()),
-  remove: (t, match) => q(sb.from(t).delete().match(match)),
-  rpc: (fn, args) => q(sb.rpc(fn, args)),
+  insert: async (t, row) => mine(t, 'INSERT', await q(sb.from(t).insert(row).select())),
+  update: async (t, match, patch) => mine(t, 'UPDATE', await q(sb.from(t).update(patch).match(match).select())),
+  upsert: async (t, row, onConflict) => mine(t, 'UPDATE', await q(sb.from(t).upsert(row, onConflict ? { onConflict } : undefined).select())),
+  remove: async (t, match) => { mine(t, 'DELETE', [match]); return q(sb.from(t).delete().match(match)); },
+  async rpc(fn, args) {
+    const data = await q(sb.rpc(fn, args));
+    if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
+    if (fn === 'sign_match') await refetch('matches', args.p_match);
+    return data;
+  },
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
-  signWithPin: (matchId, member, pin) => q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) })),
+  signWithPin: async (matchId, member, pin) => { await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) })); await refetch('matches', matchId); },
   async uploadPhoto(cuboId, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';
     const path = `${cuboId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;

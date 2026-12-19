@@ -11,6 +11,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
+  if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });

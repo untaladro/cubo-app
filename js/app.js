@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { configured, sb, publicNicks, login, logout, loadAll, subscribe, api } from './db.js';
+import { configured, sb, publicNicks, login, logout, loadAll, subscribe, onEcho, api } from './db.js';
 import * as L from './logic.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
@@ -91,14 +91,17 @@ function App() {
     let live = true;
     const load = () => loadAll().then(d => live && setD(d)).catch(e => toast(e.message, true));
     load();
-    const unsub = subscribe((table, p) => setD(prev => {
-      if (!prev) return prev;
+    const apply = (table, p) => setD(prev => {
+      if (!prev || !prev[table]) return prev;
       const keys = KEYS[table] || ['id'];
       const same = r => keys.every(k => r[k] === (p.old?.[k] ?? p.new?.[k]));
+      const was = prev[table].find(same);
       let rows = prev[table].filter(r => !same(r));
-      if (p.eventType !== 'DELETE') rows = [...rows, p.new];
+      if (p.eventType !== 'DELETE') rows = [...rows, { ...was, ...p.new }];
       return { ...prev, [table]: rows };
-    }), ok => {
+    });
+    onEcho(apply);
+    const unsub = subscribe(apply, ok => {
       // Si el canal se cayó y volvió (celu dormido, wifi), se relee todo para no perder cambios.
       if (ok && syncState.was === false) load();
       syncState.was = ok; syncState.ok = ok; syncState.subs.forEach(f => f(ok));

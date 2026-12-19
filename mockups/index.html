@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockups App del Cubo</title>
+<meta name="claude:search" content="Mockups de una app móvil para organizar juntadas de Magic: pantalla de selección de jugadores estilo arcade, pantalla VS animada, pantalla de victoria con corona y confeti, pairings, contador de vida, copa anual y división de gastos, con efectos de sonido 8-bit opcionales. Se puede cambiar entre tres temas visuales (Arcade pixel-art, Torneo de pelea, Mesa de fantasía) y modo claro u oscuro. Parecido a una pantalla de selección de personaje de un videojuego retro.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Luckiest+Guy&family=VT323&family=Bungee&family=Barlow+Condensed:wght@500;700&family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--pg:#141414;--pink:#ededed}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--pg);color:var(--pink);font:16px/1.5 "Barlow Condensed",system-ui,sans-serif;overflow-x:clip}
+.top{padding:28px max(5vw,16px) 8px;display:flex;flex-wrap:wrap;gap:16px 32px;align-items:end;justify-content:space-between}
+.top h1{font:400 clamp(18px,3vw,26px)/1.3 "Press Start 2P",monospace;margin:0}
+.top p{margin:8px 0 0;max-width:60ch;color:#bdbdbd;font-size:17px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px}
+.seg{display:flex;border:2px solid #444;border-radius:10px;overflow:hidden}
+.seg button{font:700 16px "Barlow Condensed",sans-serif;background:#1f1f1f;color:#ddd;border:0;padding:0 16px;min-height:44px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#ffd23f;color:#111}
+.seg button:focus-visible{outline:3px solid #3ec6e0;outline-offset:-3px}
+.note{padding:0 max(5vw,16px);color:#9a9a9a;font-size:15px}
+.wall{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:28px;padding:20px max(5vw,16px) 48px;max-width:1800px}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px}
+figcaption{font-size:17px;color:#cfcfcf;text-align:center;max-width:320px}
+figcaption b{color:#fff}
+
+/* ---------- phone + skins ---------- */
+.phone{width:100%;max-width:330px;aspect-ratio:9/18.5;border-radius:34px;padding:10px;background:#050505;box-shadow:0 0 0 2px #333,0 24px 40px #0008}
+.app{height:100%;border-radius:26px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:var(--bsz);position:relative}
+.app[data-skin=arcade]{--disp:"Press Start 2P",monospace;--body:"VT323",monospace;--bsz:21px;--dsz:.62;--r:0px;--bw:3px}
+.app[data-skin=arcade][data-mode=dark]{--bg:#0d0d12;--panel:#1b1b26;--ink:#f4f1e8;--mute:#9b98a8;--a1:#ff3b30;--a2:#ffd23f;--a3:#33d0f0;--line:#f4f1e8}
+.app[data-skin=arcade][data-mode=light]{--bg:#fff3cf;--panel:#ffffff;--ink:#14121c;--mute:#6d6878;--a1:#e0261b;--a2:#f2a900;--a3:#0b8fb3;--line:#14121c}
+.app[data-skin=torneo]{--disp:"Bungee",sans-serif;--body:"Barlow Condensed",sans-serif;--bsz:17px;--dsz:.8;--r:4px;--bw:2px}
+.app[data-skin=torneo][data-mode=dark]{--bg:#160b07;--panel:#2a1610;--ink:#fff3e6;--mute:#c79a85;--a1:#ff6a13;--a2:#ffcc33;--a3:#e8e3dc;--line:#ff6a13}
+.app[data-skin=torneo][data-mode=light]{--bg:#f6ece2;--panel:#ffffff;--ink:#1d0f09;--mute:#80584a;--a1:#e0520a;--a2:#c78e00;--a3:#4a3a33;--line:#1d0f09}
+.app[data-skin=mesa]{--disp:"Cinzel",serif;--body:"Alegreya Sans",sans-serif;--bsz:16px;--dsz:.85;--r:12px;--bw:1px}
+.app[data-skin=mesa][data-mode=dark]{--bg:#1e1610;--panel:#2c2118;--ink:#f1e6d0;--mute:#b39f80;--a1:#c9a24a;--a2:#e7c873;--a3:#7fb0d8;--line:#6b5638}
+.app[data-skin=mesa][data-mode=light]{--bg:#efe3c8;--panel:#f9f2e2;--ink:#2a1e12;--mute:#7a6548;--a1:#8a6420;--a2:#a8781e;--a3:#2f6c9c;--line:#bfa577}
+
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px 10px;border-bottom:var(--bw) solid var(--line)}
+.bar h2{margin:0;font:400 calc(18px*var(--dsz))/1.25 var(--disp);color:var(--a2)}
+.bar small{color:var(--mute);font-size:.8em;display:block}
+.crown{font:400 calc(12px*var(--dsz)) var(--disp);color:var(--bg);background:var(--a2);padding:4px 6px;border-radius:var(--r);white-space:nowrap}
+.body{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.lbl{font:400 calc(12px*var(--dsz))/1.3 var(--disp);color:var(--a3);margin:0}
+.btn{font:400 calc(14px*var(--dsz)) var(--disp);background:var(--a1);color:#fff;border:var(--bw) solid var(--line);border-radius:var(--r);min-height:44px;width:100%;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);border-top:var(--bw) solid var(--line);background:var(--panel)}
+.tabs span{text-align:center;padding:8px 0 10px;font-size:.72em;color:var(--mute)}
+.tabs span.on{color:var(--a2)}
+.tabs svg{display:block;width:20px;height:20px;margin:0 auto 3px;fill:currentColor}
+
+/* selection */
+.prize{display:flex;gap:10px;align-items:center;background:var(--panel);border:var(--bw) dashed var(--a2);border-radius:var(--r);padding:8px}
+.prize svg{flex:none}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.slot{aspect-ratio:3/4;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:4px 2px;position:relative;overflow:hidden}
+.slot svg{width:100%;flex:1;image-rendering:pixelated}
+.slot b{font:400 calc(9px*var(--dsz))/1.4 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.slot.empty{border-style:dashed;opacity:.65;justify-content:center}
+.slot.empty b{font-size:calc(22px*var(--dsz));color:var(--mute)}
+.slot.min::after{content:"";position:absolute;inset:auto 0 0 0;height:4px;background:var(--a3)}
+.slot.me{border-color:var(--a2);box-shadow:0 0 0 2px var(--a2)}
+.slot.new{animation:pop 1.6s ease-out infinite alternate}
+@keyframes pop{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+.ready{font:400 calc(10px*var(--dsz)) var(--disp);color:var(--a2);text-align:center;margin:0}
+.meter{display:grid;grid-template-columns:repeat(8,1fr);gap:3px}
+.meter span{height:10px;background:var(--panel);border:1px solid var(--line)}
+.meter span.f{background:var(--a3)}.meter span.f.i{background:var(--a2)}
+.bench{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:.9em}
+.bench svg{width:28px;height:28px;border:1px solid var(--line)}
+
+/* pairings */
+.timer{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:8px 12px}
+.timer strong{font:400 calc(26px*var(--dsz)) var(--disp);color:var(--a1)}
+.match{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:8px}
+.match .p{display:flex;align-items:center;gap:6px}
+.match .p:last-child{flex-direction:row-reverse;text-align:right}
+.match svg{width:34px;height:34px;flex:none;border:1px solid var(--line)}
+.vs{font:400 calc(14px*var(--dsz)) var(--disp);color:var(--a1);text-align:center}
+.app[data-skin=torneo] .vs{font-size:22px;transform:skew(-10deg);color:var(--a2);text-shadow:2px 2px 0 var(--a1)}
+.sc{font-size:.85em;color:var(--mute)}
+.win{color:var(--a2)}
+
+/* life */
+.life{flex:1;display:grid;grid-template-rows:1fr auto 1fr}
+.side{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;position:relative}
+.side.top{transform:rotate(180deg);background:var(--panel)}
+.side .n{font:400 calc(84px*var(--dsz))/1 var(--disp);color:var(--ink)}
+.app[data-skin=arcade] .side .n{font-size:58px}
+.side .who{display:flex;align-items:center;gap:6px;color:var(--mute)}
+.side .who svg{width:26px;height:26px}
+.side .ctr{display:flex;gap:8px}
+.side .ctr span{border:var(--bw) solid var(--line);border-radius:var(--r);padding:2px 8px;font-size:.85em}
+.side .pm{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr}
+.side .pm span{display:flex;align-items:center;padding:0 18px;font:400 calc(26px*var(--dsz)) var(--disp);color:var(--mute);opacity:.6}
+.side .pm span:last-child{justify-content:flex-end}
+.hp{width:80%;height:14px;border:2px solid var(--line);transform:skew(-12deg);display:none}
+.hp i{display:block;height:100%;background:linear-gradient(90deg,var(--a1),var(--a2))}
+.app[data-skin=torneo] .hp{display:block}
+.mid{display:flex;justify-content:space-around;align-items:center;padding:6px;border-block:var(--bw) solid var(--line);background:var(--bg)}
+.mid span{font:400 calc(11px*var(--dsz)) var(--disp);color:var(--a3);padding:8px 4px}
+.mid .clock{color:var(--a1)}
+
+/* cup */
+.hero{background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:10px;display:flex;gap:10px;align-items:center}
+.hero svg.av{width:56px;height:56px;border:2px solid var(--a2)}
+.hero p{margin:0}
+.hero .t{font:400 calc(12px*var(--dsz))/1.4 var(--disp);color:var(--a2)}
+.rank{display:flex;flex-direction:column;gap:6px}
+.rk{display:grid;grid-template-columns:22px 28px minmax(0,1fr) 28px;align-items:center;gap:6px}
+.rk svg{width:28px;height:28px}
+.rk .pos{color:var(--mute);text-align:right}
+.rk .nm{display:flex;flex-direction:column}
+.rk .nm span{line-height:1.1}
+.rk .bars{display:flex;gap:2px;margin-top:3px}
+.rk .bars i{height:7px;flex:0 0 14px;background:var(--a1)}
+.rk .bars i.q{background:var(--a3)}
+.rk .bars i.f{background:transparent;border:1px solid var(--mute)}
+.rk .w{font:400 calc(14px*var(--dsz)) var(--disp);color:var(--a2);text-align:right}
+.key{display:flex;gap:12px;flex-wrap:wrap;color:var(--mute);font-size:.8em}
+.key i{display:inline-block;width:12px;height:7px;margin-right:4px;background:var(--a1)}
+.key i.q{background:var(--a3)}.key i.f{background:transparent;border:1px solid var(--mute)}
+
+/* gastos */
+.total{display:flex;justify-content:space-between;align-items:end;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:10px 12px}
+.total strong{font:400 calc(22px*var(--dsz)) var(--disp);color:var(--a2)}
+.items{display:flex;flex-direction:column}
+.it{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;border-bottom:1px solid color-mix(in srgb,var(--line) 35%,transparent)}
+.it small{color:var(--mute);grid-column:1}
+.it .amt{grid-row:1/3;grid-column:2;align-self:center}
+.it.todo .amt{color:var(--a1)}
+.tr{display:flex;align-items:center;gap:6px;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:6px 8px}
+.tr svg{width:26px;height:26px;flex:none}
+.tr .arr{color:var(--a1);font-family:var(--disp);font-size:.8em}
+.tr .amt{margin-left:auto;color:var(--a2)}
+.tr.paid{opacity:.5}
+@media (prefers-reduced-motion:reduce){.slot.new{animation:none}}
+/* ---------- arcade beat 'em up ---------- */
+.app[data-skin=arcade][data-mode=dark]{--bg:#120d1c;--panel:#231a33;--ink:#fff6e0;--mute:#b3a6c9;--a1:#ff3b30;--a2:#ffd23f;--a3:#41e0ff;--line:#000;--brick:#2a1d3a;--mortar:#120d1c}
+.app[data-skin=arcade][data-mode=light]{--bg:#f7e2b5;--panel:#fff8e6;--ink:#1a1020;--mute:#6d5a7a;--a1:#e0261b;--a2:#ffbf00;--a3:#008fc2;--line:#000;--brick:#e9c98f;--mortar:#f7e2b5}
+.app[data-skin=arcade]{background:
+  linear-gradient(var(--mortar) 2px,transparent 2px) 0 0/100% 18px,
+  linear-gradient(90deg,var(--mortar) 2px,transparent 2px) 0 0/36px 36px,
+  linear-gradient(90deg,var(--mortar) 2px,transparent 2px) 18px 18px/36px 36px,var(--brick)}
+.app[data-skin=arcade]::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0000001f 2px 3px);z-index:5}
+.sky{display:none}
+.app[data-skin=arcade] .sky{display:block;position:absolute;inset:0;z-index:0}
+.app[data-skin=arcade] .sky svg{width:100%;height:100%}
+.app[data-skin=arcade] .bar{position:relative;overflow:hidden;min-height:96px;align-items:flex-end;border-bottom:4px solid #000}
+.app[data-skin=arcade] .bar>*:not(.sky){position:relative;z-index:1}
+.app[data-skin=arcade] .bar h2{font:400 26px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:3px 3px 0 #000;letter-spacing:1px}
+.app[data-skin=arcade] .bar small{color:#fff6e0;text-shadow:2px 2px 0 #000}
+.app[data-skin=arcade] .crown{border:2px solid #000;box-shadow:2px 2px 0 #000;color:#000}
+.hud{display:none}
+.app[data-skin=arcade] .hud{display:flex;justify-content:space-between;background:#000;color:#fff;font:400 9px/1 "Press Start 2P",monospace;padding:6px 10px}
+.hud .up{color:var(--a1)}.hud .cr{color:var(--a2)}
+.app[data-skin=arcade] .body{position:relative;z-index:1}
+.app[data-skin=arcade] .slot,.app[data-skin=arcade] .match,.app[data-skin=arcade] .timer,.app[data-skin=arcade] .hero,.app[data-skin=arcade] .total,.app[data-skin=arcade] .tr,.app[data-skin=arcade] .prize{border:3px solid #000;box-shadow:4px 4px 0 #000}
+.app[data-skin=arcade] .prize{border-style:solid;background:var(--a2);color:#000}
+.app[data-skin=arcade] .prize .lbl{color:#000}
+.app[data-skin=arcade] .slot{padding:0;justify-content:flex-start}
+.app[data-skin=arcade] .slot svg{background:var(--panel)}
+.app[data-skin=arcade] .slot b{width:100%;text-align:center;background:var(--a1);color:#fff;padding:3px 0;border-top:3px solid #000}
+.app[data-skin=arcade] .slot.min::after{display:none}
+.app[data-skin=arcade] .slot .tag{position:absolute;top:2px;left:2px;font:400 7px "Press Start 2P",monospace;background:#000;color:var(--a2);padding:2px 3px}
+.app[data-skin=arcade] .slot.empty{background:#000;opacity:1;justify-content:center;border-style:solid}
+.app[data-skin=arcade] .slot.empty b{background:none;border:0;color:var(--a2);font-size:8px;line-height:1.6;animation:blink 1s steps(1) infinite}
+.app[data-skin=arcade] .slot.me b{background:var(--a2);color:#000}
+.app[data-skin=arcade] .ready{font:400 22px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:3px 3px 0 #000;transform:rotate(-3deg)}
+.app[data-skin=arcade] .btn{border:3px solid #000;box-shadow:4px 4px 0 #000;font-size:10px}
+.app[data-skin=arcade] .btn:active{transform:translate(4px,4px);box-shadow:none}
+.app[data-skin=arcade] .btn.ghost{background:var(--a3);color:#000}
+.app[data-skin=arcade] .meter span{border:2px solid #000;height:12px}
+.app[data-skin=arcade] .vs{font:400 24px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:1.5px #000;paint-order:stroke fill;text-shadow:2px 2px 0 var(--a1)}
+.app[data-skin=arcade] .vs .sc{font:400 15px "VT323",monospace;-webkit-text-stroke:0;text-shadow:none;color:var(--ink)}
+.app[data-skin=arcade] .hp{display:block;border-color:#000;transform:none;height:12px}
+.app[data-skin=arcade] .hp i{background:repeating-linear-gradient(90deg,var(--a2) 0 8px,#000 8px 10px)}
+.app[data-skin=arcade] .side{background:var(--bg)}
+.app[data-skin=arcade] .side.top{background:var(--panel)}
+.app[data-skin=arcade] .side .n{color:var(--a2);text-shadow:4px 4px 0 #000;-webkit-text-stroke:2px #000;paint-order:stroke fill}
+.app[data-skin=arcade] .mid{background:#000;border:0}
+.app[data-skin=arcade] .tabs{background:#000;border-top:4px solid #000;position:relative;z-index:6}
+.app[data-skin=arcade] .tabs span{color:#8d81a3}.app[data-skin=arcade] .tabs span.on{color:var(--a2)}
+.app[data-skin=arcade] .rk .w{color:var(--a1)}
+.app[data-skin=arcade] .prize svg rect{fill:#000}.app[data-skin=arcade] .prize svg rect:nth-of-type(5){fill:var(--a1)}
+.app[data-skin=arcade] .bar small{display:inline-block;background:#000;padding:2px 5px;margin-top:4px;text-shadow:none}
+.app[data-skin=arcade][data-mode=light] .win{color:var(--a1)}
+
+/* ---------- VS ---------- */
+.vsx{flex:1;position:relative;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto 1fr auto auto;justify-items:center;padding:18px 14px;background:var(--bg)}
+.vsbg{position:absolute;inset:0;background:linear-gradient(160deg,var(--a1) 0 49.6%,#000 49.6% 50.4%,var(--a3) 50.4%);opacity:.9}
+.app[data-skin=mesa] .vsbg{background:radial-gradient(circle at 50% 50%,var(--panel),var(--bg));opacity:1}
+.vsx>*:not(.vsbg){position:relative}
+.vst{margin:0;font:400 calc(11px*var(--dsz)) var(--disp);color:#fff;background:#000;padding:5px 8px;border-radius:var(--r)}
+.vsd{display:flex;flex-direction:column;align-items:center;gap:2px;align-self:center}
+.vsd.l{justify-self:start;animation:inL .55s cubic-bezier(.2,1.4,.4,1) both .1s}
+.vsd.r{justify-self:end;animation:inR .55s cubic-bezier(.2,1.4,.4,1) both .25s}
+.vsav{width:128px;height:128px;border:4px solid #000;box-shadow:6px 6px 0 #000;background:var(--panel)}
+.app[data-skin=mesa] .vsav{border:2px solid var(--a1);box-shadow:none;border-radius:50%;overflow:hidden}
+.vsav svg{width:100%;height:100%;display:block}
+.vsn{margin:6px 0 0;font:400 30px/1 "Luckiest Guy",cursive;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:3px 3px 0 #000}
+.app[data-skin=torneo] .vsn{font-family:"Bungee",sans-serif;font-size:24px}
+.app[data-skin=mesa] .vsn{font:800 24px "Cinzel",serif;color:var(--a2);-webkit-text-stroke:0;text-shadow:none}
+.vss{margin:0;font-size:.85em;color:#fff;background:#000c;padding:1px 6px}
+.app[data-skin=mesa] .vss{background:none;color:var(--mute)}
+.vsmark{align-self:center;animation:slam .5s cubic-bezier(.3,1.8,.5,1) both .65s}
+.vsmark span{display:block;font:400 92px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:6px 6px 0 #000;transform:rotate(-8deg)}
+.app[data-skin=torneo] .vsmark span{font-family:"Bungee",sans-serif;font-size:80px;transform:skew(-12deg)}
+.app[data-skin=mesa] .vsmark span{font:800 64px "Cinzel",serif;color:var(--a1);-webkit-text-stroke:0;text-shadow:none;transform:none}
+.vsx{animation:shake .35s linear .95s}
+.vsf{margin:4px 0 0;font:400 38px/1 "Luckiest Guy",cursive;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:3px 3px 0 var(--a1);animation:pop2 .4s cubic-bezier(.3,1.8,.5,1) both 1.3s}
+.app[data-skin=torneo] .vsf{font-family:"Bungee",sans-serif;font-size:30px}
+.app[data-skin=mesa] .vsf{font:600 20px "Cinzel",serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+.vsseed{margin:8px 0 0;font-size:.75em;color:#fff;background:#000;padding:2px 6px}
+@keyframes inL{from{transform:translateX(-140%)}to{transform:none}}
+@keyframes inR{from{transform:translateX(140%)}to{transform:none}}
+@keyframes slam{from{transform:scale(4);opacity:0}to{transform:none;opacity:1}}
+@keyframes shake{20%{transform:translate(-6px,3px)}40%{transform:translate(5px,-4px)}60%{transform:translate(-4px,-2px)}80%{transform:translate(3px,4px)}}
+@keyframes pop2{from{transform:scale(0)}to{transform:none}}
+/* ---------- Victory ---------- */
+.wx{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 14px;text-align:center;background:var(--bg)}
+.rays{position:absolute;left:50%;top:30%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(var(--a2) 0 10deg,var(--bg) 10deg 20deg);opacity:.35;animation:spin 18s linear infinite}
+.app[data-skin=mesa] .rays{opacity:.12}
+.wx>*:not(.rays):not(.conf){position:relative}
+.conf{position:absolute;inset:0;pointer-events:none}
+.conf i{position:absolute;top:-10px;width:7px;height:7px;animation:fall 2.6s linear infinite}
+.app[data-skin=mesa] .conf{display:none}
+.wt{margin:0;font:400 calc(11px*var(--dsz)) var(--disp);color:#fff;background:#000;padding:5px 8px;border-radius:var(--r)}
+.wav{position:relative;width:150px;height:150px;margin-top:48px;border:4px solid #000;box-shadow:6px 6px 0 #000;background:var(--panel);animation:pop2 .5s cubic-bezier(.3,1.6,.5,1) both .1s}
+.app[data-skin=mesa] .wav{border:2px solid var(--a1);box-shadow:0 0 0 6px var(--panel),0 0 0 7px var(--a1)}
+.wav>svg{width:100%;height:100%;display:block}
+.wcrown{position:absolute;left:50%;top:-44px;width:72px;margin-left:-36px;animation:drop .6s cubic-bezier(.3,1.5,.5,1) both .9s}
+.wcrown svg{width:100%;display:block;filter:none}
+.wname{margin:6px 0 0;font:400 34px/1 "Luckiest Guy",cursive;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:3px 3px 0 #000}
+.wword{margin:0;font:400 54px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:5px 5px 0 var(--a1);transform:rotate(-4deg);animation:pop2 .45s cubic-bezier(.3,1.8,.5,1) both .5s}
+.app[data-skin=torneo] .wname,.app[data-skin=torneo] .wword{font-family:"Bungee",sans-serif}
+.app[data-skin=torneo] .wword{font-size:40px;transform:skew(-10deg)}
+.app[data-skin=mesa] .wname{font:800 28px "Cinzel",serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+.app[data-skin=mesa] .wword{font:600 22px "Cinzel",serif;color:var(--a2);-webkit-text-stroke:0;text-shadow:none;transform:none}
+.wcard{width:100%;background:var(--panel);border:3px solid #000;box-shadow:4px 4px 0 #000;padding:8px 10px;text-align:left;font-size:.9em;animation:up .4s ease-out both 1.2s}
+.app[data-skin=mesa] .wcard{border:1px solid var(--line);box-shadow:none;border-radius:var(--r)}
+.wcard p{margin:2px 0}
+.wcard b{color:var(--a2)}
+.wprize{display:flex;align-items:center;gap:8px}
+.wprize svg{width:28px;height:28px;flex:none}
+.wadmin{margin:2px 0;font:400 calc(10px*var(--dsz))/1.5 var(--disp);color:var(--a2);background:#000;padding:5px 8px;animation:up .4s ease-out both 1.5s}
+.wx .row2{width:100%;margin-top:auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes fall{to{transform:translateY(560px) rotate(540deg)}}
+@keyframes drop{from{transform:translateY(-200px)}to{transform:none}}
+@keyframes up{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+.ready.go{animation:pop2 .45s cubic-bezier(.3,1.8,.5,1) both}
+.replay{font:700 16px "Barlow Condensed",sans-serif;background:#ffd23f;color:#111;border:0;border-radius:10px;min-height:44px;padding:0 18px;cursor:pointer}
+.replay:focus-visible{outline:3px solid #3ec6e0;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.vsd,.vsmark,.vsx,.vsf,.rays,.conf i,.wav,.wcrown,.wword,.wcard,.wadmin,.ready.go{animation:none!important}}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.app[data-skin=arcade] .slot.empty b{animation:none}}
+
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>App del Cubo · mockups</h1>
+    <p>Siete pantallas para elegir estilo antes de programar. Tocá INSERT COIN, Sortear o Repetir para ver las animaciones; prendé el sonido para escuchar los efectos 8-bit.</p>
+  </div>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Tema">
+      <button id="sk-arcade" data-skin="arcade" aria-pressed="true">Arcade</button>
+      <button id="sk-torneo" data-skin="torneo" aria-pressed="false">Torneo</button>
+      <button id="sk-mesa" data-skin="mesa" aria-pressed="false">Mesa</button>
+    </div>
+    <div class="seg" role="group" aria-label="Modo">
+      <button id="md-dark" data-mode="dark" aria-pressed="true">Oscuro</button>
+      <button id="md-light" data-mode="light" aria-pressed="false">Claro</button>
+    </div>
+    <div class="seg" role="group" aria-label="Sonido">
+      <button id="snd-on" data-snd="1" aria-pressed="false">♪ Sonido</button>
+      <button id="snd-off" data-snd="0" aria-pressed="true">Mudo</button>
+    </div>
+  </div>
+</header>
+<p class="note">Datos de ejemplo. Los nombres y la Cucopa 2026 salen del historial del grupo; fechas, sede, montos y partidos son inventados.</p>
+<main class="wall" id="wall"></main>
+
+<script>
+{
+const P={Raka:0,Gashe:0,Chori:0,LR:0,Turro:0,Taladro:0,Breas:0,Luggah:0,Manu:0,Julito:0,Porter:0};
+const pal=[["#ff3b30","#ffd23f"],["#33d0f0","#f4f1e8"],["#7ed957","#1b5e20"],["#ff8fd0","#7a1f5c"],["#ffa62b","#5b2a00"],["#b59cff","#2e1a6e"],["#f4f1e8","#3a3a3a"],["#4fd1c5","#0f4c47"],["#ffd23f","#6b4b00"],["#ff6a13","#2a1610"],["#9ad0ff","#123a5c"]];
+function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
+function av(name){
+  const h=hash(name),[c1,c2]=pal[h%pal.length];let r='',x=h;
+  for(let y=0;y<8;y++)for(let i=0;i<4;i++){x=Math.imul(x^(x>>>13),1274126177)>>>0;const v=x%10;if(v<5){const f=v<3?c1:c2;r+=`<rect x="${i}" y="${y}" width="1" height="1" fill="${f}"/><rect x="${7-i}" y="${y}" width="1" height="1" fill="${f}"/>`}}
+  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect width="8" height="8" fill="${c2}" opacity=".25"/>${r}</svg>`;
+}
+const ic={home:"M3 10 12 3l9 7v10h-6v-6H9v6H3z",cup:"M6 3h12v3h3v3a4 4 0 0 1-4 4 6 6 0 0 1-4 3v3h4v2H7v-2h4v-3a6 6 0 0 1-4-3 4 4 0 0 1-4-4V6h3zm-1 5v1a2 2 0 0 0 2 2V8zm14 0h-2v3a2 2 0 0 0 2-2z",sword:"M14 3h7v7l-9 9 2 2-2 2-3-3-3 3-2-2 3-3-3-3 2-2 2 2z",heart:"M12 21 3 12a5 5 0 0 1 9-6 5 5 0 0 1 9 6z",coin:"M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 4v2h3v2h-5v1h3a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h-1v2h-2v-2H8v-2h5v-1h-3a2 2 0 0 1-2-2v-2a2 2 0 0 1 2-2h1V6z"};
+const tabs=on=>`<nav class="tabs">${[["home","Cubo"],["sword","Torneo"],["heart","Vida"],["cup","Copa"],["coin","Gastos"]].map(([k,l],i)=>`<span class="${i===on?'on':''}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic[k]}"/></svg>${l}</span>`).join('')}</nav>`;
+
+const sky=()=>{let b='';const bands=['#2b1840','#47205a','#7a2d5c','#b8414f','#f08a3c'];bands.forEach((c,i)=>b+=`<rect y="${i*12}" width="160" height="12" fill="${c}"/>`);
+let x=0,k=7;const bl=[];while(x<160){k=(k*73+19)%97;const w=10+k%14,h=18+k%26;bl.push([x,w,h]);x+=w+1}
+bl.forEach(([x,w,h])=>{b+=`<rect x="${x}" y="${60-h}" width="${w}" height="${h}" fill="#120c1c"/>`;for(let yy=60-h+3;yy<58;yy+=5)for(let xx=x+2;xx<x+w-2;xx+=4)if((xx*7+yy*3)%5<2)b+=`<rect x="${xx}" y="${yy}" width="2" height="2" fill="#ffd23f"/>`});
+b+=`<rect x="128" y="6" width="10" height="10" fill="#ffe9a8"/><rect x="0" y="58" width="160" height="2" fill="#000"/>`;
+return `<div class="sky"><svg viewBox="0 0 160 60" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true">${b}</svg></div>`};
+const skyL=()=>sky().replace(/#2b1840/,'#5ec8f2').replace(/#47205a/,'#7fd4f5').replace(/#7a2d5c/,'#a6e0f7').replace(/#b8414f/,'#ffe2a3').replace(/#f08a3c/,'#ffc46b').replace(/#120c1c/g,'#3b2a4d');
+const hud=()=>`<div class="hud"><span class="up">1UP 004500</span><span>HI 099999</span><span class="cr">CREDITS 07</span></div>`;
+const T={
+ arcade:{ready:"¡LUGGAH SE SUMA!",full:"¡MANU SE SUMA! CUBO LLENO",win:"WINNER!",join:"INSERT COIN",vs:"VS",round:"RONDA 2",fight:"",top:"HIGH SCORES"},
+ torneo:{ready:"¡NUEVO RETADOR!",full:"¡CUBO COMPLETO!",win:"¡CAMPEÓN!",join:"ENTRAR AL TORNEO",vs:"VS",round:"ROUND 2 · FIGHT",fight:"",top:"RANKING"},
+ mesa:{ready:"Luggah se sumó a la mesa",full:"Manu completó la mesa: cubo confirmado",win:"Ganador del cubo",join:"Anotarme",vs:"vs",round:"Ronda 2",fight:"",top:"Clasificación"}
+};
+const trophy=`<svg width="40" height="40" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="6" fill="var(--a2)"/><rect x="2" y="3" width="2" height="3" fill="var(--a2)"/><rect x="12" y="3" width="2" height="3" fill="var(--a2)"/><rect x="7" y="8" width="2" height="3" fill="var(--a2)"/><rect x="5" y="11" width="6" height="2" fill="var(--a1)"/><rect x="5" y="3" width="2" height="2" fill="#fff" opacity=".6"/></svg>`;
+
+function sel(t){
+  const roster=["Raka","Gashe","Chori","LR","Turro","Taladro","Luggah"];if(st.joined)roster.push("Manu");const nw=st.joined?7:6;
+  const slots=Array.from({length:8},(_,i)=>{const n=roster[i];
+    if(!n)return `<div class="slot empty ${i<5?'min':''}"><b>${st.skin==='arcade'?'PUSH<br>START':'?'}</b></div>`;
+    return `<div class="slot ${i<5?'min':''} ${n==='Chori'?'me':''} ${i===nw?'new':''}"><span class="tag">P${i+1}</span>${av(n)}<b>${n}</b></div>`}).join('');
+  return `<div class="bar">${st.mode==='light'?skyL():sky()}<div><h2>Cubo sáb 10/1</h2><small>Casa de Chori · 16 h</small></div><span class="crown">♛ Raka</span></div>${hud()}
+  <div class="body">
+    <div class="prize">${trophy}<div><p class="lbl">Premio en juego</p>Muñequito traído de Japón</div></div>
+    <p class="lbl">Anotados ${st.joined?8:7}/8 · mínimo 5</p>
+    <div class="grid">${slots}</div>
+    <p class="ready ${st.joined?'go':''}">${st.joined?t.full:t.ready}</p>
+    <div class="meter">${Array.from({length:8},(_,i)=>`<span class="${i<(st.joined?8:7)?'f':''} ${i>=5&&i<8?'i':''}"></span>`).join('')}</div>
+    ${st.joined?`<div class="bench">Banco de suplentes vacío · ¡a jugar!</div>`:`<div class="bench">${av("Manu")}Suplente: Manu (entra si alguien se baja)</div>`}
+    <div class="row2"><button class="btn" type="button" data-act="${st.joined?'reset':'join'}">${st.joined?'Reiniciar demo':t.join}</button><button class="btn ghost" type="button">Compartir</button></div>
+  </div>${tabs(0)}`;
+}
+function pair(t){
+  const m=[["Raka","Turro","2-1",0],["Gashe","Chori","1-1",-1],["LR","Taladro","0-2",1],["Luggah","Breas","",-1]];
+  return `<div class="bar">${st.mode==='light'?skyL():sky()}<div><h2>Draft 1</h2><small>Colección: Cubreas · suizo</small></div><span class="crown">${t.round}</span></div>
+  <div class="body">
+    <div class="timer"><div><p class="lbl">Tiempo de ronda</p><small style="color:var(--mute)">Igual en todos los celulares</small></div><strong>38:12</strong></div>
+    ${m.map(([a,b,s,w])=>`<div class="match"><div class="p">${av(a)}<span class="${w===0?'win':''}">${a}</span></div><div class="vs">${t.vs}<div class="sc">${s||'en juego'}</div></div><div class="p">${av(b)}<span class="${w===1?'win':''}">${b}</span></div></div>`).join('')}
+    <p class="lbl">Standings</p>
+    <div style="color:var(--mute);font-size:.9em">Raka 2-0 · Taladro 2-0 · Gashe 1-0 · Chori 1-0 · …</div>
+    <div class="row2"><button class="btn" type="button">Cargar resultado</button><button class="btn ghost" type="button" data-act="vs">Sortear 🎲</button></div>
+  </div>${tabs(1)}`;
+}
+function life(){
+  return `<div class="life">
+    <div class="side top"><div class="pm"><span>−</span><span>+</span></div><div class="who">${av("Gashe")}Gashe · game 2</div><div class="hp"><i style="width:35%"></i></div><div class="n">7</div><div class="ctr"><span>☠ 3</span><span>⚡ 0</span></div></div>
+    <div class="mid"><span>d20</span><span class="clock">♜ 04:51</span><span>1-0</span><span>↺</span></div>
+    <div class="side"><div class="pm"><span>−</span><span>+</span></div><div class="who">${av("Chori")}Chori</div><div class="hp"><i style="width:70%"></i></div><div class="n">14</div><div class="ctr"><span>☠ 0</span><span>⚡ 2</span></div></div>
+  </div>${tabs(2)}`;
+}
+function cup(t){
+  const r=[["Raka",4,1,2],["Gashe",3,1,1],["Chori",3,0,3],["LR",2,0,2],["Luggah",1,0,1],["Turro",1,0,2],["Breas",1,0,0],["Taladro",1,0,2]];
+  return `<div class="bar">${st.mode==='light'?skyL():sky()}<div><h2>Cucopa 2026</h2><small>Edición IRUCUP · al 14/12</small></div><span class="crown">${t.top}</span></div>
+  <div class="body">
+    <div class="hero">${av("Raka").replace('<svg','<svg class="av"')}<div><p class="t">♛ Admin del cubo</p><p>Raka · 5 cubos ganados</p><small style="color:var(--mute)">Tiene la corona desde el 13/12</small></div></div>
+    <div class="rank">${r.map(([n,w,q,f],i)=>`<div class="rk"><span class="pos">${i+1}</span>${av(n)}<div class="nm"><span>${n}</span><div class="bars">${'<i></i>'.repeat(w)}${'<i class="q"></i>'.repeat(q)}${'<i class="f"></i>'.repeat(f)}</div></div><span class="w">${w+q}</span></div>`).join('')}</div>
+    <div class="key"><span><i></i>Cubo</span><span><i class="q"></i>Con comillas</span><span><i class="f"></i>Final</span></div>
+    <div class="prize">${trophy}<div><p class="lbl">Premio anual</p>Llaverito · foto pendiente</div></div>
+  </div>${tabs(3)}`;
+}
+function gastos(){
+  const it=[["Carne · 6 kg","Pagó Chori",62400,1],["Carbón y leña","Pagó Turro",9800,1],["Pan y chimichurri","Pagó Raka",7200,1],["Bebida","Pagó LR",21000,1],["Hielo","Sin dueño",0,0]];
+  const f=n=>'$'+n.toLocaleString('es-AR');
+  return `<div class="bar">${st.mode==='light'?skyL():sky()}<div><h2>Asado 10/1</h2><small>8 presentes · partes iguales</small></div><span class="crown">2/5 saldado</span></div>
+  <div class="body">
+    <div class="total"><div><p class="lbl">Total</p><small style="color:var(--mute)">${f(12550)} por persona</small></div><strong>${f(100400)}</strong></div>
+    <div class="items">${it.map(([a,b,c,d])=>`<div class="it ${d?'':'todo'}"><span>${a}</span><small>${b}</small><span class="amt">${d?f(c):'¿Quién lo lleva?'}</span></div>`).join('')}</div>
+    <p class="lbl">Transferencias</p>
+    ${[["Gashe","Chori",12550,1],["Taladro","Chori",12550,1],["Luggah","Chori",12550,0],["Raka","LR",5350,0],["Turro","LR",2750,0]].map(([a,b,c,p])=>`<div class="tr ${p?'paid':''}">${av(a)}<span>${a}</span><span class="arr">→</span>${av(b)}<span>${b}</span><span class="amt">${p?'Pagado':f(c)}</span></div>`).join('')}
+  </div>${tabs(4)}`;
+}
+
+function vs(t){
+  const L=["Raka","2-0","Elo 1612 · 5 cubos"],Rr=["Taladro","2-0","Elo 1544 · 1 cubo"];
+  const side=(d,c)=>`<div class="vsd ${c}"><div class="vsav">${av(d[0])}</div><p class="vsn">${d[0]}</p><p class="vss">${d[1]} · ${d[2]}</p></div>`;
+  return `<div class="vsx">
+    <div class="vsbg"></div>
+    <p class="vst">Draft 1 · Ronda 3 · Mesa 1</p>
+    ${side(L,'l')}
+    <div class="vsmark"><span>${t.vs}</span></div>
+    ${side(Rr,'r')}
+    <p class="vsf">${st.skin==='mesa'?'Que gane el mejor':'¡FIGHT!'}</p>
+    <p class="vsseed">Sorteo #A7F3 · tirado por LR · 18:42</p>
+  </div>`;
+}
+function win(t){
+  const conf=Array.from({length:28},(_,i)=>{const x=(i*37)%100,d=(i*13)%10/10,c=['var(--a1)','var(--a2)','var(--a3)','#fff'][i%4];return `<i style="left:${x}%;animation-delay:${d+.6}s;background:${c}"></i>`}).join('');
+  return `<div class="wx">
+    <div class="rays"></div>
+    <div class="conf">${conf}</div>
+    <p class="wt">Cubo sáb 10/1 · 8 jugadores</p>
+    <div class="wav"><span class="wcrown">${crown}</span>${av("Raka")}</div>
+    <p class="wname">Raka</p>
+    <p class="wword">${t.win}</p>
+    <div class="wcard">
+      <p><b>Draft 1</b> 3-0 · <b>Draft 2</b> 3-0 · gana los dos</p>
+      <p>Mazo: Izzet · Ancestral Recall, Mox Sapphire</p>
+      <p class="wprize">${trophy}<span>Se lleva: muñequito traído de Japón</span></p>
+    </div>
+    <p class="wadmin">♛ Raka retiene la corona · 6.º cubo del año</p>
+    <div class="row2"><button class="btn" type="button">Compartir en el grupo</button><button class="btn ghost" type="button">Foto del mazo</button></div>
+  </div>`;
+}
+const crown=`<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 2h2v2h2V0h2v4h4V0h2v4h2V2h2v8H0z" fill="var(--a2)"/><path d="M0 8h16v2H0z" fill="var(--a1)"/><rect x="3" y="6" width="2" height="1" fill="#fff"/><rect x="11" y="6" width="2" height="1" fill="#fff"/><rect x="7" y="6" width="2" height="1" fill="var(--a3)"/></svg>`;
+let ac=null;
+function tone(f,d,at,type,vol,slide){if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),t0=ac.currentTime+at;o.type=type||'square';o.frequency.setValueAtTime(f,t0);if(slide)o.frequency.exponentialRampToValueAtTime(slide,t0+d);g.gain.setValueAtTime(vol||.06,t0);g.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(g).connect(ac.destination);o.start(t0);o.stop(t0+d+.02)}
+function noise(d,at,vol){if(!ac)return;const n=ac.sampleRate*d,b=ac.createBuffer(1,n,ac.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n);const s=ac.createBufferSource(),g=ac.createGain();s.buffer=b;g.gain.value=vol||.12;s.connect(g).connect(ac.destination);s.start(ac.currentTime+at)}
+const sfx={
+ coin(){tone(988,.07,0);tone(1319,.35,.07)},
+ full(){[523,659,784,1047].forEach((f,i)=>tone(f,.12,.45+i*.09));tone(1319,.4,.85)},
+ vs(){tone(196,.25,0,'sawtooth',.05,98);tone(1200,.2,.35,'square',.04,300);noise(.35,.55,.18);tone(82,.5,.55,'square',.07,41);noise(.2,1.3,.12);tone(880,.1,1.3);tone(1175,.25,1.4)},
+ win(){const m=[523,659,784,1047,784,1047,1319];m.forEach((f,i)=>tone(f,.14,i*.13));tone(1568,.7,.95);tone(392,.9,.95,'triangle',.08);noise(.15,.3,.06);noise(.15,.7,.06)}
+};
+const screens=[["Selección",sel,"<b>Pantalla de selección.</b> Grilla de 8 lugares; la barra marca el mínimo de 5 y el ideal de 8."],["Pairings",pair,"<b>Pairings.</b> Timer de ronda compartido, cruces de la ronda y standings."],["Vida",life,"<b>Contador de vida.</b> Un celular para dos, enfrentados. Timer de ajedrez en el medio."],["Copa",cup,"<b>Copa anual.</b> Ranking de la Cucopa 2026 con datos reales; corona del Admin."],["Gastos",gastos,"<b>Asado y gastos.</b> Quién pagó, lo que falta y transferencias mínimas."],["VS",vs,"<b>Pantalla VS.</b> Aparece al sortear cada pairing, con el código del sorteo para que nadie lo discuta.","vs"],["Victoria",win,"<b>Victoria.</b> Al cerrar la final: ganador, mazo, premio y traspaso de la corona.","win"]];
+let st={skin:"arcade",mode:"dark",joined:false,snd:false};
+const rt=document.documentElement.dataset.theme;if(rt==="light")st.mode="light";
+function draw(){
+  const t=T[st.skin];
+  document.getElementById('wall').innerHTML=screens.map(([n,fn,cap,a],i)=>`<figure><div class="phone"><div class="app" id="app${i}" data-skin="${st.skin}" data-mode="${st.mode}" aria-label="Mockup ${n}">${fn(t)}</div></div><figcaption>${cap}</figcaption>${a?`<button class="replay" type="button" data-act="${a}">▶ Repetir ${n}</button>`:''}</figure>`).join('');
+  document.querySelectorAll('.seg button[data-snd]').forEach(b=>b.setAttribute('aria-pressed',(b.dataset.snd==='1')===st.snd));
+  document.querySelectorAll('.seg button[data-skin]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.skin===st.skin));
+  document.querySelectorAll('.seg button[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===st.mode));
+}
+function redo(i){const a=document.getElementById('app'+i);a.innerHTML=screens[i][1](T[st.skin])}
+function play(k){if(st.snd){try{ac=ac||new AudioContext();ac.resume();sfx[k]()}catch(e){}}}
+document.querySelectorAll('.seg button').forEach(b=>b.addEventListener('click',()=>{if(b.dataset.skin)st.skin=b.dataset.skin;if(b.dataset.mode)st.mode=b.dataset.mode;if(b.dataset.snd){st.snd=b.dataset.snd==='1';if(st.snd)play('coin')}draw()}));
+document.getElementById('wall').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const k=b.dataset.act;
+  if(k==='join'){st.joined=true;redo(0);play('coin');play('full')}
+  else if(k==='reset'){st.joined=false;redo(0)}
+  else if(k==='vs'){redo(5);play('vs');document.getElementById('app5').scrollIntoView({behavior:'smooth',block:'center'})}
+  else if(k==='win'){redo(6);play('win')}});
+draw();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
+import { configured, sb, publicNicks, login, logout, loadAll, subscribe, api } from './db.js';
+import * as L from './logic.js';
+import { avatarHtml, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
+
+// ---------- utilidades ----------
+const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
+const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
+const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} /></svg>`;
+const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
+const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
+const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const KEYS = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
+const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas'];
+const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
+let toastFn = () => {};
+const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
+const run = fn => async (...a) => { try { await fn(...a); } catch (e) { console.error(e); toast(e.message || String(e), true); } };
+
+// ---------- datos derivados ----------
+function derive(D, userId) {
+  const mem = new Map(D.members.map(m => [m.id, m]));
+  const me = D.members.find(m => m.user_id === userId);
+  const settings = Object.fromEntries(D.settings.map(s => [s.key, s.value]));
+  const byNew = (a, b) => (b.created_at || '').localeCompare(a.created_at || '');
+  const cubo = D.cubos.filter(c => ['open', 'confirmed', 'playing'].includes(c.status)).sort(byNew)[0] || null;
+  const closed = D.cubos.filter(c => c.status === 'closed').sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
+  const adminId = closed[0]?.winner_id || D.members.find(m => m.nick.toLowerCase() === String(settings.admin_nick || '').toLowerCase())?.id;
+  const signups = cubo ? D.signups.filter(s => s.cubo_id === cubo.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
+  return { ...D, mem, me, settings, cubo, closed, adminId, signups, players: signups.map(s => s.member_id) };
+}
+
+// ---------- app ----------
+function App() {
+  const [session, setSession] = useState(undefined);
+  const [D, setD] = useState(null);
+  const [route, setRoute] = useState(location.hash.slice(1) || 'cubo');
+  const [mode, setMode] = useState(pref.get('cubo-mode', 'dark'));
+  const [t, setToast] = useState(null);
+  toastFn = setToast;
+
+  useEffect(() => { const f = () => setRoute(location.hash.slice(1) || 'cubo'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { if (t) { const id = setTimeout(() => setToast(null), 3500); return () => clearTimeout(id); } }, [t]);
+  useEffect(() => {
+    sb.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    return () => data.subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    if (!session) { setD(null); return; }
+    let live = true;
+    const load = () => loadAll().then(d => live && setD(d)).catch(e => toast(e.message, true));
+    load();
+    const unsub = subscribe((table, p) => setD(prev => {
+      if (!prev) return prev;
+      const keys = KEYS[table] || ['id'];
+      const same = r => keys.every(k => r[k] === (p.old?.[k] ?? p.new?.[k]));
+      let rows = prev[table].filter(r => !same(r));
+      if (p.eventType !== 'DELETE') rows = [...rows, p.new];
+      return { ...prev, [table]: rows };
+    }));
+    const onVis = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onVis);
+    return () => { live = false; unsub(); document.removeEventListener('visibilitychange', onVis); };
+  }, [session?.user?.id]);
+
+  const S = useMemo(() => D && session ? derive(D, session.user.id) : null, [D, session]);
+  const myStatus = S?.me?.status;
+  const wasStatus = useRef(myStatus);
+  useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
+  const skin = S?.settings?.theme || 'arcade';
+  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
+
+  if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p></div>`);
+  if (!session) return shell(html`<${Login} />`);
+  if (!S) return shell(html`<div class="center"><p class="lbl">Cargando el cubo…</p></div>`);
+  if (!S.me) return shell(html`<${Claim} />`);
+  if (S.me.status !== 'active') return shell(html`<${Pending} me=${S.me} />`);
+
+  const [tab, arg] = route.split('/');
+  const pend = S.members.filter(m => m.status === 'pending').length;
+  const view = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, copa: CopaTab, gente: GenteTab }[tab] || CuboTab;
+  return shell(html`
+    <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
+    <${Overlays} S=${S} />
+    <nav class="tabs">${[['cubo', 'home', 'Cubo'], ['torneo', 'sword', 'Torneo'], ['partida', 'cards', 'Partida'], ['copa', 'cup', 'Copa'], ['gente', 'people', 'Gente']].map(([r, k, l]) =>
+      html`<a href=${'#' + r} class=${tab === r || (!view && r === 'cubo') ? 'on' : ''}><${Icon} k=${k} />${l}${r === 'gente' && pend ? html`<b class="dot">${pend}</b>` : ''}</a>`)}</nav>`);
+}
+
+const Bar = ({ title, sub, chip, S }) => html`<header class="bar">
+  <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
+  <div><h2>${title}</h2>${sub && html`<small>${sub}</small>`}</div>
+  ${chip ?? (S?.adminId && html`<span class="crown">♛ ${S.mem.get(S.adminId)?.nick}</span>`)}
+</header>`;
+
+// ---------- ingreso ----------
+function Login() {
+  const [nicks, setNicks] = useState(null);
+  const [pick, setPick] = useState(null);
+  const [newNick, setNewNick] = useState('');
+  const [pin, setPin] = useState('');
+  const [first, setFirst] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { publicNicks().then(setNicks).catch(e => setErr(e.message)); }, []);
+  const press = async d => {
+    setErr('');
+    const p = d === 'del' ? pin.slice(0, -1) : (pin + d).slice(0, 4);
+    setPin(p); play('up');
+    if (p.length < 4) return;
+    if (!pick.claimed && first === null) { setFirst(p); setPin(''); return; }
+    if (!pick.claimed && first !== p) { setErr('Los PIN no coinciden. Probá de nuevo.'); setFirst(null); setPin(''); return; }
+    setBusy(true);
+    try { await login(pick.nick, p, pick.claimed); play('coin'); }
+    catch (e) { setErr(e.message); setPin(''); play('down'); }
+    setBusy(false);
+  };
+  if (pick) return html`<${Bar} title=${pick.nick} sub=${pick.claimed ? 'Ingresá tu PIN' : first === null ? 'Elegí un PIN de 4 números' : 'Repetí el PIN'} chip=${html`<button class="crown" onClick=${() => { setPick(null); setPin(''); setFirst(null); setErr(''); }}>Volver</button>`} />
+    <div class="body center">
+      <${Av} m=${pick} cls="big" />
+      <div class="pinbox">${[0, 1, 2, 3].map(i => html`<span class=${i < pin.length ? 'on' : ''}></span>`)}</div>
+      ${err && html`<p class="err">${err}</p>`}
+      <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map(d => d === '' ? html`<span></span>` :
+        html`<button type="button" disabled=${busy} onClick=${() => press(d)} aria-label=${d === 'del' ? 'Borrar' : d}>${d === 'del' ? '⌫' : d}</button>`)}</div>
+      ${!pick.claimed && html`<p class="hint">Con este apodo y PIN vas a entrar siempre. Alguien del grupo te tiene que aprobar.</p>`}
+    </div>`;
+  return html`<${Bar} title="Elegí tu jugador" sub="App del Cubo" chip=${''} />
+    <div class="hud"><span class="up">1UP</span><span>SELECT YOUR PLAYER</span><span class="cr">CREDITS 99</span></div>
+    <div class="body">
+      ${err && html`<p class="err">${err}</p>`}
+      ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<div class="grid">${nicks.map((n, i) => html`
+        <button type="button" class=${'slot ' + (n.claimed ? '' : 'free')} onClick=${() => { setPick(n); play('up'); }}>
+          <span class="tag">${n.claimed ? 'P' + (i + 1) : 'LIBRE'}</span><${Av} m=${n} /><b>${n.nick}</b></button>`)}</div>`}
+      <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase()); setPick(ex || { nick: n, claimed: false }); }}>
+        <label class="lbl" for="nn">¿No estás en la lista?</label>
+        <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => setNewNick(e.target.value)} /><button class="btn" type="submit">Soy nuevo</button></div>
+      </form>
+    </div>`;
+}
+
+function Claim() {
+  const [n, setN] = useState('');
+  const go = run(async e => { e.preventDefault(); await api.rpc('claim_member', { p_nick: n.trim() }); location.reload(); });
+  return html`<${Bar} title="Tu apodo" sub="Falta elegir con qué nombre aparecés" chip=${''} />
+    <form class="body form" onSubmit=${go}><label class="lbl" for="cn">Apodo</label><input id="cn" maxlength="20" value=${n} onInput=${e => setN(e.target.value)} />
+      <button class="btn" type="submit">Listo</button><button type="button" class="btn ghost" onClick=${logout}>Salir</button></form>`;
+}
+
+function Pending({ me }) {
+  return html`<${Bar} title=${'Hola ' + me.nick} sub="Esperando aprobación" chip=${''} />
+    <div class="body center"><${Av} m=${me} cls="big" />
+      <p class="ready">${me.status === 'inactive' ? 'Cuenta desactivada' : 'INSERT COIN…'}</p>
+      <p>Cualquier miembro del grupo te puede aprobar desde la pestaña Gente. Esta pantalla se actualiza sola.</p>
+      <button class="btn ghost" onClick=${logout}>Salir</button></div>`;
+}
+
+// ---------- CUBO ----------
+function CuboTab({ S }) {
+  const c = S.cubo;
+  if (!c) return html`<${NoCubo} S=${S} />`;
+  return html`<${CuboView} S=${S} c=${c} />`;
+}
+
+function NoCubo({ S }) {
+  const [form, setForm] = useState(false);
+  const last = S.closed[0];
+  if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
+  return html`<${Bar} title="Sin cubo armado" sub="Proponé fechas y arrancamos" S=${S} />
+    <div class="body">
+      ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
+      <p class="ready">PUSH START</p>
+      <button class="btn" onClick=${() => { setForm(true); play('coin'); }}>Proponer cubo</button>
+    </div>`;
+}
+
+function NewCubo({ S, onDone }) {
+  const [dates, setDates] = useState([nextSat()]);
+  const [time, setTime] = useState('16:00');
+  const [col, setCol] = useState(COLLECTIONS[0]);
+  const [cm, setCm] = useState('round');
+  const [min, setMin] = useState(40);
+  const [prize, setPrize] = useState('');
+  const save = run(async e => {
+    e.preventDefault();
+    const ds = [...new Set(dates.filter(Boolean))];
+    if (!ds.length) throw new Error('Poné al menos una fecha');
+    const [cubo] = await api.insert('cubos', { start_time: time, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, day: ds.length === 1 ? ds[0] : null });
+    await api.insert('cubo_dates', ds.map(day => ({ cubo_id: cubo.id, day })));
+    await api.insert('signups', { cubo_id: cubo.id });
+    play('full'); toast('Cubo propuesto. ¡A compartirlo en el grupo!'); onDone();
+  });
+  return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
+    <form class="body form" onSubmit=${save}>
+      <p class="lbl">Fechas posibles</p>
+      ${dates.map((d, i) => html`<div class="row2"><input type="date" aria-label=${'Fecha ' + (i + 1)} value=${d} onInput=${e => setDates(dates.map((x, j) => j === i ? e.target.value : x))} />
+        ${dates.length > 1 ? html`<button type="button" class="btn ghost" onClick=${() => setDates(dates.filter((_, j) => j !== i))}>Quitar</button>` : html`<span></span>`}</div>`)}
+      <button type="button" class="btn ghost" onClick=${() => setDates([...dates, ''])}>+ Otra fecha</button>
+      <label class="lbl" for="hr">Hora</label><input id="hr" type="time" value=${time} onInput=${e => setTime(e.target.value)} />
+      <label class="lbl" for="co">Colección</label><select id="co" value=${col} onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+      <p class="lbl">Reloj de las partidas</p>
+      <div class="seg2">${[['round', 'Ronda', 'Un tiempo igual para todos'], ['chess', 'Ajedrez', 'Cada uno gasta su tiempo']].map(([k, l, d]) =>
+        html`<button type="button" aria-pressed=${cm === k} onClick=${() => { setCm(k); setMin(k === 'round' ? 40 : 20); }}><b>${l}</b><small>${d}</small></button>`)}</div>
+      <label class="lbl" for="mi">${cm === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label>
+      <input id="mi" type="number" min="5" max="120" value=${min} onInput=${e => setMin(e.target.value)} />
+      <label class="lbl" for="pz">Premio en juego (opcional)</label><input id="pz" maxlength="80" placeholder="Ej.: muñequito traído de Japón" value=${prize} onInput=${e => setPrize(e.target.value)} />
+      <button class="btn" type="submit">Proponer cubo</button>
+    </form>`;
+}
+
+function CuboView({ S, c }) {
+  const me = S.me.id;
+  const venue = S.venues.find(v => v.id === c.venue_id);
+  const ids = S.players, tot = ids.length, inList = ids.includes(me);
+  const dates = S.cubo_dates.filter(d => d.cubo_id === c.id).sort((a, b) => a.day.localeCompare(b.day));
+  const cv = S.cubo_venues.filter(x => x.cubo_id === c.id);
+  const lastNew = useRef(tot);
+  const [banner, setBanner] = useState('');
+  useEffect(() => { if (tot > lastNew.current) { const n = S.mem.get(ids[tot - 1])?.nick; setBanner(tot === 8 ? `¡${n} se suma! Cubo lleno` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
+  const toggle = run(async () => { if (inList) await api.remove('signups', { cubo_id: c.id, member_id: me }); else { await api.insert('signups', { cubo_id: c.id }); } });
+  const vote = run(async (date_id, answer) => { await api.upsert('date_votes', { date_id, member_id: me, answer }); play('up'); });
+  const setCubo = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
+  const canConfirm = c.status === 'open' && c.day && c.venue_id && tot >= 5;
+  const share = () => {
+    const txt = `🃏 Cubo ${c.day ? fmtDay(c.day) : '(votando fecha)'}${venue ? ' · ' + venue.name : ''}${c.start_time ? ' · ' + c.start_time + ' h' : ''}\n${tot} anotados: ${ids.map(i => S.mem.get(i)?.nick).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
+    if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+  };
+  const [other, setOther] = useState('');
+  const notIn = S.members.filter(m => m.status !== 'inactive' && !ids.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick));
+  const statusTxt = { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
+  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.start_time && c.start_time + ' h', c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
+    <div class="hud"><span class="up">1UP ${String(tot * 500).padStart(6, '0')}</span><span>${c.clock_mode === 'chess' ? 'AJEDREZ ' + c.clock_minutes + "'" : 'RONDA ' + c.clock_minutes + "'"}</span><span class="cr">${S.adminId ? '♛ ' + S.mem.get(S.adminId)?.nick : ''}</span></div>
+    <div class="body">
+      ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
+      <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
+      <div class="grid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
+        return m ? html`<div class=${'slot ' + (m.id === me ? 'me ' : '') + (i === tot - 1 ? 'new' : '')}><span class="tag">P${i + 1}</span><${Av} m=${m} /><b>${m.nick}</b></div>`
+          : html`<div class="slot empty"><b>PUSH<br />START</b></div>`; })}</div>
+      ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
+      <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
+      ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<span><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b></span>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
+      <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
+      <details class="more"><summary>Anotar a alguien que no tiene la app</summary>
+        <div class="row2"><select aria-label="Jugador" value=${other} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+        <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>
+
+      <h3 class="sec">Fecha</h3>
+      ${c.day ? html`<div class="card"><b>${fmtDay(c.day)}</b>${c.start_time && ' · ' + c.start_time + ' h'} ${dates.length > 1 && html`<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button>`}</div>`
+        : dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
+          return html`<div class="card vote"><div class="vh"><b>${fmtDay(d.day)}</b><span class="mute">${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás</span></div>
+            <div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
+            <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(d.id, k)}>${l}</button>`)}</div>
+            <button class="link" onClick=${() => { setCubo({ day: d.day }); play('ding'); }}>Elegir esta fecha</button></div>`; })}
+
+      <h3 class="sec">Sede</h3>
+      <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} />
+
+      ${canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
+      ${c.status === 'open' && !canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados.</p>`}
+      ${c.status !== 'open' && html`<a class="btn ghost aslink" href="#torneo">Ir al torneo</a>`}
+
+      <details class="more"><summary>Ajustes del cubo</summary>
+        <div class="form">
+          <label class="lbl" for="hr2">Hora</label><input id="hr2" type="time" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value })} />
+          <label class="lbl" for="co2">Colección</label><select id="co2" value=${c.collection || ''} onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+          <p class="lbl">Reloj</p>
+          <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
+          <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
+          <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
+          <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />
+        </div></details>
+    </div>`;
+}
+
+function Confirm2({ label, onYes }) {
+  const [ask, setAsk] = useState(false);
+  return ask ? html`<div class="row2"><button class="btn" onClick=${() => { setAsk(false); onYes(); }}>Sí, ${label.toLowerCase()}</button><button class="btn ghost" onClick=${() => setAsk(false)}>No</button></div>`
+    : html`<button class="btn ghost" onClick=${() => setAsk(true)}>${label}</button>`;
+}
+
+function Venues({ S, c, cv, venue, setCubo }) {
+  const [add, setAdd] = useState(false);
+  const [name, setName] = useState('');
+  const [owner, setOwner] = useState('');
+  const me = S.me.id;
+  if (venue) return html`<div class="card"><b>${venue.name}</b>${venue.address && html`<span class="mute"> · ${venue.address}</span>`} <button class="link" onClick=${() => setCubo({ venue_id: null })}>Cambiar</button></div>`;
+  const propose = run(async vid => { await api.upsert('cubo_venues', { cubo_id: c.id, venue_id: vid, state: S.venues.find(v => v.id === vid)?.owner_id === me ? 'available' : 'proposed' }); setAdd(false); });
+  const newVenue = run(async e => { e.preventDefault(); if (!name.trim()) return; const [v] = await api.insert('venues', { name: name.trim(), owner_id: owner || null }); await propose(v.id); setName(''); setOwner(''); });
+  const st = { proposed: 'Falta que el dueño confirme', available: 'Disponible', unavailable: 'No disponible' };
+  return html`
+    ${cv.map(x => { const v = S.venues.find(v => v.id === x.venue_id); if (!v) return null; const own = S.mem.get(v.owner_id); const mine = v.owner_id === me || !own?.user_id || S.adminId === me;
+      return html`<div class="card vote"><div class="vh"><b>${v.name}</b><span class=${'mute st-' + x.state}>${st[x.state]}</span></div>
+        ${mine && html`<div class="seg3">${[['available', 'Disponible'], ['unavailable', 'No disponible']].map(([k, l]) => html`<button aria-pressed=${x.state === k} onClick=${run(() => api.update('cubo_venues', { cubo_id: c.id, venue_id: v.id }, { state: k }))}>${l}</button>`)}</div>`}
+        ${x.state === 'available' && html`<button class="link" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}</div>`; })}
+    ${add ? html`<div class="card form">
+        <p class="lbl">Sedes guardadas</p>
+        <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>
+        <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" value=${name} onInput=${e => setName(e.target.value)} />
+          <select aria-label="Dueño" value=${owner} onChange=${e => setOwner(e.target.value)}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+          <button class="btn" type="submit">Proponer</button></form></div>`
+      : html`<button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>`}`;
+}
+
+// ---------- TORNEO ----------
+function TorneoTab({ S }) {
+  const c = S.cubo;
+  const [force, setForce] = useState(false);
+  if (!c) return html`<${Bar} title="Torneo" sub="No hay cubo armado" S=${S} /><div class="body center"><a class="btn aslink" href="#cubo">Proponer cubo</a></div>`;
+  if (c.status === 'open' && !force) return html`<${Bar} title="Torneo" sub="El cubo todavía no está confirmado" S=${S} />
+    <div class="body center"><p>${S.players.length} anotados.</p><button class="btn ghost" onClick=${() => setForce(true)}>Arrancar igual</button></div>`;
+  return html`<${Tourney} S=${S} c=${c} />`;
+}
+
+function Tourney({ S, c }) {
+  const drafts = S.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
+  const cur = drafts.find(d => d.status === 'playing');
+  const done = drafts.filter(d => d.status === 'done');
+  const allM = S.matches.filter(m => m.cubo_id === c.id);
+  const final = allM.find(m => m.is_final);
+  const players = S.players;
+  const nick = id => S.mem.get(id)?.nick || '—';
+  const [cfg, setCfg] = useState({ rounds: players.length <= 5 ? 3 : 3, mode: 'random' });
+
+  const startDraft = run(async () => {
+    if (players.length < 2) throw new Error('Faltan jugadores');
+    const seats = L.shuffle(players);
+    const [d] = await api.insert('drafts', { cubo_id: c.id, n: drafts.length + 1, rounds: +cfg.rounds, pairing_mode: cfg.mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
+    const pairs = L.firstRound(players, cfg.mode, seats);
+    const seed = L.seedCode();
+    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
+    if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
+    play('vs');
+  });
+  const closeCubo = run(async (winner, finalist) => {
+    const cat = L.category(players.length, done.length + (cur ? 1 : 0));
+    await api.update('cubos', { id: c.id }, { status: 'closed', winner_id: winner, finalist_id: finalist, players: players.length, category: cat, closed_at: new Date().toISOString() });
+  });
+  const createFinal = run(async () => {
+    const [a, b] = done.map(d => d.winner_id);
+    await api.insert('matches', { cubo_id: c.id, round: 0, is_final: true, p1: a, p2: b, seed: L.seedCode(), live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 } });
+    play('vs');
+  });
+
+  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.collection, cur && `Ronda ${cur.current_round}/${cur.rounds}`, { random: 'azar', seat: 'por asiento', elo: 'por Elo' }[cur?.pairing_mode]].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
+    <div class="body">
+      ${done.map(d => html`<div class="card"><b>Draft ${d.n}</b> — ganó <b class="win">${nick(d.winner_id)}</b></div>`)}
+      ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
+        ${!final && done.length >= 2 && (() => { const ws = [...new Set(done.map(d => d.winner_id))];
+          return ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó los dos drafts: es ganador directo y suma una final.</p><button class="btn" onClick=${() => closeCubo(ws[0], ws[0])}>Cerrar cubo</button></div>`
+            : html`<button class="btn" onClick=${createFinal}>Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}</button>`; })()}
+        ${final && html`<h3 class="sec">Final del cubo</h3><${MatchRow} S=${S} m=${final} />
+          ${final.winner_id && html`<button class="btn" onClick=${() => closeCubo(final.winner_id, final.winner_id === final.p1 ? final.p2 : final.p1)}>Cerrar cubo: gana ${nick(final.winner_id)}</button>`}`}
+        ${!final && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
+          <label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].map(n => html`<option value=${n}>${n}</option>`)}</select>
+          <p class="lbl">Primera ronda</p>
+          <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
+          <button class="btn" onClick=${startDraft}>Sortear y arrancar</button></div>`}
+        ${done.length === 1 && !final && html`<${Confirm2} label=${`Cerrar cubo con un solo draft (gana ${nick(done[0].winner_id)})`} onYes=${() => closeCubo(done[0].winner_id, null)} />`}`}
+    </div>`;
+}
+
+function useNow(ms = 1000) { const [n, setN] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setN(Date.now()), ms); return () => clearInterval(i); }, [ms]); return n; }
+
+function DraftView({ S, c, d, matches, players }) {
+  const now = useNow();
+  const round = matches.filter(m => m.round === d.current_round);
+  const allIn = round.length && round.every(m => m.winner_id || (m.g1 != null && m.g2 != null));
+  const table = L.standings(players, matches.filter(m => m.g1 != null || !m.p2));
+  const left = c.clock_minutes * 60 - (now - Date.parse(d.round_started_at)) / 1000;
+  const nextRound = run(async () => {
+    const pairs = L.swissRound(players, matches.filter(m => m.g1 != null || !m.p2));
+    const r = d.current_round + 1, seed = L.seedCode();
+    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: r, p1, p2, seed, live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
+    await api.update('drafts', { id: d.id }, { current_round: r, round_started_at: new Date().toISOString() });
+    play('vs');
+  });
+  const closeDraft = run(async () => { await api.update('drafts', { id: d.id }, { status: 'done', winner_id: table[0].id }); play('win'); });
+  return html`
+    ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p><small class="mute">Igual en todos los celulares</small></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
+      : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
+    ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${(d.seats || []).map(id => S.mem.get(id)?.nick).join(' → ')}</p>`}
+    ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
+    <p class="hint">Sorteo #${round[0]?.seed || '----'}</p>
+    ${allIn && (d.current_round < d.rounds ? html`<button class="btn" onClick=${nextRound}>Sortear ronda ${d.current_round + 1}</button>`
+      : html`<button class="btn" onClick=${closeDraft}>Cerrar draft: gana ${S.mem.get(table[0]?.id)?.nick}</button>`)}
+    <h3 class="sec">Standings</h3>
+    <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === S.me.id ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.mem.get(r.id)?.nick}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>`;
+}
+
+function MatchRow({ S, m }) {
+  const a = S.mem.get(m.p1), b = S.mem.get(m.p2), me = S.me.id, mine = m.p1 === me || m.p2 === me;
+  const report = run(async ([g1, g2]) => { await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('ding'); });
+  const [edit, setEdit] = useState(false);
+  if (!m.p2) return html`<div class="match"><div class="p"><${Av} m=${a} /><span>${a?.nick}</span></div><div class="vs">BYE<div class="sc">2-0</div></div><div class="p"></div></div>`;
+  const reported = m.g1 != null;
+  return html`<div class=${'match ' + (mine ? 'mine' : '')}>
+      <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${a?.nick}</span></div>
+      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}` : 'en juego'}</div></div>
+      <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${b?.nick}</span></div>
+    </div>
+    ${(!reported || edit) ? html`<div class="scores">${SCORES.map(s => html`<button onClick=${() => { report(s); setEdit(false); }}>${s[0]}-${s[1]}</button>`)}${mine && html`<a class="aslink" href=${'#partida/' + m.id}>Partida ▶</a>`}</div>`
+      : html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
+}
+
+// ---------- PARTIDA ----------
+function PartidaTab({ S, arg }) {
+  const c = S.cubo;
+  const open = S.matches.filter(m => m.p2 && m.g1 == null && (!c || m.cubo_id === c.id));
+  const m = arg ? S.matches.find(x => x.id === arg) : open.filter(x => x.p1 === S.me.id || x.p2 === S.me.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  if (!m) return html`<${Bar} title="Partida" sub="No tenés partida en juego" S=${S} />
+    <div class="body">
+      <p>Cuando salen los pairings, tu partida aparece acá y la ven solo vos y tu rival.</p>
+      ${open.length > 0 && html`<h3 class="sec">Partidas en juego</h3>${open.map(x => html`<a class="card aslink" href=${'#partida/' + x.id}>${S.mem.get(x.p1)?.nick} vs ${S.mem.get(x.p2)?.nick}</a>`)}`}
+      <${Dice} inline />
+    </div>`;
+  return html`<${Live} S=${S} m=${m} c=${S.cubos.find(x => x.id === m.cubo_id)} />`;
+}
+
+function Live({ S, m, c }) {
+  const now = useNow(250);
+  const me = S.me.id;
+  const flip = m.p1 === me; // yo abajo
+  const lv = m.live || {};
+  const [opt, setOpt] = useState({});
+  useEffect(() => setOpt({}), [m.updated_at]);
+  const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + (opt[k] || 0);
+  const add = (k, d) => { setOpt(o => ({ ...o, [k]: (o[k] || 0) + d })); play(d > 0 ? 'up' : 'down'); api.rpc('live_add', { p_match: m.id, p_key: k, p_delta: d }).catch(e => toast(e.message, true)); };
+  const chess = c?.clock_mode === 'chess';
+  const base = (c?.clock_minutes || 20) * 60;
+  const clock = lv.clock || { a: base, b: base, run: false, turn: 'a' };
+  const setClock = run(async cl => { await api.rpc('live_set', { p_match: m.id, p_key: 'clock', p_value: cl }); });
+  const left = s => L.chessLeft(clock, s, now);
+  const tapClock = s => {
+    if (left(s) <= 0) return;
+    if (!clock.run) setClock({ ...clock, run: true, turn: s, since: Date.now() });
+    else if (clock.turn === s) { const o = s === 'a' ? 'b' : 'a'; setClock({ ...clock, [s]: left(s), turn: o, since: Date.now() }); play('up'); }
+  };
+  const pause = () => clock.run ? setClock({ ...clock, [clock.turn]: left(clock.turn), run: false, since: null }) : setClock({ ...clock, run: true, since: Date.now() });
+  const outSide = chess && ['a', 'b'].find(s => left(s) <= 0);
+  const prevOut = useRef(null);
+  useEffect(() => { if (outSide && prevOut.current !== outSide) play('ko'); prevOut.current = outSide; }, [outSide]);
+  const draft = S.drafts.find(d => d.id === m.draft_id);
+  const rleft = draft ? (c.clock_minutes * 60 - (now - Date.parse(draft.round_started_at)) / 1000) : null;
+  const games = [val('ga'), val('gb')];
+  const giveGame = run(async s => { await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
+  const report = run(async () => { const [g1, g2] = games; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado'); location.hash = 'torneo'; });
+
+  const side = (s, top) => {
+    const pid = s === 'a' ? m.p1 : m.p2, p = S.mem.get(pid), life = val('l' + s), pz = val('p' + s);
+    const to = chess && left(s) <= 0, dead = life <= 0 || pz >= 10 || to;
+    return html`<div class=${'pside ' + (top ? 'top ' : '') + (dead ? 'ko' : '')}>
+      <div class="who"><${Av} m=${p} />${p?.nick} · games ${s === 'a' ? games[0] : games[1]}</div>
+      ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
+        <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
+      <div class="hp"><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
+      <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + p?.nick}>−</button><span class="n">${life}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + p?.nick}>+</button></div>
+      <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + p?.nick}>−</button>
+        <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
+        <button class="pb" onClick=${() => pz < 10 && add('p' + s, 1)} aria-label=${'Sumar veneno a ' + p?.nick}>+</button></div>
+      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : pz >= 10 ? 'ENVENENADO' : 'K.O.'}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.mem.get(s === 'a' ? m.p2 : m.p1)?.nick}</button></div>`}
+    </div>`;
+  };
+  return html`<div class="life2">
+      ${side(flip ? 'b' : 'a', true)}
+      <div class="mid2">
+        <${Dice} />
+        ${chess ? html`<button onClick=${pause} aria-label="Pausar reloj">${clock.run ? '❚❚' : '▶'}</button>` : html`<span class="clock">${rleft != null ? (rleft > 0 ? L.mmss(rleft) : 'TIEMPO') : ''}</span>`}
+        <button onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado">${games[0]}-${games[1]} ✓</button>
+      </div>
+      ${side(flip ? 'a' : 'b', false)}
+    </div>`;
+}
+
+function Dice({ inline }) {
+  const [r, setR] = useState(null);
+  const roll = n => {
+    if (r?.rolling) return;
+    let i = 0; setR({ n, v: '?', rolling: true });
+    const face = v => n === 2 ? (v === 1 ? 'Cara' : 'Ceca') : v;
+    const tm = setInterval(() => {
+      play('tick'); i++;
+      if (i < 12) { setR({ n, v: face(L.rnd(n) + 1), rolling: true }); return; }
+      clearInterval(tm); const v = L.rnd(n) + 1;
+      setR({ n, v: face(v), label: n === 2 ? `Salió ${face(v)}` : n === 20 && v === 20 ? '¡20 NATURAL!' : n === 20 && v === 1 ? 'Pifia: 1' : `Salió ${v} en d${n}` });
+      play(n === 20 && v === 20 ? 'full' : 'ding');
+      setTimeout(() => setR(null), 2400);
+    }, 70);
+  };
+  return html`${[[6, 'd6'], [20, 'd20'], [2, 'Moneda']].map(([n, l]) => html`<button class=${inline ? 'btn ghost' : ''} onClick=${() => roll(n)}>${l}</button>`)}
+    ${r && html`<div class=${'dice ' + (r.rolling ? '' : 'done')} onClick=${() => !r.rolling && setR(null)}><div class="die"><span>${r.v}</span></div><p>${r.label || (r.n === 2 ? 'Tirando moneda…' : `Tirando d${r.n}…`)}</p></div>`}`;
+}
+
+// ---------- COPA ----------
+function CopaTab({ S }) {
+  const years = [...new Set([new Date().getFullYear(), ...S.seasons.map(s => s.year)])].sort((a, b) => b - a);
+  const [y, setY] = useState(years[0]);
+  const season = S.seasons.find(s => s.year === y);
+  const fromApp = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => [
+    { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
+    ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])]);
+  const rank = L.cupRanking([...S.hist_results.filter(h => h.season === y), ...fromApp]).filter(r => r.wins || r.finals);
+  const admin = S.mem.get(S.adminId);
+  return html`<${Bar} title=${'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
+    <div class="body">
+      ${admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
+      <div class="rank">${rank.map((r, i) => html`<div class="rk"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><div class="nm"><span>${S.mem.get(r.id)?.nick}</span>
+        <div class="bars">${Array.from({ length: r.wins - r.quotes }, () => html`<i></i>`)}${Array.from({ length: r.quotes }, () => html`<i class="q"></i>`)}${Array.from({ length: r.finals }, () => html`<i class="f"></i>`)}</div></div><span class="w">${r.wins}</span></div>`)}</div>
+      ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
+      <div class="key"><span><i></i>Cubo</span><span><i class="q"></i>Con comillas o cupanchito</span><span><i class="f"></i>Final</span></div>
+      ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
+    </div>`;
+}
+
+// ---------- GENTE ----------
+function GenteTab({ S, mode, setMode }) {
+  const me = S.me;
+  const pend = S.members.filter(m => m.status === 'pending');
+  const act = S.members.filter(m => m.status === 'active').sort((a, b) => a.nick.localeCompare(b.nick));
+  const ghosts = S.members.filter(m => m.status === 'ghost').sort((a, b) => a.nick.localeCompare(b.nick));
+  const [alias, setAlias] = useState(me.pay_alias || '');
+  const [snd, setSnd] = useState(sound.on);
+  const isAdmin = S.adminId === me.id;
+  const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
+  const upload = run(async e => { const f = e.target.files?.[0]; if (!f) return; if (f.size > 3e6) throw new Error('La imagen tiene que pesar menos de 3 MB'); const url = await api.uploadAvatar(me.id, f); await api.update('members', { id: me.id }, { avatar_url: url }); toast('Avatar actualizado'); });
+  return html`<${Bar} title="Gente" sub=${act.length + ' en el grupo'} S=${S} />
+    <div class="body">
+      ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
+        <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'inactive' }))}>Rechazar</button></div></div>`)}`}
+      <h3 class="sec">Mi perfil</h3>
+      <div class="card form">
+        <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
+        <label class="btn ghost aslink" for="up">Cambiar avatar</label><input id="up" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange=${upload} />
+        ${me.avatar_url && html`<button class="link" onClick=${run(() => api.update('members', { id: me.id }, { avatar_url: null }))}>Volver al avatar pixel</button>`}
+        <label class="lbl" for="al">Alias o CBU (para gastos)</label>
+        <div class="row2"><input id="al" value=${alias} onInput=${e => setAlias(e.target.value)} /><button class="btn ghost" onClick=${run(async () => { await api.update('members', { id: me.id }, { pay_alias: alias || null }); toast('Guardado'); })}>Guardar</button></div>
+        <p class="lbl">Pantalla</p>
+        <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
+        <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
+        <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
+        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        <button class="btn ghost" onClick=${logout}>Salir</button>
+      </div>
+      <h3 class="sec">Miembros</h3>
+      <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}</span></div>`)}</div>
+      ${ghosts.length > 0 && html`<h3 class="sec">Del historial, todavía sin entrar</h3><p class="hint">${ghosts.map(g => g.nick).join(', ')}</p>`}
+      <p class="hint">Para sumar a alguien, mandale el link de la app: elige su apodo, pone un PIN y cualquiera lo aprueba acá.</p>
+    </div>`;
+}
+
+// ---------- overlays: VS y victoria ----------
+function Overlays({ S }) {
+  const me = S.me.id;
+  const seen = k => pref.get('seen-' + k, '') === '1';
+  const mark = k => pref.set('seen-' + k, '1');
+  const recent = t => Date.now() - Date.parse(t) < 3 * 3600e3;
+  const vsM = S.matches.filter(m => m.p2 && (m.p1 === me || m.p2 === me) && m.g1 == null && recent(m.created_at) && !seen('vs-' + m.id)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  const winC = S.closed.find(c => c.closed_at && recent(c.closed_at) && !seen('win-' + c.id));
+  const [, force] = useState(0);
+  useEffect(() => { if (winC) play('win'); else if (vsM) play('vs'); }, [vsM?.id, winC?.id]);
+  if (winC) {
+    const w = S.mem.get(winC.winner_id);
+    const conf = Array.from({ length: 28 }, (_, i) => html`<i style=${{ left: (i * 37) % 100 + '%', animationDelay: ((i * 13) % 10) / 10 + .6 + 's', background: ['var(--a1)', 'var(--a2)', 'var(--a3)', '#fff'][i % 4] }}></i>`);
+    return html`<div class="overlay wx" onClick=${() => { mark('win-' + winC.id); force(x => x + 1); }}>
+      <div class="rays"></div><div class="conf">${conf}</div>
+      <p class="wt">Cubo ${fmtDay(winC.day)} · ${winC.players} jugadores</p>
+      <div class="wav"><span class="wcrown" dangerouslySetInnerHTML=${{ __html: crownSvg }} /><${Av} m=${w} /></div>
+      <p class="wname">${w?.nick}</p><p class="wword">WINNER!</p>
+      ${winC.finalist_id && winC.finalist_id !== winC.winner_id && html`<p class="wadmin">Finalista: ${S.mem.get(winC.finalist_id)?.nick}</p>`}
+      ${winC.prize && html`<p class="wadmin">Se lleva: ${winC.prize}</p>`}
+      <p class="wadmin">♛ El admin del grupo pasa a ${w?.nick}</p>
+      <p class="hint">Tocá para seguir</p></div>`;
+  }
+  if (vsM) {
+    const a = S.mem.get(vsM.p1), b = S.mem.get(vsM.p2), d = S.drafts.find(x => x.id === vsM.draft_id);
+    return html`<div class="overlay vsx" onClick=${() => { mark('vs-' + vsM.id); force(x => x + 1); }}>
+      <div class="vsbg"></div>
+      <p class="vst">${vsM.is_final ? 'Final del cubo' : `Draft ${d?.n} · Ronda ${vsM.round}`}</p>
+      <div class="vsd l"><div class="vsav"><${Av} m=${a} /></div><p class="vsn">${a?.nick}</p></div>
+      <div class="vsmark"><span>VS</span></div>
+      <div class="vsd r"><div class="vsav"><${Av} m=${b} /></div><p class="vsn">${b?.nick}</p></div>
+      <p class="vsf">¡FIGHT!</p>
+      <p class="vsseed">Sorteo #${vsM.seed || '----'} · tocá para seguir</p></div>`;
+  }
+  return null;
+}
+
+// ---------- arranque ----------
+function Setup() {
+  return html`<div class="app" data-skin="arcade" data-mode="dark"><header class="bar"><div><h2>App del Cubo</h2><small>Falta conectar el servidor</small></div></header>
+    <div class="body"><p class="ready">INSERT COIN</p><p>La app está lista pero todavía no tiene los datos del proyecto de Supabase en <code>js/config.js</code>.</p><p><a href="mockups/">Ver los mockups</a></p></div></div>`;
+}
+
+render(configured ? html`<${App} />` : html`<${Setup} />`, document.getElementById('app'));

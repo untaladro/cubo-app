@@ -1,0 +1,274 @@
+-- App del Cubo: esquema de base de datos para Supabase.
+-- Pegar entero en Supabase > SQL Editor > New query > Run.
+-- Se puede correr más de una vez: no borra datos.
+
+create extension if not exists pgcrypto;
+
+-- ---------- Miembros ----------
+create table if not exists members (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid unique references auth.users on delete set null,
+  nick text not null,
+  status text not null default 'pending' check (status in ('ghost','pending','active','inactive')),
+  avatar_url text,
+  pay_alias text,
+  approved_by uuid references members,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists members_nick_ci on members (lower(nick));
+
+create or replace function me() returns uuid
+language sql stable security definer set search_path = public as $$
+  select id from members where user_id = auth.uid()
+$$;
+
+create or replace function is_active() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from members where user_id = auth.uid() and status = 'active')
+$$;
+
+-- Reclama un apodo (histórico o nuevo) para el usuario logueado.
+-- El primer miembro activo del grupo se activa solo; el resto queda pendiente de aprobación.
+create or replace function claim_member(p_nick text) returns members
+language plpgsql security definer set search_path = public as $$
+declare m members; first boolean;
+begin
+  if auth.uid() is null then raise exception 'no autenticado'; end if;
+  select * into m from members where user_id = auth.uid();
+  if found then return m; end if;
+  select not exists(select 1 from members where status = 'active' and user_id is not null) into first;
+  select * into m from members where lower(nick) = lower(trim(p_nick));
+  if found then
+    if m.user_id is not null then raise exception 'Ese apodo ya tiene dueño'; end if;
+    update members set user_id = auth.uid(), status = case when first then 'active' else 'pending' end
+      where id = m.id returning * into m;
+  else
+    insert into members (user_id, nick, status)
+      values (auth.uid(), trim(p_nick), case when first then 'active' else 'pending' end)
+      returning * into m;
+  end if;
+  return m;
+end $$;
+
+-- ---------- Sedes ----------
+create table if not exists venues (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  owner_id uuid references members,
+  address text,
+  notes text,
+  created_at timestamptz not null default now()
+);
+
+-- ---------- Temporadas (Cucopa) ----------
+create table if not exists seasons (
+  year int primary key,
+  name text,
+  prize text,
+  prize_url text
+);
+
+-- ---------- Cubos ----------
+create table if not exists cubos (
+  id uuid primary key default gen_random_uuid(),
+  title text,
+  status text not null default 'open' check (status in ('open','confirmed','playing','closed','cancelled')),
+  day date,
+  start_time text,
+  venue_id uuid references venues,
+  collection text,
+  clock_mode text not null default 'round' check (clock_mode in ('round','chess')),
+  clock_minutes int not null default 40,
+  prize text,
+  category text check (category in ('cubo','comillas','cupanchito')),
+  winner_id uuid references members,
+  finalist_id uuid references members,
+  players int,
+  created_by uuid references members default me(),
+  created_at timestamptz not null default now(),
+  closed_at timestamptz
+);
+
+create table if not exists cubo_dates (
+  id uuid primary key default gen_random_uuid(),
+  cubo_id uuid not null references cubos on delete cascade,
+  day date not null,
+  unique (cubo_id, day)
+);
+
+create table if not exists date_votes (
+  date_id uuid not null references cubo_dates on delete cascade,
+  member_id uuid not null references members default me(),
+  answer text not null check (answer in ('si','quizas','no')),
+  primary key (date_id, member_id)
+);
+
+create table if not exists cubo_venues (
+  cubo_id uuid not null references cubos on delete cascade,
+  venue_id uuid not null references venues on delete cascade,
+  proposed_by uuid references members default me(),
+  state text not null default 'proposed' check (state in ('proposed','available','unavailable')),
+  primary key (cubo_id, venue_id)
+);
+
+create table if not exists signups (
+  cubo_id uuid not null references cubos on delete cascade,
+  member_id uuid not null references members default me(),
+  created_at timestamptz not null default now(),
+  primary key (cubo_id, member_id)
+);
+
+-- ---------- Torneo ----------
+create table if not exists drafts (
+  id uuid primary key default gen_random_uuid(),
+  cubo_id uuid not null references cubos on delete cascade,
+  n int not null,
+  rounds int not null default 3,
+  pairing_mode text not null default 'random' check (pairing_mode in ('random','seat','elo')),
+  seats uuid[],
+  status text not null default 'playing' check (status in ('playing','done')),
+  round_started_at timestamptz,
+  current_round int not null default 0,
+  winner_id uuid references members,
+  created_at timestamptz not null default now(),
+  unique (cubo_id, n)
+);
+
+create table if not exists matches (
+  id uuid primary key default gen_random_uuid(),
+  cubo_id uuid not null references cubos on delete cascade,
+  draft_id uuid references drafts on delete cascade,
+  round int not null default 1,
+  is_final boolean not null default false,
+  p1 uuid references members,
+  p2 uuid references members,
+  g1 int,
+  g2 int,
+  winner_id uuid references members,
+  reported_by uuid references members,
+  live jsonb not null default '{"la":20,"lb":20,"pa":0,"pb":0,"ga":0,"gb":0}'::jsonb,
+  seed text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists matches_cubo on matches (cubo_id);
+
+-- ---------- Historial importado ----------
+create table if not exists hist_results (
+  id bigserial primary key,
+  season int not null,
+  member_id uuid not null references members,
+  result text not null check (result in ('ganador','finalista','descalificado','baneo_por_bobo')),
+  participants int,
+  kind text not null default 'cubo' check (kind in ('cubo','comillas','cupanchito'))
+);
+
+-- ---------- Ajustes del grupo ----------
+create table if not exists settings (
+  key text primary key,
+  value jsonb
+);
+
+-- ---------- Seguridad: solo miembros activos ven y tocan los datos ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['venues','seasons','cubos','cubo_dates','date_votes','cubo_venues','signups','drafts','matches','hist_results','settings'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists active_all on %I', t);
+    execute format('create policy active_all on %I for all to authenticated using (is_active()) with check (is_active())', t);
+  end loop;
+end $$;
+
+alter table members enable row level security;
+drop policy if exists members_read on members;
+create policy members_read on members for select to authenticated using (true);
+drop policy if exists members_update on members;
+create policy members_update on members for update to authenticated
+  using (is_active() or user_id = auth.uid())
+  with check (is_active() or user_id = auth.uid());
+
+-- Un pendiente no puede activarse a sí mismo.
+create or replace function guard_member_status() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status is distinct from old.status and not is_active() then
+    raise exception 'Solo un miembro activo puede aprobar';
+  end if;
+  if new.status = 'active' and old.status <> 'active' then new.approved_by := me(); end if;
+  return new;
+end $$;
+drop trigger if exists members_status on members;
+create trigger members_status before update on members for each row execute function guard_member_status();
+
+create or replace function touch_updated() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists matches_touch on matches;
+create trigger matches_touch before update on matches for each row execute function touch_updated();
+
+-- ---------- Tiempo real ----------
+do $$
+declare t text;
+begin
+  foreach t in array array['members','cubos','cubo_dates','date_votes','cubo_venues','signups','drafts','matches','settings'] loop
+    begin
+      execute format('alter publication supabase_realtime add table %I', t);
+    exception when duplicate_object then null;
+    end;
+  end loop;
+end $$;
+
+-- ---------- Avatares ----------
+insert into storage.buckets (id, name, public) values ('avatars','avatars', true)
+  on conflict (id) do nothing;
+drop policy if exists avatars_read on storage.objects;
+create policy avatars_read on storage.objects for select using (bucket_id = 'avatars');
+drop policy if exists avatars_write on storage.objects;
+create policy avatars_write on storage.objects for insert to authenticated with check (bucket_id = 'avatars' and is_active());
+drop policy if exists avatars_update on storage.objects;
+create policy avatars_update on storage.objects for update to authenticated using (bucket_id = 'avatars' and is_active());
+
+-- ---------- Datos iniciales ----------
+insert into seasons (year, name, prize) values
+  (2025, 'IORIOCUP', null),
+  (2026, 'IRUCUP', 'Llaverito')
+on conflict (year) do nothing;
+
+insert into members (nick, status) values
+  ('Ash','ghost'),('Bachi','ghost'),('Breas','ghost'),('Chori','ghost'),('Gashe','ghost'),
+  ('Goma','ghost'),('Gugu','ghost'),('Julito','ghost'),('LR','ghost'),('Luggah','ghost'),
+  ('Manu','ghost'),('Maxi','ghost'),('Mora','ghost'),('Pedi','ghost'),('Porter','ghost'),
+  ('Raka','ghost'),('Taladro','ghost'),('Teta','ghost'),('Turro','ghost')
+on conflict do nothing;
+
+-- ---------- Funciones para la app ----------
+-- Lista de apodos para la pantalla de ingreso (visible sin login).
+create or replace function public_nicks() returns table (nick text, claimed boolean, status text, avatar_url text)
+language sql stable security definer set search_path = public as $$
+  select nick, user_id is not null, status, avatar_url from members where status <> 'inactive' order by lower(nick)
+$$;
+grant execute on function public_nicks() to anon, authenticated;
+
+-- Suma atómica en el estado en vivo de una partida (vida, veneno, games).
+create or replace function live_add(p_match uuid, p_key text, p_delta int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not is_active() then raise exception 'no autorizado'; end if;
+  update matches set live = jsonb_set(live, array[p_key], to_jsonb(coalesce((live->>p_key)::int, case when p_key in ('la','lb') then 20 else 0 end) + p_delta))
+    where id = p_match returning live into r;
+  return r;
+end $$;
+
+-- Reemplaza una clave del estado en vivo (por ejemplo, el reloj).
+create or replace function live_set(p_match uuid, p_key text, p_value jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not is_active() then raise exception 'no autorizado'; end if;
+  update matches set live = jsonb_set(live, array[p_key], p_value) where id = p_match returning live into r;
+  return r;
+end $$;
+
+insert into settings (key, value) values ('theme', '"arcade"'), ('admin_nick', '"Raka"')
+on conflict (key) do nothing;

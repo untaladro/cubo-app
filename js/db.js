@@ -1,0 +1,81 @@
+// Acceso a Supabase: login con apodo + PIN, carga de datos y tiempo real.
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const configured = !!(SUPABASE_URL && SUPABASE_KEY);
+export const sb = configured
+  ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cubo-auth' } })
+  : null;
+
+const slug = nick => nick.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
+const email = nick => `${slug(nick)}@miembros.cubo.example.com`;
+const pass = (nick, pin) => `cubo-${pin}-${slug(nick)}`;
+
+export async function publicNicks() {
+  const { data, error } = await sb.rpc('public_nicks');
+  if (error) throw error;
+  return data;
+}
+
+// Entra con apodo + PIN. Si el apodo no tiene dueño, crea la cuenta y lo reclama.
+export async function login(nick, pin, claimed) {
+  if (claimed) {
+    const { error } = await sb.auth.signInWithPassword({ email: email(nick), password: pass(nick, pin) });
+    if (error) throw new Error(error.message.includes('Invalid') ? 'PIN incorrecto' : error.message);
+  } else {
+    let { error } = await sb.auth.signUp({ email: email(nick), password: pass(nick, pin) });
+    if (error && /registered|exists/i.test(error.message)) {
+      ({ error } = await sb.auth.signInWithPassword({ email: email(nick), password: pass(nick, pin) }));
+    }
+    if (error) throw new Error(error.message);
+  }
+  const { error } = await sb.rpc('claim_member', { p_nick: nick });
+  if (error) throw new Error(error.message);
+}
+
+export const logout = () => sb.auth.signOut();
+
+const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings'];
+
+export async function loadAll() {
+  const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
+  const out = {};
+  res.forEach((r, i) => { if (r.error) throw r.error; out[TABLES[i]] = r.data; });
+  return out;
+}
+
+export async function loadTable(t) {
+  const { data, error } = await sb.from(t).select('*');
+  if (error) throw error;
+  return data;
+}
+
+// Avisa qué tabla cambió; la app la vuelve a leer (los datos son pocos).
+export function subscribe(onChange) {
+  const ch = sb.channel('db');
+  for (const t of TABLES.filter(t => t !== 'hist_results' && t !== 'seasons' && t !== 'venues'))
+    ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
+  ch.subscribe();
+  return () => sb.removeChannel(ch);
+}
+
+async function q(p) {
+  const { data, error } = await p;
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+export const api = {
+  insert: (t, row) => q(sb.from(t).insert(row).select()),
+  update: (t, match, patch) => q(sb.from(t).update(patch).match(match).select()),
+  upsert: (t, row) => q(sb.from(t).upsert(row).select()),
+  remove: (t, match) => q(sb.from(t).delete().match(match)),
+  rpc: (fn, args) => q(sb.rpc(fn, args)),
+  async uploadAvatar(memberId, file) {
+    const ext = (file.name.split('.').pop() || 'png').toLowerCase();
+    const path = `${memberId}-${Date.now()}.${ext}`;
+    const { error } = await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+    if (error) throw new Error(error.message);
+    return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  },
+};

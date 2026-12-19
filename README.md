@@ -1,34 +1,43 @@
 # App del Cubo
 
-App web (PWA) para organizar los cubos del grupo: fechas, anotados, sedes, drafts y pairings, copa anual (Cucopa), asado y gastos.
+App web (PWA, se instala en el celu) para organizar los cubos del grupo: fechas, anotados, sedes, drafts y pairings, partida compartida, copa anual (Cucopa).
 
-## Estado
+Sitio: https://untaladro.github.io/cubo-app/ · Mockups originales: `/mockups/`
 
-Etapa de diseño. Todavía no hay app funcionando: solo mockups y datos históricos.
+## Qué hace hoy
+
+- **Ingreso con apodo + PIN.** El primero en entrar queda activo; los demás esperan que cualquier activo los apruebe (pestaña Gente).
+- **Cubo.** Proponer fechas y votarlas, grilla de 8 + "También vienen", anotar a alguien sin app, sedes (cualquiera propone la casa de otro, el dueño la marca disponible), confirmar con día + sede + 5 anotados. Reloj por ronda o de ajedrez.
+- **Torneo.** Drafts con primera ronda al azar o por asiento, suizo sin revanchas, bye rotativo, posiciones (puntos, OMW%, GW%), final entre ganadores de draft, cierre con categoría (cubo, con comillas, cupanchito).
+- **Partida.** La ven solo los dos jugadores, sincronizada entre ambos celulares: vida, veneno, reloj de ajedrez, games, dados y moneda. Al final se carga el resultado.
+- **Copa.** Ranking anual (cubos ganados; desempate por tamaño y finales), historial 2025–2026, premio anual.
+- **Gente.** Aprobar ingresos, avatar, alias/CBU, oscuro/claro, sonido, tema del grupo (lo cambia el Admin del cubo).
+
+Pendiente: asado y gastos, colecciones y propuestas de cartas, varias mesas, Elo, mazo ganador con foto.
+
+## Puesta en marcha (una vez)
+
+1. Crear un proyecto en [Supabase](https://supabase.com) (plan gratis).
+2. Authentication → Sign In / Providers → Email → desactivar **Confirm email**.
+3. SQL Editor → pegar y correr `supabase/schema.sql`, después `supabase/historial.sql`.
+4. Project Settings → API → copiar **Project URL** y la clave **anon / publishable** en `js/config.js`. Son públicas por diseño: la seguridad la dan las políticas RLS del esquema. La contraseña de la base no va en ningún lado del repo.
+
+Mientras `js/config.js` esté vacío, el sitio muestra "Falta conectar el servidor".
+
+## Desarrollo
+
+Sin build: módulos ES, Preact + htm y supabase-js vendorizados en `vendor/`.
+
+```
+python3 -m http.server 8765        # servir la raíz
+node tests/logic.test.mjs          # pairings, posiciones, copa
+node tests/e2e.cjs /tmp/capturas   # flujo completo con un Supabase falso (Playwright)
+```
 
 | Carpeta | Qué hay |
 | --- | --- |
-| `mockups/` | Mockups interactivos de 7 pantallas, con temas Arcade, Torneo y Mesa, modo claro/oscuro y sonidos 8-bit |
-| `historial/` | Resultados de la Cucopa 2025 y 2026 (ganadores y finalistas), listos para importar |
-
-La especificación completa vive en un documento aparte (App del Cubo — Especificación).
-
-## Ver los mockups
-
-Con GitHub Pages activado, la raíz del sitio redirige a `mockups/`. Localmente, abrir `mockups/index.html` en el navegador.
-
-## Historial
-
-Una fila por resultado: `anio, jugador, resultado, participantes, con_comillas[, cupanchito], nota`.
-
-- `resultado`: `ganador`, `finalista`, `descalificado` o `baneo_por_bobo`.
-- `con_comillas`: cubo de un solo draft, sin gran final.
-- `cupanchito`: cubo de 5 jugadores.
-
-## Etapas
-
-1. Organización: usuarios, fechas, pantalla de selección, sedes.
-2. Torneo y copa: pairings, resultados, final, Cucopa.
-3. Asado y gastos.
-4. Companion: vida, dados, timers.
-5. Colecciones: Cubo Original, Cuchori, Cubreas.
+| `js/` | `app.js` (pantallas), `logic.js` (pairings y ranking), `db.js` (Supabase), `ui.js` (avatares, íconos, sonidos) |
+| `supabase/` | Esquema con RLS, funciones y realtime; carga del historial |
+| `historial/` | Resultados 2025 y 2026 en CSV |
+| `tests/` | Tests de lógica y E2E con backend falso |
+| `mockups/` | Mockups interactivos de diseño |

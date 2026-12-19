@@ -1,0 +1,140 @@
+// Lógica pura del torneo y la copa. Sin dependencias: se testea con node (tests/logic.test.mjs).
+
+// Entero aleatorio en [0, n) con el generador criptográfico.
+export function rnd(n) {
+  const a = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(a);
+  return a[0] % n;
+}
+
+export function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = rnd(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export function seedCode() {
+  return Array.from({ length: 4 }, () => '0123456789ABCDEF'[rnd(16)]).join('');
+}
+
+// Partidos jugados de un draft -> tabla por jugador.
+// matches: [{p1, p2, g1, g2, winner_id, round}]; p2 null = bye (cuenta como victoria 2-0).
+export function standings(players, matches) {
+  const s = new Map(players.map(p => [p, { id: p, pts: 0, w: 0, l: 0, d: 0, gw: 0, gl: 0, opps: [], byes: 0 }]));
+  for (const m of matches) {
+    const a = s.get(m.p1);
+    if (!a) continue;
+    if (!m.p2) { a.pts += 3; a.w++; a.gw += 2; a.byes++; continue; }
+    const b = s.get(m.p2);
+    if (!b || m.g1 == null || m.g2 == null) continue;
+    a.opps.push(m.p2); b.opps.push(m.p1);
+    a.gw += m.g1; a.gl += m.g2; b.gw += m.g2; b.gl += m.g1;
+    if (m.g1 > m.g2) { a.pts += 3; a.w++; b.l++; }
+    else if (m.g2 > m.g1) { b.pts += 3; b.w++; a.l++; }
+    else { a.pts++; b.pts++; a.d++; b.d++; }
+  }
+  const mwp = r => { const n = r.w + r.l + r.d; return n ? Math.max(1 / 3, r.pts / (3 * n)) : 1 / 3; };
+  const out = [...s.values()].map(r => ({
+    ...r,
+    gwp: r.gw + r.gl ? r.gw / (r.gw + r.gl) : 0,
+    omw: r.opps.length ? r.opps.reduce((t, o) => t + mwp(s.get(o)), 0) / r.opps.length : 0,
+  }));
+  out.sort((x, y) => y.pts - x.pts || y.omw - x.omw || y.gwp - x.gwp);
+  return out;
+}
+
+// Primera ronda. mode: 'random' | 'seat' (enfrentado en la mesa) | 'elo' (alto contra bajo).
+// seats: orden de la mesa (para 'seat'); ratings: {id: número} (para 'elo').
+export function firstRound(players, mode = 'random', seats = null, ratings = {}) {
+  let order;
+  if (mode === 'seat' && seats?.length) {
+    const half = Math.ceil(seats.length / 2);
+    order = [];
+    for (let i = 0; i < half; i++) { order.push(seats[i]); if (seats[i + half]) order.push(seats[i + half]); }
+  } else if (mode === 'elo') {
+    const byR = shuffle(players).sort((a, b) => (ratings[b] ?? 1500) - (ratings[a] ?? 1500));
+    const half = Math.ceil(byR.length / 2);
+    order = [];
+    for (let i = 0; i < half; i++) { order.push(byR[i]); if (byR[i + half]) order.push(byR[i + half]); }
+  } else {
+    order = shuffle(players);
+  }
+  return pairUp(order, []);
+}
+
+// Rondas siguientes: suizo. Agrupa por puntos, evita revancha, bye rotativo al de menos puntos que no lo tuvo.
+export function swissRound(players, prevMatches) {
+  const table = standings(players, prevMatches);
+  const met = new Set(prevMatches.filter(m => m.p2).flatMap(m => [m.p1 + '|' + m.p2, m.p2 + '|' + m.p1]));
+  // Mezcla dentro de cada grupo de puntos para no repetir siempre el mismo orden.
+  const groups = new Map();
+  for (const r of table) { if (!groups.has(r.pts)) groups.set(r.pts, []); groups.get(r.pts).push(r); }
+  const order = [...groups.keys()].sort((a, b) => b - a).flatMap(k => shuffle(groups.get(k)));
+  return pairUp(order.map(r => r.id), met, table);
+}
+
+function pairUp(order, met, table = null) {
+  const list = order.slice();
+  const pairs = [];
+  if (list.length % 2) {
+    // Bye: el de abajo que tenga menos byes.
+    const byes = id => table?.find(r => r.id === id)?.byes ?? 0;
+    let idx = list.length - 1;
+    for (let i = list.length - 1; i >= 0; i--) if (byes(list[i]) < byes(list[idx])) idx = i;
+    const [b] = list.splice(idx, 1);
+    pairs.push([b, null]);
+  }
+  const solved = backtrack(list, met instanceof Set ? met : new Set());
+  return [...(solved || greedy(list)), ...pairs];
+}
+
+function backtrack(list, met) {
+  if (!list.length) return [];
+  const [a, ...rest] = list;
+  for (let i = 0; i < rest.length; i++) {
+    if (met.has(a + '|' + rest[i])) continue;
+    const sub = backtrack(rest.filter((_, j) => j !== i), met);
+    if (sub) return [[a, rest[i]], ...sub];
+  }
+  return null;
+}
+
+function greedy(list) {
+  const out = [];
+  for (let i = 0; i < list.length; i += 2) out.push([list[i], list[i + 1]]);
+  return out;
+}
+
+// Categoría de un cubo cerrado.
+export function category(players, draftsPlayed) {
+  if (players <= 5) return 'cupanchito';
+  return draftsPlayed >= 2 ? 'cubo' : 'comillas';
+}
+
+// Ranking de la copa. results: [{member_id, result, participants}]. Todo cubo ganado vale 1.
+export function cupRanking(results) {
+  const by = new Map();
+  for (const r of results) {
+    if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, finals: 0, fsize: 0, quotes: 0, sanctions: 0 });
+    const x = by.get(r.member_id);
+    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; if (r.kind && r.kind !== 'cubo') x.quotes++; }
+    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; }
+    else x.sanctions++;
+  }
+  return [...by.values()].sort((a, b) => b.wins - a.wins || b.size - a.size || b.finals - a.finals || b.fsize - a.fsize);
+}
+
+export function mmss(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+}
+
+// Reloj de ajedrez guardado como {a, b} segundos restantes, turn, since (ms epoch) cuando corre.
+export function chessLeft(clock, side, now = Date.now()) {
+  const base = clock?.[side] ?? 0;
+  if (clock?.run && clock.turn === side && clock.since) return Math.max(0, base - (now - clock.since) / 1000);
+  return base;
+}

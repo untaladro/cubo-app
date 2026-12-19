@@ -1,0 +1,82 @@
+// Piezas visuales compartidas: avatares pixel, skyline, íconos y sonidos 8-bit.
+
+const pal = [["#ff3b30","#ffd23f"],["#33d0f0","#f4f1e8"],["#7ed957","#1b5e20"],["#ff8fd0","#7a1f5c"],["#ffa62b","#5b2a00"],["#b59cff","#2e1a6e"],["#f4f1e8","#3a3a3a"],["#4fd1c5","#0f4c47"],["#ffd23f","#6b4b00"],["#ff6a13","#2a1610"],["#9ad0ff","#123a5c"]];
+function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>>0; }
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// SVG en texto para un apodo; con foto subida usa la foto.
+export function avatarSvg(name) {
+  const h = hash(name || '?'), [c1, c2] = pal[h % pal.length]; let r = '', x = h;
+  for (let y = 0; y < 8; y++) for (let i = 0; i < 4; i++) {
+    x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0; const v = x % 10;
+    if (v < 5) { const f = v < 3 ? c1 : c2; r += `<rect x="${i}" y="${y}" width="1" height="1" fill="${f}"/><rect x="${7 - i}" y="${y}" width="1" height="1" fill="${f}"/>`; }
+  }
+  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect width="8" height="8" fill="${c2}" opacity=".25"/>${r}</svg>`;
+}
+export function avatarHtml(m) {
+  if (!m) return avatarSvg('?');
+  if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
+  return avatarSvg(m.nick);
+}
+
+export function skySvg(light) {
+  let b = '';
+  const bands = light ? ['#5ec8f2', '#7fd4f5', '#a6e0f7', '#ffe2a3', '#ffc46b'] : ['#2b1840', '#47205a', '#7a2d5c', '#b8414f', '#f08a3c'];
+  const bld = light ? '#3b2a4d' : '#120c1c';
+  bands.forEach((c, i) => b += `<rect y="${i * 12}" width="160" height="12" fill="${c}"/>`);
+  let x = 0, k = 7;
+  while (x < 160) {
+    k = (k * 73 + 19) % 97; const w = 10 + k % 14, h = 18 + k % 26;
+    b += `<rect x="${x}" y="${60 - h}" width="${w}" height="${h}" fill="${bld}"/>`;
+    for (let yy = 60 - h + 3; yy < 58; yy += 5) for (let xx = x + 2; xx < x + w - 2; xx += 4) if ((xx * 7 + yy * 3) % 5 < 2) b += `<rect x="${xx}" y="${yy}" width="2" height="2" fill="#ffd23f"/>`;
+    x += w + 1;
+  }
+  b += `<rect x="128" y="6" width="10" height="10" fill="#ffe9a8"/><rect x="0" y="58" width="160" height="2" fill="#000"/>`;
+  return `<svg viewBox="0 0 160 60" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true">${b}</svg>`;
+}
+
+export const crownSvg = `<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 2h2v2h2V0h2v4h4V0h2v4h2V2h2v8H0z" fill="var(--a2)"/><path d="M0 8h16v2H0z" fill="var(--a1)"/><rect x="3" y="6" width="2" height="1" fill="#fff"/><rect x="11" y="6" width="2" height="1" fill="#fff"/><rect x="7" y="6" width="2" height="1" fill="var(--a3)"/></svg>`;
+export const trophySvg = `<svg width="40" height="40" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="2" width="8" height="6" fill="var(--a2)"/><rect x="2" y="3" width="2" height="3" fill="var(--a2)"/><rect x="12" y="3" width="2" height="3" fill="var(--a2)"/><rect x="7" y="8" width="2" height="3" fill="var(--a2)"/><rect x="5" y="11" width="6" height="2" fill="var(--a1)"/><rect x="5" y="3" width="2" height="2" fill="#fff" opacity=".6"/></svg>`;
+
+export const icons = {
+  home: "M3 10 12 3l9 7v10h-6v-6H9v6H3z",
+  sword: "M14 3h7v7l-9 9 2 2-2 2-3-3-3 3-2-2 3-3-3-3 2-2 2 2z",
+  cards: "M7 3h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm4 4-3 4 3 4 3-4zM19 6l2 .5a2 2 0 0 1 1.4 2.4l-3 11.6a2 2 0 0 1-2.4 1.4l-6-1.5h6a3 3 0 0 0 3-3z",
+  cup: "M6 3h12v3h3v3a4 4 0 0 1-4 4 6 6 0 0 1-4 3v3h4v2H7v-2h4v-3a6 6 0 0 1-4-3 4 4 0 0 1-4-4V6h3zm-1 5v1a2 2 0 0 0 2 2V8zm14 0h-2v3a2 2 0 0 0 2-2z",
+  people: "M8 11a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm8 0a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM1 20c0-4 3-7 7-7s7 3 7 7zm15 0c0-2-.6-3.8-1.7-5.2A6 6 0 0 1 23 20z",
+};
+
+// ---------- Sonido ----------
+let ac = null;
+export const sound = {
+  get on() { try { return localStorage.getItem('cubo-snd') === '1'; } catch { return false; } },
+  set on(v) { try { localStorage.setItem('cubo-snd', v ? '1' : '0'); } catch {} },
+};
+function tone(f, d, at, type, vol, slide) {
+  const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime + at;
+  o.type = type || 'square'; o.frequency.setValueAtTime(f, t0);
+  if (slide) o.frequency.exponentialRampToValueAtTime(slide, t0 + d);
+  g.gain.setValueAtTime(vol || .06, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + d);
+  o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + d + .02);
+}
+function noise(d, at, vol) {
+  const n = ac.sampleRate * d, b = ac.createBuffer(1, n, ac.sampleRate), x = b.getChannelData(0);
+  for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; g.gain.value = vol || .12;
+  s.connect(g).connect(ac.destination); s.start(ac.currentTime + at);
+}
+const sfx = {
+  coin() { tone(988, .07, 0); tone(1319, .35, .07); },
+  full() { [523, 659, 784, 1047].forEach((f, i) => tone(f, .12, .45 + i * .09)); tone(1319, .4, .85); },
+  vs() { tone(196, .25, 0, 'sawtooth', .05, 98); tone(1200, .2, .35, 'square', .04, 300); noise(.35, .55, .18); tone(82, .5, .55, 'square', .07, 41); noise(.2, 1.3, .12); tone(880, .1, 1.3); tone(1175, .25, 1.4); },
+  win() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, .14, i * .13)); tone(1568, .7, .95); tone(392, .9, .95, 'triangle', .08); },
+  up() { tone(880, .05, 0); }, down() { tone(330, .06, 0); },
+  tick() { tone(1400 + Math.random() * 600, .02, 0, 'square', .03); },
+  ding() { tone(1047, .08, 0); tone(1568, .3, .08); },
+  ko() { tone(392, .15, 0, 'square', .06, 98); noise(.4, .12, .15); },
+};
+export function play(k) {
+  if (!sound.on) return;
+  try { ac = ac || new AudioContext(); ac.resume(); sfx[k]?.(); } catch {}
+}

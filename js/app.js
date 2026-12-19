@@ -2,9 +2,19 @@ import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/pr
 import { configured, sb, publicNicks, login, logout, loadAll, subscribe, api } from './db.js';
 import * as L from './logic.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
-import { avatarHtml, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
+import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
 
 // ---------- utilidades ----------
+const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
+// Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
+const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats }) => {
+  const T = onClick ? 'button' : 'div';
+  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick}>
+    <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
+    <span class="plps">${sub}</span>
+    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}</span>
+  </${T}>`;
+};
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
 const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
 const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} /></svg>`;
@@ -31,9 +41,14 @@ function derive(D, userId) {
   const closed = D.cubos.filter(c => c.status === 'closed').sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
   const adminId = closed[0]?.winner_id || D.members.find(m => m.nick.toLowerCase() === String(settings.admin_nick || '').toLowerCase())?.id;
   const signups = cubo ? D.signups.filter(s => s.cubo_id === cubo.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
+  const stats = new Map();
+  const bump = (id, k) => { if (!id) return; const s = stats.get(id) || { w: 0, f: 0 }; s[k]++; stats.set(id, s); };
+  for (const h of D.hist_results || []) bump(h.member_id, h.result === 'ganador' ? 'w' : h.result === 'finalista' ? 'f' : 'x');
+  for (const c of closed) { bump(c.winner_id, 'w'); if (c.finalist_id && c.finalist_id !== c.winner_id) bump(c.finalist_id, 'f'); }
+  const statTxt = id => { const s = stats.get(id); return s && (s.w || s.f) ? `♛${s.w} ★${s.f}` : ''; };
   const alias = new Map(signups.filter(s => s.alias).map(s => [s.member_id, s.alias]));
   const name = id => alias.get(id) || mem.get(id)?.nick;
-  return { ...D, mem, me, settings, cubo, closed, adminId, signups, alias, name, players: signups.map(s => s.member_id) };
+  return { ...D, mem, me, settings, cubo, closed, adminId, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -123,20 +138,19 @@ function Login() {
   };
   if (pick) return html`<${Bar} title=${pick.nick} sub=${pick.claimed ? 'Ingresá tu PIN' : first === null ? 'Elegí un PIN de 4 números' : 'Repetí el PIN'} chip=${html`<button class="crown" onClick=${() => { setPick(null); setPin(''); setFirst(null); setErr(''); }}>Volver</button>`} />
     <div class="body center">
-      <${Av} m=${pick} cls="big" />
+      <div class="plbig"><${Panel} m=${pick} i=${0} top=${pick.nick} sub=${pick.claimed ? 'PLAYER READY' : 'NEW CHALLENGER'} sel /></div>
       <div class="pinbox">${[0, 1, 2, 3].map(i => html`<span class=${i < pin.length ? 'on' : ''}></span>`)}</div>
       ${err && html`<p class="err">${err}</p>`}
       <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map(d => d === '' ? html`<span></span>` :
         html`<button type="button" disabled=${busy} onClick=${() => press(d)} aria-label=${d === 'del' ? 'Borrar' : d}>${d === 'del' ? '⌫' : d}</button>`)}</div>
       ${!pick.claimed && html`<p class="hint">Con este apodo y PIN vas a entrar siempre. Alguien del grupo te tiene que aprobar.</p>`}
     </div>`;
-  return html`<${Bar} title="Elegí tu jugador" sub="App del Cubo" chip=${''} />
-    <div class="hud"><span class="up">1UP</span><span>SELECT YOUR PLAYER</span><span class="cr">CREDITS 99</span></div>
+  return html`<${Bar} title="Elegí tu cubero" sub="App del Cubo" chip=${''} />
+    <div class="hud"><span class="up">1UP</span><span>CUBO ${new Date().getFullYear()}</span><span class="cr">CREDIT ${nicks ? nicks.filter(n => n.claimed).length : 0}</span></div>
     <div class="body">
       ${err && html`<p class="err">${err}</p>`}
-      ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<div class="grid">${nicks.map((n, i) => html`
-        <button type="button" class=${'slot ' + (n.claimed ? '' : 'free')} onClick=${() => { setPick(n); play('up'); }}>
-          <span class="tag">${n.claimed ? 'P' + (i + 1) : 'LIBRE'}</span><${Av} m=${n} /><b>${n.nick}</b></button>`)}</div>`}
+      ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<h1 class="sel-t">SELECT YOUR CUBERO</h1><div class="plgrid">${nicks.map((n, i) => html`
+        <${Panel} m=${n} i=${i} top=${n.nick} sub=${n.claimed ? 'PRESS START' : 'INSERT COIN'} free=${!n.claimed} onClick=${() => { setPick(n); play('coin'); }} />`)}</div>`}
       <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase()); setPick(ex || { nick: n, claimed: false }); }}>
         <label class="lbl" for="nn">¿No estás en la lista?</label>
         <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => setNewNick(e.target.value)} /><button class="btn" type="submit">Soy nuevo</button></div>
@@ -174,29 +188,29 @@ async function pixelate(file, size = 32) {
 }
 
 function AvatarEditor({ m, onClose }) {
-  const [t, setT] = useState({ ...defaultTraits(m.nick), ...(m.avatar || {}) });
+  const [t, setT] = useState(traitsOf(m));
   const [pix, setPix] = useState(true);
   const cap = TRAITS.hair.opts[t.hair].startsWith('gorra');
-  const keys = ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'bg'];
+  const keys = ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
   const len = k => (TRAITS[k].opts || TRAITS[k].colors).length;
   const step = (k, d) => { setT({ ...t, [k]: (t[k] + d + len(k)) % len(k) }); play('up'); };
-  const save = run(async () => { await api.update('members', { id: m.id }, { avatar: t, avatar_url: null }); toast('Luchador guardado'); play('coin'); onClose(); });
+  const save = run(async () => { await api.update('members', { id: m.id }, { avatar: t, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
   const upload = run(async e => {
     let f = e.target.files?.[0]; if (!f) return;
     if (pix) f = await pixelate(f); else if (f.size > 3e6) throw new Error('La imagen tiene que pesar menos de 3 MB (o pixelala)');
     const url = await api.uploadAvatar(m.id, f); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin'); onClose();
   });
   return html`<div class="card avedit">
-    <div class="avprev"><span class="av big" dangerouslySetInnerHTML=${{ __html: fighterSvg(t) }} /></div>
+    <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar: t }} i=${t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: fighterSvg(t) }} /></div>
     <div class="traits">${keys.map(k => { const T = TRAITS[k], col = T.colors ? T.colors[t[k]] : undefined;
       return html`<div class="trait"><span class="tl">${T.label}</span><button type="button" aria-label=${T.label + ': anterior'} onClick=${() => step(k, -1)}>◀</button>
         <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? 'nada' : T.opts[t[k]]}</span>
         <button type="button" aria-label=${T.label + ': siguiente'} onClick=${() => step(k, 1)}>▶</button></div>`; })}</div>
-    <div class="row2"><button class="btn ghost" onClick=${() => { setT(defaultTraits(m.nick + Math.random())); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar luchador</button></div>
+    <div class="row2"><button class="btn ghost" onClick=${() => { setT(defaultTraits(m.nick + Math.random())); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
     <p class="lbl">O subí una imagen propia: foto, arte de carta, lo que quieras</p>
     <label class="chk"><input type="checkbox" checked=${pix} onChange=${e => setPix(e.target.checked)} /> Pixelarla estilo arcade</label>
     <label class="btn ghost aslink" for=${'up-' + m.id}>Subir imagen</label><input id=${'up-' + m.id} type="file" accept="image/*" hidden onChange=${upload} />
-    ${m.avatar_url && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: null }); onClose(); })}>Sacar la imagen y usar el luchador</button>`}
+    ${m.avatar_url && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: null }); onClose(); })}>Sacar la imagen y usar el cubero</button>`}
     <button class="link" onClick=${onClose}>Cerrar</button>
   </div>`;
 }
@@ -326,9 +340,9 @@ function CuboView({ S, c }) {
     <div class="body">
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
-      <div class="grid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
-        return m ? html`<div class=${'slot ' + (m.id === me ? 'me ' : '') + (i === tot - 1 ? 'new' : '')}><span class="tag">P${i + 1}</span><${Av} m=${m} /><b>${S.name(m.id)}</b>${S.alias.has(m.id) ? html`<small class="real">${m.nick}</small>` : null}</div>`
-          : html`<div class="slot empty"><b>PUSH<br />START</b></div>`; })}</div>
+      <div class="plgrid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
+        return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'READY'} sel=${m.id === me} stats=${S.statTxt(m.id)} />`
+          : html`<${Panel} i=${i} top="—" sub=${i === tot ? 'PRESS START' : 'INSERT COIN'} empty onClick=${!inList && i === tot ? toggle : undefined} />`; })}</div>
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
       <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
       ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<span><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
@@ -636,7 +650,7 @@ function GenteTab({ S, mode, setMode }) {
       </div>
       <h3 class="sec">Miembros</h3>
       <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}</span></div>`)}</div>
-      ${ghosts.length > 0 && html`<h3 class="sec">Del historial, todavía sin entrar</h3><p class="hint">Tocá uno para armarle el luchador hasta que entre.</p>
+      ${ghosts.length > 0 && html`<h3 class="sec">Del historial, todavía sin entrar</h3><p class="hint">Tocá uno para armarle el cubero hasta que entre.</p>
         <div class="ghosts">${ghosts.map(g => html`<button class=${'gh ' + (edit === g.id ? 'on' : '')} onClick=${() => setEdit(edit === g.id ? null : g.id)}><${Av} m=${g} /><span>${g.nick}</span></button>`)}</div>
         ${ghosts.some(g => g.id === edit) && html`<${AvatarEditor} m=${S.mem.get(edit)} onClose=${() => setEdit(null)} />`}`}
       <p class="hint">Para sumar a alguien, mandale el link de la app: elige su apodo, pone un PIN y cualquiera lo aprueba acá.</p>

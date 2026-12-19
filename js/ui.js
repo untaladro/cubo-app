@@ -1,4 +1,4 @@
-import { fighterSvg, defaultTraits } from './sprite.js';
+import { fighterSvg, cuberoSvg, defaultTraits, PRESETS } from './sprite.js';
 // Piezas visuales compartidas: avatares pixel, skyline, íconos y sonidos 8-bit.
 
 const pal = [["#ff3b30","#ffd23f"],["#33d0f0","#f4f1e8"],["#7ed957","#1b5e20"],["#ff8fd0","#7a1f5c"],["#ffa62b","#5b2a00"],["#b59cff","#2e1a6e"],["#f4f1e8","#3a3a3a"],["#4fd1c5","#0f4c47"],["#ffd23f","#6b4b00"],["#ff6a13","#2a1610"],["#9ad0ff","#123a5c"]];
@@ -6,11 +6,17 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Avatar: imagen subida si hay; si no, el luchador pixel armado (o uno por defecto según el apodo).
+// Avatar: imagen subida si hay; si no, el cubero pixel armado (o uno por defecto según el apodo).
 export function avatarHtml(m) {
   if (!m) return fighterSvg(defaultTraits('?'));
   if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated">`;
-  return fighterSvg(m.avatar || defaultTraits(m.nick));
+  return fighterSvg(traitsOf(m));
+}
+export const traitsOf = m => ({ ...defaultTraits(m?.nick || '?'), ...(PRESETS[m?.nick] || {}), ...(m?.avatar || {}) });
+// Cubero de cuerpo entero para los paneles de selección.
+export function cuberoHtml(m) {
+  if (m?.avatar_url) return `<img class="plimg" src="${esc(m.avatar_url)}" alt="">`;
+  return cuberoSvg(traitsOf(m));
 }
 
 export function skySvg(light) {

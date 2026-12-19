@@ -244,7 +244,7 @@ insert into members (nick, status) values
   ('Raka','ghost'),('Taladro','ghost'),('Teta','ghost'),('Turro','ghost')
 on conflict do nothing;
 
--- Luchadores iniciales sacados de las fotos del grupo (solo si el miembro no armó el suyo).
+-- Cuberos iniciales sacados de las fotos del grupo (solo si el miembro no armó el suyo).
 update members m set avatar = v.a from (values
   ('Taladro', '{"hair":0,"hc":1,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":0,"sc":8,"cap":0,"bg":0}'::jsonb),
   ('Raka', '{"hair":0,"hc":0,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":1,"sc":10,"cap":0,"bg":1}'::jsonb),

@@ -21,7 +21,7 @@ const A = 'ZzPruebaA', B = 'ZzPruebaB';
   const pa = await mk('A'), pb = await mk('B');
   const shot = (p, n) => p.screenshot({ path: path.join(OUT, n + '.png') });
   const signup = async (p, nick) => {
-    await p.goto('http://localhost:8765/'); await p.waitForSelector('.grid');
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.plgrid');
     await p.fill('#nn', nick); await p.click('button:text-is("Soy nuevo")');
     for (const d of '43214321') await p.click(`.pad button[aria-label="${d}"]`);
   };

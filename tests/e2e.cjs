@@ -23,7 +23,7 @@ const OUT = process.argv[2] || '/tmp';
   try {
     await step('login', async () => {
       await p.goto('http://localhost:8765/'); await p.waitForTimeout(800); await shot('01-login');
-      await p.click('.slot:has-text("Taladro")');
+      await p.click('.pl:has-text("Taladro")');
       for (const d of '12341234') await p.click(`.pad button:text-is("${d}")`);
       await p.waitForSelector('.tabs'); await shot('02-home');
     });
@@ -38,7 +38,7 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('button:has-text("+ Proponer sede")'); await p.fill('#vn', 'Casa de Chori');
       await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
-      await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo');
+      await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
     });
     const playDraft = async pick => {
@@ -75,7 +75,7 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
       for (const l of ['Pelo', 'Anteojos', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
       await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
-      await p.click('button:text-is("Guardar luchador")'); await p.waitForTimeout(300);
+      await p.click('button:text-is("Guardar cubero")'); await p.waitForTimeout(300);
       await p.click('.gh >> nth=0'); await p.waitForTimeout(200); await shot('13c-fantasmas');
       await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
     });

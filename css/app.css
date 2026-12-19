@@ -431,3 +431,38 @@ code{font-size:.9em}
 .czoom p{margin:0;color:#fff}
 .chips{flex:none;min-height:46px;align-items:center}
 .chip{display:inline-flex;align-items:center;min-height:38px;line-height:1.2;font-family:inherit}
+
+/* Paneles de selección estilo arcade de fines de los 80 */
+.sel-t{font:400 22px/1.1 var(--disp);text-align:center;color:#ffd23f;margin:4px 0 14px;letter-spacing:1px;text-shadow:3px 3px 0 #e0322b,5px 5px 0 #000;-webkit-text-stroke:1px #000}
+.plgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 8px;padding-top:4px}
+.pl{display:flex;flex-direction:column;align-items:stretch;gap:3px;padding:0;background:none;border:0;color:#fff;font:inherit;cursor:pointer;text-align:left;min-width:0}
+div.pl{cursor:default}
+.plhud{display:grid;grid-template-columns:auto 1fr;align-items:center;background:#000;border:2px solid #fff;border-radius:5px;padding:2px 4px;box-shadow:2px 2px 0 #000;min-height:30px}
+.plup{font:400 7px "Press Start 2P",monospace;color:#ffd23f;background:#e0322b;padding:1px 2px;border:1px solid #fff}
+.plst{font:400 7px "Press Start 2P",monospace;color:#7fe3ff;text-align:right;white-space:nowrap}
+.plnm{grid-column:1/-1;font:400 9px/1.5 "Press Start 2P",monospace;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.plps{font:400 7px "Press Start 2P",monospace;color:#ffd23f;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:1px 1px 0 #000;animation:blink 1.1s steps(1) infinite}
+.pl:nth-child(even) .plps{color:#7fe3ff}
+.plp{position:relative;display:block;aspect-ratio:3/4.3;background:var(--pc) repeating-linear-gradient(115deg,transparent 0 10px,rgba(0,0,0,.16) 10px 20px);border:3px solid #fff;outline:3px solid #000;margin:3px;overflow:visible}
+.plp::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.18),transparent 30%,transparent 70%,rgba(0,0,0,.25));pointer-events:none}
+.plspr{position:absolute;left:-9%;right:-9%;bottom:0;height:116%;display:block;z-index:1}
+.plspr svg{width:100%;height:100%;display:block;image-rendering:pixelated}
+.plspr .plimg{position:absolute;left:9%;right:9%;bottom:0;width:82%;height:86%;object-fit:cover;image-rendering:pixelated}
+.pl.free .plp,.pl.empty .plp{filter:grayscale(1) brightness(.8) contrast(1.1)}
+.pl.free .plps{color:#fff}
+.pl:hover .plp,.pl:focus-visible .plp{filter:none}
+.pl:active .plp{transform:translate(2px,2px)}
+.pl.sel .plp{border-color:#ffd23f;animation:selp .5s steps(2) infinite}
+@keyframes selp{50%{border-color:#fff}}
+.pl.empty .plp{background:#222 repeating-linear-gradient(115deg,transparent 0 10px,rgba(255,255,255,.05) 10px 20px)}
+.plq{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:400 34px var(--disp);color:#555;text-shadow:2px 2px 0 #000}
+.plbig{width:150px;margin:6px auto 10px}
+.plbig .plp{aspect-ratio:3/4}
+.avprev{gap:16px;align-items:flex-end}
+.avprev .plbig{margin:0}
+@media (prefers-reduced-motion:reduce){.plps,.pl.sel .plp{animation:none}}
+.pl.free .plp{filter:none}
+.plps{animation:pscol 1.1s steps(1) infinite}
+@keyframes pscol{50%{color:#fff}}
+.pl.free .plps{color:#7fe3ff}
+.plps{position:relative;z-index:3}

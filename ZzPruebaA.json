@@ -1,0 +1,18 @@
+{
+  "cookies": [],
+  "origins": [
+    {
+      "origin": "http://localhost:8765",
+      "localStorage": [
+        {
+          "name": "cubo-auth",
+          "value": "{\"access_token\":\"eyJhbGciOiJFUzI1NiIsImtpZCI6IjM5ZWYwYTI1LTllZjgtNGZlMS1hOGMwLWY1NzJlOTk4MDdlMiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJodHRwczovL2FkZXpncnppbXdid2NlY3Vla2t0LnN1cGFiYXNlLmNvL2F1dGgvdjEiLCJzdWIiOiJmZTE0NDA2NS00Y2Y3LTRjY2MtYWY1Yy1hMTdkYjI2NDY5YTYiLCJhdWQiOiJhdXRoZW50aWNhdGVkIiwiZXhwIjoxNzk3NzIxNzAyLCJpYXQiOjE3OTc3MTgxMDIsImVtYWlsIjoienpwcnVlYmFhQG1pZW1icm9zLmN1Ym8uZXhhbXBsZS5jb20iLCJwaG9uZSI6IiIsImFwcF9tZXRhZGF0YSI6eyJwcm92aWRlciI6ImVtYWlsIiwicHJvdmlkZXJzIjpbImVtYWlsIl19LCJ1c2VyX21ldGFkYXRhIjp7ImVtYWlsIjoienpwcnVlYmFhQG1pZW1icm9zLmN1Ym8uZXhhbXBsZS5jb20iLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwicGhvbmVfdmVyaWZpZWQiOmZhbHNlLCJzdWIiOiJmZTE0NDA2NS00Y2Y3LTRjY2MtYWY1Yy1hMTdkYjI2NDY5YTYifSwicm9sZSI6ImF1dGhlbnRpY2F0ZWQiLCJhYWwiOiJhYWwxIiwiYW1yIjpbeyJtZXRob2QiOiJwYXNzd29yZCIsInRpbWVzdGFtcCI6MTc5NzcxODEwMn1dLCJzZXNzaW9uX2lkIjoiMDZlYmVkYzctZjJjMC00ZjE4LTg5N2YtYTI2ZDVmZWNmMTczIiwiaXNfYW5vbnltb3VzIjpmYWxzZX0.ou_iFEJYGJYiu-BXzokUZMO4VhEQT1nXh_0PRqowoxlEmiLBS4H66WL7llM5I6BfAyfT5mNXR2MhC30EiTMA5w\",\"token_type\":\"bearer\",\"expires_in\":3600,\"expires_at\":1797721702,\"refresh_token\":\"lut6tub6ewqg\",\"user\":{\"id\":\"fe144065-4cf7-4ccc-af5c-a17db26469a6\",\"aud\":\"authenticated\",\"role\":\"authenticated\",\"email\":\"zzpruebaa@miembros.cubo.example.com\",\"email_confirmed_at\":\"2026-12-19T22:08:22.27261141Z\",\"phone\":\"\",\"last_sign_in_at\":\"2026-12-19T22:08:22.280519829Z\",\"app_metadata\":{\"provider\":\"email\",\"providers\":[\"email\"]},\"user_metadata\":{\"email\":\"zzpruebaa@miembros.cubo.example.com\",\"email_verified\":true,\"phone_verified\":false,\"sub\":\"fe144065-4cf7-4ccc-af5c-a17db26469a6\"},\"identities\":[{\"identity_id\":\"1901b2ad-2067-48a7-b044-0a41df507bb6\",\"id\":\"fe144065-4cf7-4ccc-af5c-a17db26469a6\",\"user_id\":\"fe144065-4cf7-4ccc-af5c-a17db26469a6\",\"identity_data\":{\"email\":\"zzpruebaa@miembros.cubo.example.com\",\"email_verified\":true,\"phone_verified\":false,\"sub\":\"fe144065-4cf7-4ccc-af5c-a17db26469a6\"},\"provider\":\"email\",\"last_sign_in_at\":\"2026-12-19T22:08:22.260663873Z\",\"created_at\":\"2026-12-19T22:08:22.260719Z\",\"updated_at\":\"2026-12-19T22:08:22.260719Z\",\"email\":\"zzpruebaa@miembros.cubo.example.com\"}],\"created_at\":\"2026-12-19T22:08:22.210153Z\",\"updated_at\":\"2026-12-19T22:08:22.304559Z\",\"is_anonymous\":false}}"
+        },
+        {
+          "name": "cubo-device",
+          "value": "ZzPruebaA"
+        }
+      ]
+    }
+  ]
+}

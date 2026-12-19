@@ -53,10 +53,17 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(400);
-      for (let i = 0; i < 3; i++) await p.click('.pside:not(.top) .lb >> nth=0');
-      await p.click('.pside:not(.top) .pb >> nth=1');
-      await p.click('.mid2 button:text-is("d20")'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
-      await p.click('.rbar button:text-is("Cerrar")'); await p.waitForTimeout(300); await shot('08-partida');
+      if (await p.locator('.pside.top').count()) throw new Error('por defecto no debería estar dado vuelta');
+      for (let i = 0; i < 3; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
+      await p.click('.pside:not(.opp) .pb >> nth=1');
+      await p.click('.pside.opp .lb >> nth=0');
+      await p.waitForFunction(() => /Vos: .*-1/.test(document.querySelector('.syncrow .ev')?.textContent || ''), null, { timeout: 4000 });
+      if (!/EN VIVO/.test(await p.textContent('.syncrow .dot'))) throw new Error('falta EN VIVO');
+      await shot('06b-celu');
+      await p.click('.ctl button[aria-label^="Cambiar a un celu"]'); await p.waitForSelector('.pside.top'); await shot('06c-mesa');
+      await p.click('.ctl button[aria-label^="Cambiar a cada uno"]'); await p.waitForSelector('.pside.opp');
+      await p.click('.ctl button[aria-label="Tirar d20"]'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
+      await p.click('.rbar button[aria-label="Cerrar"]'); await p.waitForTimeout(300); await shot('08-partida');
       await p.click('.tabs a:has-text("Torneo")'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
         let btns; while ((btns = await p.$$('.scores button')).length) { await btns[0].click(); await p.waitForTimeout(100); }

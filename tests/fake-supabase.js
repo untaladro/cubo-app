@@ -112,7 +112,7 @@
   window.supabase = {
     createClient: () => ({
       auth, from, rpc,
-      channel: () => { const ch = { on(_e, f, cb) { handlers.push({ table: f.table, cb }); return ch; }, subscribe() { return ch; } }; return ch; },
+      channel: () => { const ch = { on(_e, f, cb) { handlers.push({ table: f.table, cb }); return ch; }, subscribe(st) { st && setTimeout(() => st('SUBSCRIBED'), 0); return ch; } }; return ch; },
       removeChannel() {},
       storage: { from: () => ({ upload: () => res({}), getPublicUrl: () => ({ data: { publicUrl: '' } }) }) },
     }),

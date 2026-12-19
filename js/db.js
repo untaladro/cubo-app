@@ -50,12 +50,13 @@ export async function loadTable(t) {
 }
 
 // Avisa qué tabla cambió; la app la vuelve a leer (los datos son pocos).
-export function subscribe(onChange) {
+// onStatus recibe true/false según el canal esté conectado.
+export function subscribe(onChange, onStatus = () => {}) {
   const ch = sb.channel('db');
   for (const t of TABLES.filter(t => t !== 'hist_results' && t !== 'seasons' && t !== 'venues'))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
-  ch.subscribe();
+  ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));
   return () => sb.removeChannel(ch);
 }
 

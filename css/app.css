@@ -521,3 +521,51 @@ div.pl{cursor:default}
 @keyframes numPop{0%{transform:scale(1.18)}100%{transform:none}}
 @keyframes deltaIn{0%{transform:translateY(8px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
 .rolling .tabs{display:none}
+/* Partida: vista "mi celu" (sin girar) y botonera arcade */
+.life2{grid-template-rows:1fr auto auto 1fr}
+.life2.celu{grid-template-rows:minmax(0,.82fr) auto auto minmax(0,1.18fr)}
+.pside.opp{background:var(--panel)}
+.app[data-skin=arcade] .pside.opp .n{font-size:40px}
+.pside.opp .lb{height:46px}
+.pside .tag{font:400 7px "Press Start 2P",var(--disp);padding:3px 4px;background:#000;color:#b3a6c9;border:1px solid #3a2d55;letter-spacing:.5px}
+.pside .tag.yo{color:#000;background:var(--a2);border-color:#000}
+.ctl{display:flex;align-items:stretch;gap:5px;padding:7px 6px;background:linear-gradient(#1a1229,#0b0712);border-block:3px solid #000;box-shadow:inset 0 2px 0 #3a2d55,inset 0 -2px 0 #05030a}
+.tool{flex:0 0 46px;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:3px 0 2px;background:linear-gradient(#45366a,#271c3d);color:#fff6e0;border:2px solid #000;border-radius:5px;box-shadow:inset 2px 2px 0 #6b5a98,inset -2px -2px 0 #150e22,0 3px 0 #000;cursor:pointer;font:inherit}
+.tool span{display:block;line-height:0}
+.tool svg{width:24px;height:24px;filter:drop-shadow(1px 1px 0 #000)}
+.tool small{font:400 6.5px/1 "Press Start 2P",monospace;color:#d9cff5;letter-spacing:.3px;white-space:nowrap}
+.tool:hover{background:linear-gradient(#54427f,#2f2249)}
+.tool:active{transform:translateY(2px);box-shadow:inset 2px 2px 0 #6b5a98,inset -2px -2px 0 #150e22,0 1px 0 #000}
+.tool:focus-visible,.led:focus-visible{outline:3px solid var(--a3);outline-offset:2px}
+.tool.ok{flex-basis:58px;background:linear-gradient(#ffe066,#f2a516);color:#1a1020;box-shadow:inset 2px 2px 0 #fff3b0,inset -2px -2px 0 #b86f00,0 3px 0 #000}
+.tool.ok b{font:400 13px/1 "Press Start 2P",monospace}
+.tool.ok small{color:#4a2c00}
+.tool:disabled{filter:grayscale(.8) brightness(.7);cursor:default;transform:none}
+.led{flex:1 1 0;min-width:78px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:4px 2px;background:#050208;border:2px solid #000;border-radius:5px;box-shadow:inset 0 0 0 2px #2a1d3a,inset 0 0 14px rgba(255,59,48,.22);color:#ff4b3e;font:inherit}
+button.led{cursor:pointer}
+.led small{font:400 6.5px/1 "Press Start 2P",monospace;color:#8f5a6a;letter-spacing:1px}
+.led b{font:400 17px/1 "Press Start 2P",monospace;text-shadow:0 0 6px rgba(255,75,62,.85),0 0 14px rgba(255,75,62,.35);letter-spacing:1px}
+.led.warn b{animation:blink 1s steps(1) infinite}
+.syncrow{display:flex;align-items:center;gap:8px;min-height:24px;padding:2px 8px;background:#0b0712;color:#b3a6c9;font:400 15px/1.1 var(--body);border-bottom:2px solid #000}
+.syncrow .dot{display:flex;align-items:center;gap:5px;flex:none;font:400 6.5px "Press Start 2P",monospace;color:#5fd35a;letter-spacing:.5px}
+.syncrow .dot::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+.syncrow .dot.off{color:#ff3b30;animation:blink 1s steps(1) infinite}
+.syncrow .ev{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.syncrow .ev.alert{color:#ffd23f;animation:numPop .3s ease-out}
+.dicerow{display:flex;gap:10px;margin-top:14px}
+.tool.big{flex:1 1 0;min-height:72px}
+.tool.big svg{width:34px;height:34px}
+.tool.big small{font-size:8px}
+.rbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:62px;background:linear-gradient(#45366a,#271c3d);color:#fff6e0;border-radius:6px;box-shadow:inset 2px 2px 0 #6b5a98,inset -2px -2px 0 #150e22,0 4px 0 #000}
+.rbar button span{line-height:0}
+.rbar button svg{width:28px;height:28px;filter:drop-shadow(1px 1px 0 #000)}
+.rbar button small{font:400 8px "Press Start 2P",monospace}
+.rbar button[aria-pressed=true]{background:linear-gradient(#ffe066,#f2a516);color:#1a1020;box-shadow:inset 2px 2px 0 #fff3b0,inset -2px -2px 0 #b86f00,0 4px 0 #000}
+.rbar button:last-child{background:linear-gradient(#f4f1e8,#c9c2b0);color:#1a1020;box-shadow:inset 2px 2px 0 #fff,inset -2px -2px 0 #8c846f,0 4px 0 #000}
+.rbar .x{font:400 18px/1 "Press Start 2P",monospace;line-height:1!important}
+@media (prefers-reduced-motion:reduce){.led.warn b,.syncrow .dot.off,.syncrow .ev.alert{animation:none}}
+.pside .who{max-width:100%;min-width:0}
+.pside .who .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pside .who .gm{flex:none;font:400 8px "Press Start 2P",monospace;color:var(--a2);background:#000;padding:3px 4px;border:1px solid #3a2d55}
+.lrow .n{justify-self:center}
+.delta{font-size:24px}

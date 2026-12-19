@@ -29,6 +29,9 @@ const KEYS = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'membe
 const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
 const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
+// Estado del canal de tiempo real, para el indicador "EN VIVO".
+const syncState = { ok: null, was: null, subs: new Set() };
+function useSync() { const [ok, setOk] = useState(syncState.ok); useEffect(() => { syncState.subs.add(setOk); return () => syncState.subs.delete(setOk); }, []); return ok; }
 const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
 const run = fn => async (...a) => { try { await fn(...a); } catch (e) { console.error(e); toast(e.message || String(e), true); } };
 
@@ -80,10 +83,15 @@ function App() {
       let rows = prev[table].filter(r => !same(r));
       if (p.eventType !== 'DELETE') rows = [...rows, p.new];
       return { ...prev, [table]: rows };
-    }));
+    }), ok => {
+      // Si el canal se cayó y volvió (celu dormido, wifi), se relee todo para no perder cambios.
+      if (ok && syncState.was === false) load();
+      syncState.was = ok; syncState.ok = ok; syncState.subs.forEach(f => f(ok));
+    });
     const onVis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVis);
-    return () => { live = false; unsub(); document.removeEventListener('visibilitychange', onVis); };
+    addEventListener('online', load);
+    return () => { live = false; unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); };
   }, [session?.user?.id]);
 
   const S = useMemo(() => D && session ? derive(D, session.user.id) : null, [D, session]);
@@ -542,7 +550,16 @@ function Live({ S, m, c }) {
   const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + (opt[k] || 0);
   const [del, setDel] = useState({});
   const delT = useRef({});
+  const [vista, setVistaS] = useState(pref.get('cubo-vista', 'celu'));
+  const setVista = v => { pref.set('cubo-vista', v); setVistaS(v); play('tick'); };
+  const sync = useSync();
+  // Cambios agrupados: a los 1,2 s se anuncia quién marcó qué, para que el rival lo vea y no lo marque dos veces.
+  const evPend = useRef({}), evT = useRef(null);
+  const ev = lv.ev, [evSeen, setEvSeen] = useState(0);
+  useEffect(() => { if (ev?.t) { setEvSeen(Date.now()); if (ev.by !== me) play('tick'); } }, [ev?.t]);
   const add = (k, d) => {
+    evPend.current[k] = (evPend.current[k] || 0) + d; clearTimeout(evT.current);
+    evT.current = setTimeout(() => { const ch = evPend.current; evPend.current = {}; if (Object.values(ch).some(Boolean)) api.rpc('live_set', { p_match: m.id, p_key: 'ev', p_value: { by: me, ch, t: Date.now() } }).catch(() => {}); }, 1200);
     setDel(x => ({ ...x, [k]: { d: (x[k] && Date.now() - x[k].t < 1600 ? x[k].d : 0) + d, t: Date.now() } }));
     clearTimeout(delT.current[k]); delT.current[k] = setTimeout(() => setDel(x => ({ ...x, [k]: null })), 1700);
     navigator.vibrate?.(8);
@@ -567,11 +584,14 @@ function Live({ S, m, c }) {
   const giveGame = run(async s => { await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
   const report = run(async () => { const [g1, g2] = games; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado'); location.hash = 'torneo'; });
 
+  const mine = m.p1 === me || m.p2 === me;
+  const low = m.p1 === me ? 'a' : 'b', high = low === 'a' ? 'b' : 'a';
   const side = (s, top) => {
     const pid = s === 'a' ? m.p1 : m.p2, p = S.mem.get(pid), life = val('l' + s), pz = val('p' + s);
     const to = chess && left(s) <= 0, dead = life <= 0 || pz >= 10 || to;
-    return html`<div class=${'pside ' + (top ? 'top ' : '') + (dead ? 'ko' : '')}>
-      <div class="who"><${Av} m=${p} />${S.name(p?.id)} · games ${s === 'a' ? games[0] : games[1]}</div>
+    const cls = top ? (vista === 'mesa' ? 'top ' : 'opp ') : '';
+    return html`<div class=${'pside ' + cls + (dead ? 'ko' : '')}>
+      <div class="who">${mine && html`<span class=${'tag ' + (pid === me ? 'yo' : '')}>${pid === me ? 'VOS' : 'RIVAL'}</span>`}<${Av} m=${p} /><span class="nm">${S.name(p?.id)}</span><span class="gm" title="Games ganados">G${s === 'a' ? games[0] : games[1]}</span></div>
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
         <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
       <div class="hp"><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
@@ -582,18 +602,34 @@ function Live({ S, m, c }) {
       ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : 'K.O.'}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? ' · ☠ 10 venenos' : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
     </div>`;
   };
-  return html`<div class="life2">
-      ${side(flip ? 'b' : 'a', true)}
-      <div class="mid2">
-        <${Dice} />
-        ${chess ? html`<button onClick=${pause} aria-label="Pausar reloj">${clock.run ? '❚❚' : '▶'}</button>` : html`<span class="clock">${rleft != null ? (rleft > 0 ? L.mmss(rleft) : 'TIEMPO') : ''}</span>`}
-        <button onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado">${games[0]}-${games[1]} ✓</button>
+  const evTxt = ev && Date.now() - evSeen < 12000 && evSeen ? Object.entries(ev.ch || {}).filter(([, d]) => d).map(([k, d]) =>
+    `${(k[1] === 'a' ? m.p1 : m.p2) === me ? 'vos' : S.name(k[1] === 'a' ? m.p1 : m.p2)} ${d > 0 ? '+' : ''}${d}${k[0] === 'p' ? ' ☠' : k[0] === 'g' ? ' game' : ''}`).join(' · ') : '';
+  const evAlert = evTxt && ev.by !== me;
+  const warn = rleft != null && rleft < 300;
+  return html`<div class=${'life2 ' + vista}>
+      ${side(high, true)}
+      <div class="ctl">
+        <${Dice} tools />
+        ${chess ? html`<button class="led" onClick=${pause} aria-label=${clock.run ? 'Pausar reloj' : 'Arrancar reloj'}><small>RELOJ</small><b>${clock.run ? '❚❚' : '▶'}</b></button>`
+          : html`<div class=${'led ' + (warn ? 'warn' : '')} role="timer" aria-label="Tiempo de ronda"><small>${draft ? 'RONDA ' + draft.current_round : 'TIEMPO'}</small><b>${rleft != null ? (rleft > 0 ? L.mmss(rleft) : '00:00') : '--:--'}</b></div>`}
+        <button class="tool" onClick=${() => setVista(vista === 'mesa' ? 'celu' : 'mesa')} aria-label=${vista === 'mesa' ? 'Cambiar a cada uno con su celu' : 'Cambiar a un celu en la mesa'}><${Raw} h=${TOOL_IC[vista === 'mesa' ? 'mesa' : 'celu']} /><small>${vista === 'mesa' ? 'MESA' : 'MI CELU'}</small></button>
+        <button class="tool ok" onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado"><b>${games[0]}-${games[1]}</b><small>CARGAR</small></button>
       </div>
-      ${side(flip ? 'a' : 'b', false)}
+      <div class="syncrow"><span class=${'dot ' + (sync === false ? 'off' : '')}>${sync === false ? 'SIN SEÑAL' : 'EN VIVO'}</span>
+        <span class=${'ev ' + (evAlert ? 'alert' : '')} aria-live="polite">${evTxt ? `${ev.by === me ? 'Vos' : S.name(ev.by)}: ${evTxt}` : vista === 'mesa' ? 'Un celu en el medio' : 'Cada uno ve lo mismo en su celu'}</span></div>
+      ${side(low, false)}
     </div>`;
 }
 
-function Dice({ inline }) {
+const TOOL_IC = {
+  6: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.6" fill="#f6f0df" stroke="#000" stroke-width="1.4"/><path d="M3 3.2h8.5" stroke="#fff" stroke-width="1"/><g fill="#1a1020"><circle cx="5" cy="5" r="1.25"/><circle cx="11" cy="5" r="1.25"/><circle cx="5" cy="11" r="1.25"/><circle cx="11" cy="11" r="1.25"/></g><circle cx="8" cy="8" r="1.45" fill="#e0322b"/></svg>',
+  20: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 14.6 4.5v7L8 15.2 1.4 11.5v-7Z" fill="#c42030" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 3.6 12.2 10.8H3.8Z" fill="#e8394a" stroke="#ffe9c4" stroke-width=".9" stroke-linejoin="round"/><path d="M8 .8V3.6M14.6 4.5 12.2 10.8M1.4 4.5 3.8 10.8M3.8 10.8 1.4 11.5M12.2 10.8l2.4.7M3.8 10.8 8 15.2l4.2-4.4" stroke="#ffe9c4" stroke-width=".6" fill="none" opacity=".7"/></svg>',
+  2: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#ffd23f" stroke="#000" stroke-width="1.3"/><circle cx="8" cy="8" r="4.4" fill="none" stroke="#b07a00" stroke-width="1"/><path d="M8 5.2 8.8 7.2 10.8 7.3 9.2 8.6 9.8 10.6 8 9.4 6.2 10.6 6.8 8.6 5.2 7.3 7.2 7.2Z" fill="#b07a00"/><path d="M4.2 5.2A4.6 4.6 0 0 1 6.4 3.4" stroke="#fff6c2" stroke-width="1" fill="none"/></svg>',
+  celu: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="5.5" height="12" rx="1" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><rect x="9" y="2" width="5.5" height="12" rx="1" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><path d="M3 5h2.5M10.5 5H13M3 8h2.5M10.5 8H13" stroke="#000" stroke-width="1"/><path d="M6.4 11h3.2" stroke="#ffd23f" stroke-width="1.4"/></svg>',
+  mesa: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.2" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><path d="M4 8h8" stroke="#000" stroke-width="1.2"/><path d="M6.2 5.6 8 3.8l1.8 1.8M6.2 10.4 8 12.2l1.8-1.8" stroke="#000" stroke-width="1.1" fill="none"/></svg>',
+};
+
+function Dice({ inline, tools }) {
   const [r, setR] = useState(null);
   const cv = useRef(null), busy = useRef(false), seq = useRef(0);
   const go = async kind => {
@@ -620,11 +656,12 @@ function Dice({ inline }) {
   const crit = r?.done && r.kind === 20 && r.v === 20, fail = r?.done && r.kind === 20 && r.v === 1;
   const big = !r?.done ? '' : r.kind === 2 ? (r.v === 1 ? 'CARA' : 'CECA') : crit ? '¡20 NATURAL!' : fail ? 'PIFIA' : String(r.v);
   const kinds = [[6, 'd6'], [20, 'd20'], [2, 'Moneda']];
-  return html`${kinds.map(([n, l]) => html`<button class=${inline ? 'btn ghost' : ''} onClick=${() => go(n)}>${l}</button>`)}
+  const kbtn = (n, l, cls, extra = {}) => html`<button class=${cls} onClick=${() => go(n)} aria-label=${'Tirar ' + l} ...${extra}><${Raw} h=${TOOL_IC[n]} /><small>${l.toUpperCase()}</small></button>`;
+  return html`${inline ? html`<div class="dicerow">${kinds.map(([n, l]) => kbtn(n, l, 'tool big'))}</div>` : kinds.map(([n, l]) => kbtn(n, l, 'tool'))}
     ${r && html`<div class=${'roll3d' + (r.done ? ' done' : '') + (crit ? ' crit' : '') + (fail ? ' fail' : '')} role="dialog" aria-label="Tirada">
       <div class="rres" aria-live="polite">${r.done ? html`<b key=${r.n}>${big}</b><small>${r.kind === 2 ? 'Moneda' : 'd' + r.kind}${crit || fail ? ' · salió ' + r.v : ''}</small>` : html`<small>${r.kind === 2 ? 'Tirando la moneda…' : 'Rodando…'}</small>`}</div>
       <canvas ref=${cv} onClick=${() => go(r.kind)} aria-label="Tocá para tirar de nuevo"></canvas>
-      <div class="rbar">${kinds.map(([n, l]) => html`<button aria-pressed=${r.kind === n} onClick=${() => go(n)}>${l}</button>`)}<button onClick=${() => !busy.current && setR(null)}>Cerrar</button></div>
+      <div class="rbar">${kinds.map(([n, l]) => kbtn(n, l, '', { 'aria-pressed': r.kind === n }))}<button onClick=${() => !busy.current && setR(null)} aria-label="Cerrar"><span class="x">✕</span><small>CERRAR</small></button></div>
       <p class="rhint">Tocá el dado o sacudí el celu para tirar de nuevo</p>
     </div>`}`;
 }

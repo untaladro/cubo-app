@@ -1,3 +1,4 @@
+import { fighterSvg, defaultTraits } from './sprite.js';
 // Piezas visuales compartidas: avatares pixel, skyline, íconos y sonidos 8-bit.
 
 const pal = [["#ff3b30","#ffd23f"],["#33d0f0","#f4f1e8"],["#7ed957","#1b5e20"],["#ff8fd0","#7a1f5c"],["#ffa62b","#5b2a00"],["#b59cff","#2e1a6e"],["#f4f1e8","#3a3a3a"],["#4fd1c5","#0f4c47"],["#ffd23f","#6b4b00"],["#ff6a13","#2a1610"],["#9ad0ff","#123a5c"]];
@@ -5,19 +6,11 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// SVG en texto para un apodo; con foto subida usa la foto.
-export function avatarSvg(name) {
-  const h = hash(name || '?'), [c1, c2] = pal[h % pal.length]; let r = '', x = h;
-  for (let y = 0; y < 8; y++) for (let i = 0; i < 4; i++) {
-    x = Math.imul(x ^ (x >>> 13), 1274126177) >>> 0; const v = x % 10;
-    if (v < 5) { const f = v < 3 ? c1 : c2; r += `<rect x="${i}" y="${y}" width="1" height="1" fill="${f}"/><rect x="${7 - i}" y="${y}" width="1" height="1" fill="${f}"/>`; }
-  }
-  return `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect width="8" height="8" fill="${c2}" opacity=".25"/>${r}</svg>`;
-}
+// Avatar: imagen subida si hay; si no, el luchador pixel armado (o uno por defecto según el apodo).
 export function avatarHtml(m) {
-  if (!m) return avatarSvg('?');
-  if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return avatarSvg(m.nick);
+  if (!m) return fighterSvg(defaultTraits('?'));
+  if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block;image-rendering:pixelated">`;
+  return fighterSvg(m.avatar || defaultTraits(m.nick));
 }
 
 export function skySvg(light) {

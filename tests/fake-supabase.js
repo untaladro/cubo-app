@@ -86,7 +86,7 @@
 
   function rpc(fn, a) {
     const M = db.t.members;
-    if (fn === 'public_nicks') return res(M.filter(m => m.status !== 'inactive').map(m => ({ nick: m.nick, claimed: !!m.user_id, status: m.status, avatar_url: m.avatar_url })));
+    if (fn === 'public_nicks') return res(M.filter(m => m.status !== 'inactive').map(m => ({ nick: m.nick, claimed: !!m.user_id, status: m.status, avatar_url: m.avatar_url, avatar: m.avatar })));
     if (fn === 'claim_member') {
       const u = db.session?.user.id; if (!u) return err('no autenticado');
       let m = M.find(x => x.user_id === u); if (m) return res(m);

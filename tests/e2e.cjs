@@ -30,6 +30,7 @@ const OUT = process.argv[2] || '/tmp';
     await step('cubo', async () => {
       await p.click('button:has-text("Proponer cubo")'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
+      await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForTimeout(300);
       for (const n of ['Raka', 'Gashe', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
         if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
         await p.selectOption('select[aria-label=Jugador]', { label: n }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
@@ -71,6 +72,11 @@ const OUT = process.argv[2] || '/tmp';
       await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(1200); await shot('11-win');
       await closeOverlay(); await p.click('.tabs a:has-text("Copa")'); await p.waitForTimeout(300); await shot('12-copa');
       await p.click('.tabs a:has-text("Gente")'); await p.waitForTimeout(300); await shot('13-gente');
+      await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
+      for (const l of ['Pelo', 'Anteojos', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
+      await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
+      await p.click('button:text-is("Guardar luchador")'); await p.waitForTimeout(300);
+      await p.click('.gh >> nth=0'); await p.waitForTimeout(200); await shot('13c-fantasmas');
       await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
     });
   } catch {}

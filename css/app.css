@@ -383,3 +383,24 @@ code{font-size:.9em}
 
 .vsav .av,.wav .av{width:100%;height:100%;display:block}
 .scores .aslink{flex:1 1 100%}
+
+/* Editor de luchador y nombre de fantasía */
+.avedit{display:flex;flex-direction:column;gap:10px}
+.avprev{display:flex;justify-content:center;padding:6px 0}
+.traits{display:flex;flex-direction:column;gap:6px}
+.trait{display:grid;grid-template-columns:1fr 40px 1.2fr 40px;align-items:center;gap:6px}
+.trait .tl{font-size:13px;color:var(--mute)}
+.trait button{min-height:40px;background:var(--a3);color:#000;border:2px solid #000;font-size:14px;cursor:pointer}
+.trait .tv{text-align:center;font-size:14px;text-transform:capitalize}
+.trait .tv i{display:inline-block;width:28px;height:20px;border:2px solid #000;vertical-align:middle}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.ghosts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+.gh{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:2px solid transparent;color:var(--ink);padding:4px;cursor:pointer;font:inherit;font-size:12px}
+.gh .av{width:52px;height:52px;border:2px solid #000}
+.gh.on{border-color:var(--a2)}
+.slot small.real{display:block;font-size:10px;opacity:.75;margin-top:-2px}
+.fan{margin:8px 0}
+.av img{image-rendering:pixelated}
+.match .p{min-width:0}
+.match .p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vsn{overflow-wrap:anywhere}

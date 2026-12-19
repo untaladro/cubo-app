@@ -50,6 +50,8 @@ begin
   return m;
 end $$;
 
+alter table members add column if not exists avatar jsonb;
+
 -- ---------- Sedes ----------
 create table if not exists venues (
   id uuid primary key default gen_random_uuid(),
@@ -117,6 +119,7 @@ create table if not exists signups (
   created_at timestamptz not null default now(),
   primary key (cubo_id, member_id)
 );
+alter table signups add column if not exists alias text;
 
 -- ---------- Torneo ----------
 create table if not exists drafts (
@@ -241,11 +244,22 @@ insert into members (nick, status) values
   ('Raka','ghost'),('Taladro','ghost'),('Teta','ghost'),('Turro','ghost')
 on conflict do nothing;
 
+-- Luchadores iniciales sacados de las fotos del grupo (solo si el miembro no armó el suyo).
+update members m set avatar = v.a from (values
+  ('Taladro', '{"hair":0,"hc":1,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":0,"sc":8,"cap":0,"bg":0}'::jsonb),
+  ('Raka', '{"hair":0,"hc":0,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":1,"sc":10,"cap":0,"bg":1}'::jsonb),
+  ('Teta', '{"hair":0,"hc":0,"skin":1,"beard":2,"eyes":0,"band":0,"shirt":2,"sc":5,"cap":0,"bg":2}'::jsonb),
+  ('Porter', '{"hair":1,"hc":1,"skin":1,"beard":2,"eyes":3,"band":0,"shirt":4,"sc":3,"cap":0,"bg":8}'::jsonb),
+  ('Turro', '{"hair":4,"hc":1,"skin":1,"beard":2,"eyes":2,"band":0,"shirt":0,"sc":11,"cap":11,"bg":9}'::jsonb),
+  ('Ash', '{"hair":3,"hc":1,"skin":0,"beard":1,"eyes":0,"band":0,"shirt":5,"sc":4,"cap":0,"bg":10}'::jsonb),
+  ('Augu', '{"hair":5,"hc":0,"skin":1,"beard":2,"eyes":2,"band":0,"shirt":0,"sc":9,"cap":10,"bg":4}'::jsonb)) as v(n, a) where lower(m.nick) = lower(v.n) and m.avatar is null;
+
 -- ---------- Funciones para la app ----------
 -- Lista de apodos para la pantalla de ingreso (visible sin login).
-create or replace function public_nicks() returns table (nick text, claimed boolean, status text, avatar_url text)
+drop function if exists public_nicks();
+create or replace function public_nicks() returns table (nick text, claimed boolean, status text, avatar_url text, avatar jsonb)
 language sql stable security definer set search_path = public as $$
-  select nick, user_id is not null, status, avatar_url from members where status <> 'inactive' order by lower(nick)
+  select nick, user_id is not null, status, avatar_url, avatar from members where status <> 'inactive' order by lower(nick)
 $$;
 grant execute on function public_nicks() to anon, authenticated;
 

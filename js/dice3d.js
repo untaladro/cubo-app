@@ -142,28 +142,96 @@ export function rollDie(canvas, sides, value, { onBounce = () => {}, reduced = f
   });
 }
 
-// ---------- moneda: cara (corona) o ceca (d20) ----------
+// ---------- moneda: la de 1 peso argentino (1994) ----------
+// Núcleo de bronce de aluminio (dorado) y anillo de cuproníquel (plateado), 23 mm.
+// Cara: Sol de Mayo de 32 rayos y "PROVINCIAS DEL RIO DE LA PLATA"; anillo "UN PESO", año y laureles.
+// Ceca: escudo de la Primera Moneda Patria (1813) y "EN UNION Y LIBERTAD"; anillo "REPUBLICA ARGENTINA · PRIMERA MONEDA PATRIA".
+function arcText(ctx, s, r, top, size, color, sp = 0.12) {
+  ctx.save(); ctx.font = `700 ${size}px Georgia, "Times New Roman", serif`; ctx.fillStyle = color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ch = [...s], ws = ch.map(c => ctx.measureText(c).width + size * sp), tot = ws.reduce((x, y) => x + y, 0);
+  let a = top ? -Math.PI / 2 - tot / r / 2 : Math.PI / 2 + tot / r / 2;
+  ch.forEach((c, i) => {
+    const m = a + (top ? 1 : -1) * ws[i] / 2 / r;
+    ctx.save(); ctx.rotate(m); ctx.translate(r, 0); ctx.rotate(top ? Math.PI / 2 : -Math.PI / 2); ctx.fillText(c, 0, 0); ctx.restore();
+    a += (top ? 1 : -1) * ws[i] / r;
+  });
+  ctx.restore();
+}
+function laurel(ctx, r, from, to, leaf, color) {
+  ctx.save(); ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = leaf * 0.18;
+  ctx.beginPath(); ctx.arc(0, 0, r, from, to, from > to); ctx.stroke();
+  const n = 7, d = (to - from) / n;
+  for (let i = 0; i < n; i++) { const a = from + d * (i + 0.5);
+    for (const side of [-1, 1]) { ctx.save(); ctx.rotate(a); ctx.translate(r + side * leaf * 0.45, 0); ctx.rotate(Math.sign(d) * 0.6 * side); ctx.beginPath(); ctx.ellipse(0, 0, leaf * 0.28, leaf * 0.62, 0, 0, 7); ctx.fill(); ctx.restore(); } }
+  ctx.restore();
+}
 function coinFace(ctx, R, cara) {
-  const g = ctx.createRadialGradient(-R * 0.35, -R * 0.4, R * 0.1, 0, 0, R);
-  g.addColorStop(0, '#fff3b0'); g.addColorStop(0.45, '#f2c230'); g.addColorStop(1, '#a8740c');
+  const C = R * 0.7; // radio del núcleo
+  // anillo plateado
+  let g = ctx.createRadialGradient(-R * 0.4, -R * 0.45, R * 0.1, 0, 0, R);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.5, '#d4d6db'); g.addColorStop(1, '#8c8f96');
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
-  ctx.lineWidth = R * 0.06; ctx.strokeStyle = '#6b4300'; ctx.stroke();
-  ctx.lineWidth = R * 0.03; ctx.strokeStyle = 'rgba(107,67,0,.6)'; ctx.beginPath(); ctx.arc(0, 0, R * 0.82, 0, 7); ctx.stroke();
-  for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; ctx.fillStyle = 'rgba(107,67,0,.55)'; ctx.fillRect(Math.cos(a) * R * 0.9 - 1.5, Math.sin(a) * R * 0.9 - 1.5, 3, 3); }
-  ctx.fillStyle = '#6b4300';
-  const px = R / 9;
-  const art = cara
-    ? ['..X...X...X..', '.XXX.XXX.XXX.', '..XXXXXXXXX..', '..XXXXXXXXX..', '..X.X.X.X.X..', '..XXXXXXXXX..', '..XXXXXXXXX..']
-    : ['.....XXX.....', '...XX...XX...', '.XX.X...X.XX.', '.X...X.X...X.', '.X....X....X.', '.X..XXXXX..X.', '.XXX.....XXX.', '...XX...XX...', '.....XXX.....'];
-  const oy = -art.length * px / 2 - (cara ? px * 1.2 : px * 0.2);
-  art.forEach((row, j) => [...row].forEach((c, i) => { if (c === 'X') ctx.fillRect((i - 6.5) * px, oy + j * px, px + 0.5, px + 0.5); }));
-  ctx.font = `400 ${R * 0.3}px "Luckiest Guy", "Bungee", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(cara ? 'CARA' : 'CECA', 0, R * 0.52);
+  ctx.lineWidth = R * 0.035; ctx.strokeStyle = '#6d7077'; ctx.stroke();
+  ctx.lineWidth = R * 0.015; ctx.strokeStyle = 'rgba(80,82,90,.55)'; ctx.beginPath(); ctx.arc(0, 0, R * 0.95, 0, 7); ctx.stroke();
+  // núcleo dorado
+  g = ctx.createRadialGradient(-C * 0.4, -C * 0.45, C * 0.05, 0, 0, C);
+  g.addColorStop(0, '#fff1b8'); g.addColorStop(0.5, '#e0b84e'); g.addColorStop(1, '#9a7420');
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, C, 0, 7); ctx.fill();
+  ctx.lineWidth = R * 0.025; ctx.strokeStyle = '#5e5f66'; ctx.stroke();
+  const ink = '#6e4f0e', ringInk = '#4d5058', ts = R * 0.105;
+  ctx.lineWidth = C * 0.012; ctx.strokeStyle = 'rgba(110,79,14,.55)'; ctx.beginPath(); ctx.arc(0, 0, C * 0.93, 0, 7); ctx.stroke();
+  if (cara) {
+    arcText(ctx, 'UN PESO', R * 0.835, true, ts, ringInk);
+    arcText(ctx, '1994', R * 0.835, false, ts, ringInk);
+    laurel(ctx, R * 0.845, Math.PI * 0.64, Math.PI * 0.9, R * 0.08, ringInk);
+    laurel(ctx, R * 0.845, Math.PI * 0.36, Math.PI * 0.1, R * 0.08, ringInk);
+    arcText(ctx, 'PROVINCIAS DEL', C * 0.8, true, C * 0.12, ink, 0.05);
+    arcText(ctx, 'RIO DE LA PLATA', C * 0.8, false, C * 0.12, ink, 0.05);
+    // Sol de Mayo: 32 rayos, rectos y flamígeros alternados
+    const S = C * 0.6, F = C * 0.25;
+    ctx.fillStyle = ink;
+    for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2, L = i % 2 ? S * 0.82 : S, wdt = i % 2 ? 0.05 : 0.075;
+      ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(F * 0.95, -F * wdt * 2.2); ctx.lineTo(L, 0); ctx.lineTo(F * 0.95, F * wdt * 2.2); ctx.closePath(); ctx.fill(); ctx.restore(); }
+    g = ctx.createRadialGradient(-F * 0.3, -F * 0.3, 1, 0, 0, F); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#c99a2e');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, F, 0, 7); ctx.fill(); ctx.lineWidth = F * 0.08; ctx.strokeStyle = ink; ctx.stroke();
+    // cara del sol
+    ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = F * 0.08; ctx.lineCap = 'round';
+    for (const sx of [-1, 1]) { ctx.beginPath(); ctx.ellipse(sx * F * 0.36, -F * 0.18, F * 0.13, F * 0.08, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx * F * 0.36, -F * 0.3, F * 0.2, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke(); }
+    ctx.beginPath(); ctx.moveTo(0, -F * 0.15); ctx.lineTo(-F * 0.08, F * 0.15); ctx.lineTo(F * 0.06, F * 0.18); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, F * 0.25, F * 0.28, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+  } else {
+    arcText(ctx, 'REPUBLICA ARGENTINA', R * 0.835, true, ts * 0.92, ringInk, 0.08);
+    arcText(ctx, 'PRIMERA MONEDA PATRIA', R * 0.835, false, ts * 0.85, ringInk, 0.06);
+    arcText(ctx, 'EN UNION Y LIBERTAD', C * 0.8, true, C * 0.12, ink, 0.05);
+    arcText(ctx, 'PTS · 1813 · J', C * 0.8, false, C * 0.11, ink, 0.05);
+    ctx.save(); ctx.translate(0, C * 0.06);
+    laurel(ctx, C * 0.52, Math.PI * 0.62, Math.PI * 1.22, C * 0.11, ink);
+    laurel(ctx, C * 0.52, Math.PI * 0.38, -Math.PI * 0.22, C * 0.11, ink);
+    // sol naciente arriba
+    ctx.fillStyle = ink;
+    for (let i = 0; i <= 10; i++) { const a = Math.PI + i / 10 * Math.PI; ctx.save(); ctx.translate(0, -C * 0.4); ctx.rotate(a); ctx.fillRect(C * 0.09, -C * 0.008, C * 0.09, C * 0.016); ctx.restore(); }
+    ctx.beginPath(); ctx.arc(0, -C * 0.4, C * 0.085, Math.PI, 0); ctx.fill();
+    // óvalo partido
+    const ex = C * 0.32, ey = C * 0.38;
+    ctx.lineWidth = C * 0.03; ctx.strokeStyle = ink;
+    ctx.beginPath(); ctx.ellipse(0, 0, ex, ey, 0, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-ex, 0); ctx.lineTo(ex, 0); ctx.stroke();
+    ctx.save(); ctx.beginPath(); ctx.ellipse(0, 0, ex, ey, 0, 0, 7); ctx.clip();
+    ctx.fillStyle = 'rgba(110,79,14,.18)'; ctx.fillRect(-ex, -ey, ex * 2, ey);
+    // pica con el gorro frigio
+    ctx.fillStyle = ink; ctx.fillRect(-C * 0.018, -ey * 0.62, C * 0.036, ey * 1.6);
+    ctx.beginPath(); ctx.moveTo(-C * 0.1, -ey * 0.55); ctx.quadraticCurveTo(-C * 0.08, -ey * 0.95, C * 0.06, -ey * 0.85); ctx.quadraticCurveTo(C * 0.12, -ey * 0.75, C * 0.1, -ey * 0.55); ctx.closePath(); ctx.fill();
+    // manos que se estrechan
+    for (const sx of [-1, 1]) { ctx.save(); ctx.translate(sx * ex, ey * 0.45); ctx.rotate(sx * -0.35); ctx.fillRect(sx > 0 ? -ex * 1.05 : 0, -C * 0.045, ex * 1.05, C * 0.09); ctx.restore(); }
+    ctx.beginPath(); ctx.ellipse(0, ey * 0.12, C * 0.09, C * 0.07, 0, 0, 7); ctx.fill();
+    ctx.restore(); ctx.restore();
+  }
 }
 
 export function flipCoin(canvas, cara, { onLand = () => {}, reduced = false } = {}) {
   const { ctx, w, h } = setup(canvas);
-  const R = Math.min(w, h) * 0.26, floor = h * 0.62, T = reduced ? 300 : 1700;
+  const R = Math.min(w * 0.26, h * 0.2), floor = h * 0.62, T = reduced ? 300 : 1700, maxUp = Math.max(0, floor - 2 * R - R * 0.15);
   const turns = 6 + Math.floor(Math.random() * 3), endA = cara ? 0 : Math.PI;
   const total = turns * Math.PI * 2 + endA;
   const t0 = performance.now(); let landed = false;
@@ -172,7 +240,7 @@ export function flipCoin(canvas, cara, { onLand = () => {}, reduced = false } = 
       const t = Math.min(1, (now - t0) / T);
       const air = Math.min(1, t / 0.78), e = 1 - Math.pow(1 - t, 2.4);
       let ang = total * e;
-      const hgt = air < 1 ? Math.sin(Math.PI * air) * h * 0.42 : 0;
+      const hgt = air < 1 ? Math.sin(Math.PI * air) * Math.min(h * 0.42, maxUp) : 0;
       if (air >= 1 && !landed) { landed = true; onLand(); }
       const wob = air >= 1 ? Math.sin((t - 0.78) * 60) * 0.5 * Math.max(0, 1 - (t - 0.78) / 0.22) : 0;
       ang += wob;
@@ -182,7 +250,7 @@ export function flipCoin(canvas, cara, { onLand = () => {}, reduced = false } = 
       // canto
       const th = R * 0.16 * Math.abs(Math.sin(ang));
       ctx.save(); ctx.translate(cx, cy);
-      ctx.fillStyle = '#8a5a08';
+      ctx.fillStyle = '#7d8088';
       ctx.beginPath(); ctx.ellipse(0, th / 2, R, R * Math.abs(c), 0, 0, 7); ctx.fill();
       ctx.fillRect(-R, -th / 2, R * 2, th);
       for (let i = -R; i < R; i += R / 10) { ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(i, -th / 2, R / 30, th); }

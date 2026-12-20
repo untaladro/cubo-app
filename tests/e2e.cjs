@@ -15,7 +15,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await p.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await p.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
@@ -160,13 +160,23 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
       await p.selectOption('select[aria-label=Jugador]', { label: 'Manu' }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
       await p.click('.tabs a:has-text("Cubo")'); await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(700); await closeOverlay();
-      await p.click('summary:has-text("Deshacer el arranque")'); await p.click('details[open] button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
+      await p.click('a.cfg'); await p.waitForSelector('.cfgbox[open]'); await shot('14a-ajustes');
+      await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
       const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
       if (left.st !== 'open' || left.d) throw new Error('deshacer arranque no limpió: ' + JSON.stringify(left));
-      await p.click('.tabs a:has-text("iasejuega")'); await p.click('summary:has-text("Ajustes del cubo")');
+      await p.click('.tabs a:has-text("iasejuega")'); await p.click('.jumps button:has-text("Ajustes")'); await p.waitForSelector('.cfgbox[open]');
       await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
       if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
       await shot('14b-prueba-borrada');
+      // Partida libre sin cubo: se arranca, se juega en la pantalla de partida y se descarta.
+      await p.click('.tabs a:has-text("Cubo")'); await p.click('button:has-text("+ Partida libre")'); await p.click('.free .chips button:has-text("Ronda de perdedores")');
+      await p.click('.free button:text-is("Arrancar partida")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
+      await p.selectOption('select[aria-label="Jugador 2"]', { label: 'Manu' }); await p.click('.free button:text-is("Arrancar partida")');
+      await p.waitForTimeout(700); await closeOverlay();
+      await p.waitForSelector('.pside', { timeout: 4000 }); await p.click('.pside:not(.opp) .lb >> nth=0'); await p.waitForTimeout(300); await shot('15a-libre');
+      await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
+      await p.click('.frow button[aria-label="Descartar partida"]'); await p.waitForTimeout(300);
+      if (await p.locator('.frow').count()) throw new Error('no se descartó la partida libre');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
   } catch {}

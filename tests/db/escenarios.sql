@@ -133,3 +133,14 @@ select delete_cubo((select id from cubos where title='prueba'));
 select delete_cubo((select id from cubos where title='t1')); select delete_cubo((select id from cubos where title='p4')); select string_agg(title, ',' order by title) from cubos;
 \echo '37) Cambiar un cubo real a prueba (debe fallar)'
 update cubos set is_test = true where title='prueba';
+\echo '38) Partida libre Chori vs Raka sin cubo; Taladro (no juega ni la creó) no la puede descartar; Chori sí'
+select as_user(5); insert into matches (is_free, p1, p2, label) select true, (select id from members where nick='Chori'), (select id from members where nick='Raka'), 'Ronda de perdedores';
+select is_free, cubo_id is null as sin_cubo, label, created_by = me() as la_creo from matches where is_free;
+select as_user(1); delete from matches where is_free; select count(*) as sigue from matches where is_free;
+select as_user(5); delete from matches where is_free; select count(*) as quedan from matches where is_free;
+\echo '39) Partida que no es libre ni de un cubo (debe fallar)'
+insert into matches (p1, p2) select (select id from members where nick='Chori'), (select id from members where nick='Raka');
+\echo '40) Libre con resultado: se firma igual y ya no se descarta'
+insert into matches (is_free, p1, p2) select true, (select id from members where nick='Chori'), (select id from members where nick='Taladro');
+update matches set g1 = 2, g2 = 0 where is_free; select p1_ok, p2_ok from matches where is_free;
+delete from matches where is_free; select count(*) as sigue from matches where is_free;

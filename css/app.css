@@ -778,3 +778,10 @@ a.mybal{display:block;text-decoration:none}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
 .chk input{width:auto;margin-top:3px}
 .chk small{display:block;color:var(--mute)}
+
+/* partidas libres y acceso a ajustes del cubo */
+.frow{display:flex;align-items:center;gap:8px;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:8px 10px;margin:6px 0}
+.frow a{flex:1;display:flex;flex-direction:column;color:inherit;text-decoration:none}
+.frow small{color:var(--mute)}
+a.cfg{display:inline-block;margin:0 0 6px;color:var(--a2);font-size:.85em;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:3px 10px}
+.cfgbox[open]>summary{color:var(--a2)}

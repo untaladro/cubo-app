@@ -960,3 +960,15 @@ a.mybal::after{margin-left:0}
 /* La ciudad se repite a lo ancho: en la compu no se agranda. */
 .app[data-skin=arcade] .bar .sky.city{background-repeat:repeat-x;background-position:center bottom;background-size:min(420px,100%) auto;background-color:#2b1840}
 .app[data-mode=light][data-skin=arcade] .bar .sky.city{background-color:#5ec8f2}
+/* Avisos: opciones plegadas; renglones compactos. */
+.avisos .avdet{border-top:var(--bw) solid var(--line);margin-top:6px;padding-top:4px}
+.avisos .avdet>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-weight:700}
+.avisos .avdet>summary::-webkit-details-marker{display:none}
+.avisos .avdet>summary::after{content:"▸";color:var(--a2);margin-left:6px}
+.avisos .avdet[open]>summary::after{content:"▾"}
+.avisos .avdet>summary small{margin-left:auto;color:var(--mute);font-weight:400;font-size:.8em}
+.avisos .avk{gap:0}
+.avisos .avk .sw{min-height:40px;height:auto;margin:0;padding:4px 0}
+.avisos .avdet>summary small{white-space:nowrap}
+.avisos .avk .sw input{height:22px;min-height:0;margin:0;padding:0}
+.avisos .avdet .lbl{margin-top:12px}

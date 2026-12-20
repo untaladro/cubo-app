@@ -197,7 +197,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');
       await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForTimeout(300);
       // Avisos: se elige qué avisa y el horario de silencio (activar el celu no se puede probar sin navegador real).
-      await p.waitForSelector('.avisos'); await p.click('.avisos label.sw:has-text("Nombre de la Copa") input');
+      await p.waitForSelector('.avisos'); await p.click('.avdet summary'); await p.click('.avisos label.sw:has-text("Nombre de la Copa") input');
       await p.selectOption('select[aria-label="Silencio desde"]', '23'); await p.waitForTimeout(300);
       { const pr = await p.evaluate(() => window.__fakeDb().t.aviso_prefs?.[0]); if (!pr || !pr.off.includes('copa') || pr.quiet_from !== 23) throw new Error('no se guardaron las preferencias de avisos: ' + JSON.stringify(pr)); }
       await p.locator('.avisos').scrollIntoViewIfNeeded(); await shot('13f-avisos');

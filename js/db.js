@@ -111,6 +111,13 @@ export const api = {
     if (error) throw new Error(nice(error.message));
     return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
   },
+  // Borra del almacenamiento un archivo de 'fotos' a partir de su URL pública. Solo puede quien lo subió.
+  async removePhoto(url) {
+    const path = decodeURIComponent(String(url).split('/object/public/fotos/')[1] || '');
+    if (!path) return false;
+    const { data, error } = await sb.storage.from('fotos').remove([path]);
+    return !error && data?.length > 0;
+  },
   async uploadAvatar(memberId, file) {
     const ext = (file.name.split('.').pop() || 'png').toLowerCase();
     const path = `${memberId}-${Date.now()}.${ext}`;

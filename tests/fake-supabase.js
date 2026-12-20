@@ -181,6 +181,7 @@
       storage: { from: () => ({
         async upload(path, blob) { files[path] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); return { data: { path }, error: null }; },
         getPublicUrl: path => ({ data: { publicUrl: files[path] || '' } }),
+        async remove(paths) { for (const x of paths) delete files[x]; return { data: paths, error: null }; },
       }) },
     }),
   };

@@ -185,7 +185,7 @@ const Bar = ({ title, sub, chip }) => {
   const b = barS, S = b?.S;
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
-  ${fondoDe(S) ? html`<span class="sky"><img src=${fondoDe(S)} alt="" /></span>` : html`<span class="sky city" style=${{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(skySvg(document.querySelector('.app')?.dataset.mode === 'light'))}")` }} />`}
+  ${fondoDe(S) ? html`<span class="sky"><img src=${fondoDe(S)} alt="" /></span>` : html`<span class="sky city" style=${{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(conNs(skySvg(document.querySelector('.app')?.dataset.mode === 'light')))}")` }} />`}
   <div class="bart"><h2 class="fit" style=${{ '--n': Math.max(8, String(title).length) }}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
@@ -1439,8 +1439,8 @@ function AjustesTab({ S, mode, setMode }) {
       <div class="card form">
         <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
-        <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
-        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        <p class="lbl">Tema del grupo ${isAdmin || isModOf(S) ? '' : '(lo eligen el Admin y los mods)'}</p>
+        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
         ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
       <button class="btn ghost" onClick=${logout}>Salir</button>
@@ -1449,6 +1449,8 @@ function AjustesTab({ S, mode, setMode }) {
 
 // Fondo de la barra de arriba (tema Arcade): la ciudad o una imagen que suba el Admin o un mod.
 // settings 'banner' = { list: [urls], cur: url | null }. null es la ciudad.
+// Una imagen de fondo en SVG necesita xmlns; por si el celu tiene un ui.js viejo en caché.
+const conNs = x => x.includes('xmlns=') ? x : x.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
 const fondos = S => ({ list: [], cur: null, ...(S?.settings?.banner || {}) });
 const fondoDe = S => { const f = fondos(S); return f.cur && f.list.includes(f.cur) ? f.cur : null; };
 function Fondos({ S, puede }) {
@@ -1461,11 +1463,15 @@ function Fondos({ S, puede }) {
     try { const url = await api.uploadPhoto('fondos', await shrink(file, 1600)); await guardar({ list: [...f.list, url], cur: url }); toast('Fondo puesto'); }
     finally { setBusy(false); }
   });
-  const sacar = run(async u => { if (!confirm('¿Sacar este fondo?')) return; await guardar({ list: f.list.filter(x => x !== u), cur: cur === u ? null : cur }); });
+  const sacar = run(async u => {
+    if (!confirm('¿Borrar esta imagen? Se saca de la lista y se borra del almacenamiento.')) return;
+    await guardar({ list: f.list.filter(x => x !== u), cur: cur === u ? null : cur });
+    toast(await api.removePhoto(u).catch(() => false) ? 'Imagen borrada' : 'Sacada de la lista (el archivo lo puede borrar quien la subió)');
+  });
   return html`<p class="lbl">Fondo de arriba ${puede ? '' : '(lo eligen el Admin y los mods)'}</p>
     <div class="fondos">
       <button class=${'fo' + (!cur ? ' on' : '')} disabled=${!puede} aria-pressed=${!cur} aria-label="Ciudad" onClick=${run(() => guardar({ ...f, cur: null }))}><span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(false) }} /><small>Ciudad</small></button>
-      ${f.list.map((u, i) => html`<span class=${'fo' + (cur === u ? ' on' : '')}><button disabled=${!puede} aria-pressed=${cur === u} aria-label=${'Fondo ' + (i + 1)} onClick=${run(() => guardar({ ...f, cur: u }))}><img src=${u} alt="" /></button>${puede && html`<button class="fx" aria-label="Sacar fondo" onClick=${() => sacar(u)}>✕</button>`}</span>`)}
+      ${f.list.map((u, i) => html`<span class=${'fo' + (cur === u ? ' on' : '')}><button disabled=${!puede} aria-pressed=${cur === u} aria-label=${'Fondo ' + (i + 1)} onClick=${run(() => guardar({ ...f, cur: u }))}><img src=${u} alt="" /></button>${puede && html`<button class="fx" aria-label="Borrar imagen" onClick=${() => sacar(u)}>✕</button>`}</span>`)}
       ${puede && html`<label class="fo fadd" for="fup">${busy ? '…' : '+ Imagen'}</label><input id="fup" type="file" accept="image/*" hidden disabled=${busy} onChange=${subir} />`}
     </div>
     ${puede && html`<p class="hint">Conviene una imagen apaisada (ancha). Se ve recortada a lo ancho, pegada abajo.</p>`}`;
@@ -1543,12 +1549,12 @@ function Avisos({ S }) {
       : html`<button class="btn" onClick=${activar}>🔔 Activar avisos en este celu</button>
           ${typeof Notification !== 'undefined' && Notification.permission === 'denied' && html`<p class="hint">Están bloqueados: habilitalos en los ajustes del celu para esta app y volvé a tocar.</p>`}`}
     ${n > 0 && html`<p class="hint">Tenés avisos activados en ${n} ${n === 1 ? 'celu' : 'celus'}.</p>`}
-    <p class="lbl">Qué te avisa</p>
+    <details class="avdet"><summary><span>Qué te avisa</span><small>${kinds.filter(([k]) => !prefs.off.includes(k)).length} de ${kinds.length} · 🌙 ${prefs.quiet_from === prefs.quiet_to ? 'no' : `${prefs.quiet_from}–${prefs.quiet_to} h`}</small></summary>
     <div class="avk">${kinds.map(([k, l]) => html`<label class="sw"><input type="checkbox" checked=${!prefs.off.includes(k)} onChange=${() => toggle(k)} /><span>${l}</span></label>`)}</div>
     <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>
     <div class="row2 quiet"><label>De <select aria-label="Silencio desde" value=${prefs.quiet_from} ref=${sv(prefs.quiet_from)} onChange=${e => save({ quiet_from: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label>
       <label>a <select aria-label="Silencio hasta" value=${prefs.quiet_to} ref=${sv(prefs.quiet_to)} onChange=${e => save({ quiet_to: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label></div>
-    <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p>
+    <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p></details>
   </div>`;
 }
 

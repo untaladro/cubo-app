@@ -42,8 +42,67 @@ export function standings(players, matches) {
     gwp: r.gw + r.gl ? r.gw / (r.gw + r.gl) : 0,
     omw: r.opps.length ? r.opps.reduce((t, o) => t + mwp(s.get(o)), 0) / r.opps.length : 0,
   }));
-  out.sort((x, y) => y.pts - x.pts || y.omw - x.omw || y.gwp - x.gwp);
+  // Desempate final: el cruce directo entre los dos (si se enfrentaron).
+  const h2h = (x, y) => { let v = 0; for (const m of matches) { if (m.g1 == null || !m.p2) continue;
+    if (m.p1 === x.id && m.p2 === y.id) v += Math.sign(m.g1 - m.g2); else if (m.p1 === y.id && m.p2 === x.id) v += Math.sign(m.g2 - m.g1); } return v; };
+  out.sort((x, y) => y.pts - x.pts || y.omw - x.omw || y.gwp - x.gwp || h2h(y, x));
   return out;
+}
+
+// Empate real en la punta del suizo (mismos puntos, OMW, GW% y sin cruce que los separe).
+export function topTie(table, matches) {
+  if (table.length < 2) return [];
+  const [a] = table, same = r => r.pts === a.pts && Math.abs(r.omw - a.omw) < 1e-9 && Math.abs(r.gwp - a.gwp) < 1e-9;
+  const tied = table.filter(same);
+  if (tied.length < 2) return [];
+  const beat = (x, y) => matches.some(m => m.g1 != null && m.p2 && ((m.p1 === x && m.p2 === y && m.g1 > m.g2) || (m.p1 === y && m.p2 === x && m.g2 > m.g1)));
+  return tied.length === 2 && (beat(tied[0].id, tied[1].id) !== beat(tied[1].id, tied[0].id)) ? [] : tied.map(r => r.id);
+}
+
+// ---------- Eliminación directa ----------
+// El que pierde queda afuera. Bye solo en la primera ronda. Después, si sobra uno en carrera,
+// juega contra un eliminado que se ofrece ("bajar ganador"): si el eliminado gana, el otro queda afuera;
+// el eliminado nunca vuelve. dropped: los que se bajaron del draft (cuentan como eliminados).
+export function elimState(seats, matches, dropped = []) {
+  const out = new Map(); // id -> ronda en que quedó afuera
+  for (const id of dropped) out.set(id, 0);
+  const done = matches.filter(m => m.p2 && m.g1 != null && m.g1 !== m.g2).sort((a, b) => a.round - b.round);
+  for (const m of done) {
+    const loser = m.g1 > m.g2 ? m.p2 : m.p1;
+    if (!out.has(loser)) out.set(loser, m.round);
+  }
+  const alive = seats.filter(id => !out.has(id));
+  const round = Math.max(0, ...matches.map(m => m.round || 0));
+  return { alive, out, winner: alive.length === 1 ? alive[0] : null, round };
+}
+
+// Cruces de la próxima ronda. volunteer: eliminado que se ofrece si sobra uno (rondas 2+).
+// Devuelve [[a, b], ...] con b null para bye y {bajar: true} marcado en la última pareja si hay voluntario.
+export function elimRound(alive, round, volunteer = null) {
+  const list = shuffle(alive);
+  const pairs = [];
+  if (list.length % 2) {
+    const solo = list.pop();
+    if (round === 1 || !volunteer) pairs.push([solo, null]);
+    else pairs.push([solo, volunteer, 'bajar']);
+  }
+  for (let i = 0; i < list.length; i += 2) pairs.unshift([list[i], list[i + 1]]);
+  return pairs;
+}
+
+// Triangular de la final (3 ganadores distintos): partidas ganadas, después games, después dado.
+export function triangular(ids, matches) {
+  const t = new Map(ids.map(id => [id, { id, w: 0, gw: 0, gl: 0 }]));
+  for (const m of matches) {
+    if (m.g1 == null || !t.has(m.p1) || !t.has(m.p2)) continue;
+    const a = t.get(m.p1), b = t.get(m.p2);
+    a.gw += m.g1; a.gl += m.g2; b.gw += m.g2; b.gl += m.g1;
+    if (m.g1 > m.g2) a.w++; else if (m.g2 > m.g1) b.w++;
+  }
+  const rows = [...t.values()].sort((x, y) => y.w - x.w || (y.gw - y.gl) - (x.gw - x.gl) || y.gw - x.gw);
+  const k = r => r.w + ':' + (r.gw - r.gl) + ':' + r.gw;
+  const tie = rows.filter(r => k(r) === k(rows[0])).map(r => r.id);
+  return { rows, tie: tie.length > 1 ? tie : [] };
 }
 
 // Primera ronda. mode: 'random' | 'seat' (enfrentado en la mesa) | 'elo' (alto contra bajo).

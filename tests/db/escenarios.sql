@@ -179,3 +179,30 @@ reset role; select set_config('cubo.auto','1',false) x \g /dev/null
 update cubos set status='cancelled' where title='p2'; insert into expenses (cubo_id, amount, concept, payer_id) select c.id, 500, 'Hielo', m.id from cubos c, members m where c.title='p2' and m.nick='Raka';
 select set_config('cubo.auto','',false) x \g /dev/null
 set role authenticated; select as_user(1); select delete_cubo((select id from cubos where title='p2')); select count(*) as p2_sigue from cubos where title='p2';
+\echo '50) Formato: por defecto eliminación directa'
+select format from cubos where title='trampa';
+\echo '51) Sortear la ronda 2 dos veces a la vez: la primera vale (t), la segunda no (f)'
+reset role; select set_config('cubo.auto','1',false) x \g /dev/null
+update cubos set status='playing', created_by=(select id from members where nick='Taladro') where title='trampa';
+insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title='trampa' and m.nick in ('Taladro','Raka') on conflict do nothing;
+insert into drafts (cubo_id, n, current_round, seats) select id, 1, 1, array[(select id from members where nick='Chori'), (select id from members where nick='Taladro'), (select id from members where nick='Raka')] from cubos where title='trampa';
+select set_config('cubo.auto','',false) x \g /dev/null
+set role authenticated; select as_user(5);
+select next_round((select id from drafts where cubo_id=(select id from cubos where title='trampa')), 1);
+select next_round((select id from drafts where cubo_id=(select id from cubos where title='trampa')), 1);
+\echo '52) Nadie juega dos partidas en la misma ronda (la segunda debe fallar)'
+insert into matches (cubo_id, draft_id, round, p1, p2) select c.id, d.id, 2, (select id from members where nick='Chori'), (select id from members where nick='Taladro') from cubos c join drafts d on d.cubo_id=c.id where c.title='trampa';
+insert into matches (cubo_id, draft_id, round, p1, p2) select c.id, d.id, 2, (select id from members where nick='Raka'), (select id from members where nick='Taladro') from cubos c join drafts d on d.cubo_id=c.id where c.title='trampa';
+\echo '53) Raka no juega esa partida: si no es el Admin no la puede cargar (cuenta 0 si no es Admin)'
+reset role; select current_admin() = (select id from members where nick='Raka') as raka_es_admin; set role authenticated; select as_user(4); update matches set g1=2, g2=0 where round=2 and draft_id is not null; select count(*) filter (where g1 is not null) from matches where round=2 and draft_id is not null;
+\echo '54) Cambiar los cruces a mano (debe fallar)'
+select as_user(5); update matches set p2=(select id from members where nick='Raka') where round=2 and draft_id is not null;
+\echo '55) Chori carga su partida; con el draft cerrado ya no puede corregir'
+update matches set g1=2, g2=1 where round=2 and draft_id is not null; select g1, g2 from matches where round=2 and draft_id is not null;
+reset role; update drafts set status='done' where cubo_id=(select id from cubos where title='trampa'); set role authenticated; select as_user(5);
+update matches set g1=0, g2=2 where round=2 and draft_id is not null;
+\echo '56) Chori no puede sacar a Taladro de la lista de anotados; a sí mismo sí'
+select as_user(5); insert into signups (cubo_id) select id from cubos where title='trampa';
+delete from signups where member_id=(select id from members where nick='Taladro') and cubo_id=(select id from cubos where title='trampa');
+delete from signups where member_id=me() and cubo_id=(select id from cubos where title='trampa');
+select string_agg(m.nick, ',' order by m.nick) from signups s join members m on m.id=s.member_id join cubos c on c.id=s.cubo_id where c.title='trampa';

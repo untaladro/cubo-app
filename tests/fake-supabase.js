@@ -28,7 +28,7 @@
     const d = { ...r };
     if (!keys[t] && !d.id) d.id = uid();
     if (['cubos', 'signups', 'drafts', 'matches', 'venues', 'members'].includes(t) && !d.created_at) d.created_at = now();
-    if (t === 'cubos') Object.assign(d, { is_test: !!d.is_test, status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
+    if (t === 'cubos') Object.assign(d, { format: d.format || 'elim', is_test: !!d.is_test, status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
     if (['signups', 'date_votes'].includes(t) && !d.member_id) d.member_id = meId();
     if (t === 'cubo_venues') Object.assign(d, { state: d.state || 'proposed', proposed_by: d.proposed_by || meId() });
     if (t === 'cubo_dates') d.proposed_by = d.proposed_by || meId();
@@ -36,7 +36,7 @@
     if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
     if (t === 'matches') Object.assign(d, { is_free: !!d.is_free, created_by: d.created_by || meId(), live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, p1_ok: false, p2_ok: false, updated_at: now() });
     if (t === 'cubo_photos') Object.assign(d, { kind: d.kind || 'dia', uploaded_by: d.uploaded_by || meId(), created_at: now() });
-    if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0 });
+    if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0, dropped: d.dropped || [] });
     return d;
   };
   const match = (r, m) => Object.entries(m).every(([k, v]) => r[k] === v);
@@ -139,6 +139,11 @@
       if (!c.is_test && c.status !== 'cancelled') return err('Un cubo real primero se cancela; después se puede borrar');
       for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id);
       db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
+    }
+    if (fn === 'next_round') {
+      const d = db.t.drafts.find(x => x.id === a.p_draft); if (!d) return err('No existe ese draft');
+      if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
+      const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
     return err('rpc desconocida ' + fn);
   }

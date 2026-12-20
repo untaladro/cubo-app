@@ -841,3 +841,4 @@ a.mybal::after{margin-left:0}
 .dplayers span{background:transparent;border:0;padding:2px 6px 2px 0}
 .dplayers span.me{background:transparent;color:var(--a2)}
 .olddebts>summary{font-size:.8em}
+.mtag{margin:6px 0 -4px;font-size:.85em;color:var(--a3)}

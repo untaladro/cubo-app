@@ -399,6 +399,7 @@ function NewCubo({ S, onDone }) {
   const [min, setMin] = useState(40);
   const [prize, setPrize] = useState('');
   const [test, setTest] = useState(false);
+  const [fmt, setFmt] = useState('elim');
   const setRow = (i, k, v) => setDates(dates.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const save = run(async e => {
     e.preventDefault();
@@ -407,7 +408,7 @@ function NewCubo({ S, onDone }) {
     const past = ds.find(d => d.day < today()); if (past) throw new Error(`El ${fmtDay(past.day)} ya pasó`);
     const dup = ds.find((d, i) => ds.findIndex(x => x.day === d.day) !== i); if (dup) throw new Error(`Pusiste dos veces el ${fmtDay(dup.day)}: dejá una sola con su hora`);
     const one = ds.length === 1 ? ds[0] : null;
-    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, is_test: test });
+    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, is_test: test, format: fmt });
     try {
       await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
       if (one) await api.update('cubos', { id: cubo.id }, { day: one.day });
@@ -423,6 +424,9 @@ function NewCubo({ S, onDone }) {
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
       <label class="lbl" for="co">Colección</label><select id="co" value=${col} onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+      <p class="lbl">Formato de cada draft</p>
+      <div class="seg2">${[['elim', 'Eliminación directa', 'El que pierde queda afuera'], ['suizo', 'Suizo', 'Todos juegan todas las rondas, por puntos']].map(([k, l, d]) =>
+        html`<button type="button" aria-pressed=${fmt === k} onClick=${() => setFmt(k)}><b>${l}</b><small>${d}</small></button>`)}</div>
       <p class="lbl">Reloj de las partidas</p>
       <div class="seg2">${[['round', 'Ronda', 'Un tiempo igual para todos'], ['chess', 'Ajedrez', 'Cada uno gasta su tiempo']].map(([k, l, d]) =>
         html`<button type="button" aria-pressed=${cm === k} onClick=${() => { setCm(k); setMin(k === 'round' ? 40 : 20); }}><b>${l}</b><small>${d}</small></button>`)}</div>
@@ -615,7 +619,8 @@ function Gastos({ S, c, players: pl }) {
   const me = S.me.id;
   const ex = (S.expenses || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
   const st = (S.settlements || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
-  const base = pl || S.players;
+  // Entran en "entre todos" los anotados y también quien jugó algún draft aunque después se haya bajado.
+  const base = [...new Set([...(pl || S.players), ...S.drafts.filter(d => d.cubo_id === c.id).flatMap(d => d.seats || [])])];
   const players = base.length ? base : [me];
   const { balance, transfers } = L.settle(ex, st, players, 10);
   const total = ex.reduce((t, e) => t + Number(e.amount), 0);
@@ -803,10 +808,13 @@ function Tourney({ S, c }) {
   const cur = drafts.find(d => d.status === 'playing');
   const done = drafts.filter(d => d.status === 'done');
   const allM = S.matches.filter(m => m.cubo_id === c.id);
-  const final = allM.find(m => m.is_final);
+  const finals = allM.filter(m => m.is_final);
+  const elim = (c.format || 'elim') === 'elim';
   const players = S.players;
+  const nPlayers = Math.max(players.length, ...drafts.map(d => (d.seats || []).length));
   const nick = id => S.name(id) || '—';
-  const [cfg, setCfg] = useState({ rounds: players.length <= 5 ? 3 : 3, mode: 'random' });
+  const [cfg, setCfg] = useState({ rounds: 3, mode: 'random' });
+  const [dado, setDado] = useState(null);
 
   const boss = bossOf(S, c), anotado = players.includes(S.me.id);
   const notYet = c.status !== 'playing' && !c.is_test && c.day && c.day > today() ? `El cubo es el ${fmtDay(c.day)}: el torneo se arranca ese día.` : '';
@@ -816,43 +824,66 @@ function Tourney({ S, c }) {
     if (notYet || cantStart) throw new Error(notYet || cantStart);
     if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
     const seats = L.shuffle(players);
-    const [d] = await api.insert('drafts', { cubo_id: c.id, n: drafts.length + 1, rounds: +cfg.rounds, pairing_mode: cfg.mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
+    const rounds = elim ? Math.ceil(Math.log2(players.length)) : +cfg.rounds;
+    const [d] = await api.insert('drafts', { cubo_id: c.id, n: drafts.length + 1, rounds, pairing_mode: cfg.mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
     const pairs = L.firstRound(players, cfg.mode, seats);
     const seed = L.seedCode();
-    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
+    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, kind: p2 ? null : 'bye', live: { ...LIVE0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
     play('vs');
   });
   const closeCubo = run(async (winner, finalist) => {
-    const cat = L.category(players.length, done.length + (cur ? 1 : 0));
-    await api.update('cubos', { id: c.id }, { status: 'closed', winner_id: winner, finalist_id: finalist, players: players.length, category: cat, closed_at: new Date().toISOString() });
+    const cat = L.category(nPlayers, done.length + (cur ? 1 : 0));
+    await api.update('cubos', { id: c.id }, { status: 'closed', winner_id: winner, finalist_id: finalist, players: nPlayers, category: cat, closed_at: new Date().toISOString() });
   });
+  // Ganadores distintos de los drafts: 1 = campeón directo, 2 = final, 3 = triangular.
+  const ws = [...new Set(done.map(d => d.winner_id))];
   const createFinal = run(async () => {
-    const [a, b] = done.map(d => d.winner_id);
-    await api.insert('matches', { cubo_id: c.id, round: 0, is_final: true, p1: a, p2: b, seed: L.seedCode(), live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 } });
+    const seed = L.seedCode();
+    const row = (p1, p2, kind) => ({ cubo_id: c.id, round: 0, is_final: true, kind, label: kind === 'triangular' ? 'Triangular' : 'Final', p1, p2, seed, live: { ...LIVE0 } });
+    if (ws.length === 2) await api.insert('matches', row(ws[0], ws[1], 'final'));
+    else await api.insert('matches', [row(ws[0], ws[1], 'triangular'), row(ws[1], ws[2], 'triangular'), row(ws[2], ws[0], 'triangular')]);
     play('vs');
   });
 
-  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Cubo'} sub=${[c.is_test && '🧪 Prueba', c.collection, cur && `Ronda ${cur.current_round}/${cur.rounds}`, { random: 'azar', seat: 'por asiento', elo: 'por Elo' }[cur?.pairing_mode]].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
+  const finalBlock = () => {
+    if (finals.length === 1) { const f = finals[0];
+      return html`<h3 class="sec">Final del cubo</h3><${MatchRow} S=${S} m=${f} />
+        ${f.winner_id && signed(f) && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(f.winner_id)} onClose=${() => closeCubo(f.winner_id, f.winner_id === f.p1 ? f.p2 : f.p1)} />`}`; }
+    const ids = [...new Set(finals.flatMap(m => [m.p1, m.p2]))];
+    const T = L.triangular(ids, finals), over = finals.every(m => m.winner_id && signed(m));
+    const champ = T.tie.length ? dado : T.rows[0].id;
+    const second = champ && T.rows.find(r => r.id !== champ)?.id;
+    return html`<h3 class="sec">Triangular final</h3>
+      ${finals.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
+      <div class="stand">${T.rows.map((r, i) => html`<div class="st"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${nick(r.id)}</span><span class="mute">games ${r.gw}-${r.gl}</span><b>${r.w}</b></div>`)}</div>
+      <p class="hint">Desempata: partidas ganadas, después diferencia de games, y si siguen iguales, dado.</p>
+      ${over && T.tie.length > 0 && !dado && html`<button class="btn" onClick=${() => { const w = L.shuffle(T.tie)[0]; setDado(w); play('ding'); }}>🎲 Empate entre ${T.tie.map(nick).join(', ')}: tirar el dado</button>`}
+      ${over && dado && html`<p class="ready go">🎲 Salió ${nick(dado)}</p>`}
+      ${over && champ && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(champ)} onClose=${() => closeCubo(champ, second)} />`}`;
+  };
+
+  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Cubo'} sub=${[c.is_test && '🧪 Prueba', elim ? 'Eliminación directa' : 'Suizo', c.collection, cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
     <div class="body">
       <a class="cfg" href="#cubo/ajustes">⚙ Ajustes del cubo</a>
       <${MyMatch} S=${S} c=${c} />
       ${done.map(d => html`<div class="card"><b>Draft ${d.n}</b> — ganó <b class="win">${nick(d.winner_id)}</b></div>`)}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
-        ${!final && done.length >= 2 && (() => { const ws = [...new Set(done.map(d => d.winner_id))];
-          return ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó los dos drafts: es ganador directo y suma una final.</p><${CloseCubo} S=${S} c=${c} label="Cerrar cubo" onClose=${() => closeCubo(ws[0], ws[0])} /></div>`
-            : html`<button class="btn" onClick=${createFinal}>Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}</button>`; })()}
-        ${final && html`<h3 class="sec">Final del cubo</h3><${MatchRow} S=${S} m=${final} />
-          ${final.winner_id && signed(final) && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(final.winner_id)} onClose=${() => closeCubo(final.winner_id, final.winner_id === final.p1 ? final.p2 : final.p1)} />`}`}
-        ${!final && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
-          <label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].map(n => html`<option value=${n}>${n}</option>`)}</select>
+        ${!finals.length && done.length >= 2 && (ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó todos los drafts: es ganador directo y suma una final.</p><${CloseCubo} S=${S} c=${c} label="Cerrar cubo" onClose=${() => closeCubo(ws[0], ws[0])} /></div>`
+          : html`<button class="btn" onClick=${createFinal}>${ws.length === 2 ? `Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}` : `Jugar el triangular: ${ws.map(nick).join(', ')}`}</button>`)}
+        ${finals.length > 0 && finalBlock()}
+        ${!finals.length && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
+          ${!elim && html`<label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => html`<option value=${n}>${n}</option>`)}</select>`}
+          ${elim && html`<p class="hint">Eliminación directa: el que pierde queda afuera. Si son impares, en la primera ronda uno pasa directo (bye); después, si sobra uno, se ofrece un eliminado para bajarlo.</p>`}
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
           ${notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}</div>`}
-        ${done.length === 1 && !final && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
+        ${done.length === 1 && !finals.length && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
       <${FreeMatches} S=${S} />
       <${Tools} />
     </div>`;
 }
+
+const LIVE0 = { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 };
 
 // Para cerrar el cubo (y pasar el adminato) hace falta la foto del nuevo admin.
 function CloseCubo({ S, c, label, onClose }) {
@@ -958,45 +989,82 @@ function useNow(ms = 1000) { const [n, setN] = useState(Date.now()); useEffect((
 
 function DraftView({ S, c, d, matches, players }) {
   const now = useNow();
+  const elim = (c.format || 'elim') === 'elim', boss = bossOf(S, c), me = S.me.id;
+  const seats = d.seats?.length ? d.seats : players, dropped = d.dropped || [];
+  const active = seats.filter(id => !dropped.includes(id));
   const round = matches.filter(m => m.round === d.current_round);
-  const allIn = round.length && round.every(signed);
+  const allIn = round.length > 0 && round.every(signed);
   const missing = round.filter(m => m.g1 != null && !signed(m));
-  const table = L.standings(players, matches.filter(m => m.g1 != null || !m.p2));
+  const played = matches.filter(m => m.g1 != null || !m.p2);
+  const st = elim ? L.elimState(seats, played, dropped) : null;
+  const table = elim ? null : L.standings(seats, played).filter(r => !dropped.includes(r.id));
+  const tie = elim ? [] : L.topTie(table, played);
+  const outs = elim ? [...st.out.entries()].filter(([id]) => !dropped.includes(id)) : [];
+  const needVol = elim && st.alive.length > 1 && st.alive.length % 2 === 1;
+  const [vol, setVol] = useState(null), [dado, setDado] = useState(null);
   const left = c.clock_minutes * 60 - (now - Date.parse(d.round_started_at)) / 1000;
+  const insertRound = async r => {
+    const pairs = elim ? L.elimRound(st.alive, r, vol) : L.swissRound(active, played);
+    const seed = L.seedCode();
+    await api.insert('matches', pairs.map(([p1, p2, k]) => ({ cubo_id: c.id, draft_id: d.id, round: r, p1, p2, seed, kind: k || (p2 ? null : 'bye'), label: k === 'bajar' ? 'Bajar ganador' : null, live: { ...LIVE0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
+    setVol(null); play('vs');
+  };
   const nextRound = run(async () => {
-    const pairs = L.swissRound(players, matches.filter(m => m.g1 != null || !m.p2));
-    const r = d.current_round + 1, seed = L.seedCode();
-    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: r, p1, p2, seed, live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
-    await api.update('drafts', { id: d.id }, { current_round: r, round_started_at: new Date().toISOString() });
-    play('vs');
+    if (needVol && !vol && !boss) throw new Error('Falta que se ofrezca un eliminado para bajar ganador');
+    const ok = await api.rpc('next_round', { p_draft: d.id, p_expected: d.current_round });
+    if (!ok) { toast('Otro celu ya sorteó esta ronda'); reloadAll(); return; }
+    await insertRound(d.current_round + 1);
   });
-  const closeDraft = run(async () => { await api.update('drafts', { id: d.id }, { status: 'done', winner_id: table[0].id }); play('win'); });
+  const redraw = run(() => insertRound(d.current_round));
+  const winner = elim ? st.winner : (tie.length ? dado : table[0]?.id);
+  const closeDraft = run(async () => { await api.update('drafts', { id: d.id }, { status: 'done', winner_id: winner }); play('win'); });
+  const drop = run(async () => {
+    if (!confirm('¿Te bajás de este draft? ' + (elim ? 'Quedás eliminado.' : 'No te emparejan más; tus partidas jugadas quedan.'))) return;
+    const pend = round.find(m => m.g1 == null && (m.p1 === me || m.p2 === me));
+    if (pend) await api.update('matches', { id: pend.id }, pend.p1 === me ? { g1: 0, g2: 2, winner_id: pend.p2 } : { g1: 2, g2: 0, winner_id: pend.p1 });
+    await api.update('drafts', { id: d.id }, { dropped: [...dropped, me] }); toast('Te bajaste del draft');
+  });
+  const canDrop = seats.includes(me) && !dropped.includes(me) && (!elim || st.alive.includes(me)) && !(elim && st.winner);
+  const lastRound = elim ? st.alive.length <= 1 : d.current_round >= d.rounds;
   return html`
-    ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p><small class="mute">Igual en todos los celulares</small></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
+    ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p><small class="mute">Arrancó con la hora del servidor</small></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
       : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
-    ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${(d.seats || []).map(id => S.name(id)).join(' → ')}</p>`}
+    ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${seats.map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
-    <p class="hint">Sorteo #${round[0]?.seed || '----'}</p>
+    ${!round.length && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
+    ${round.length > 0 && html`<p class="hint">Sorteo #${round[0]?.seed || '----'}</p>`}
     ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
-    ${allIn && (d.current_round < d.rounds ? html`<button class="btn" onClick=${nextRound}>Sortear ronda ${d.current_round + 1}</button>`
-      : html`<button class="btn" onClick=${closeDraft}>Cerrar draft: gana ${S.name(table[0]?.id)}</button>`)}
-    <h3 class="sec">Standings</h3>
-    <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === S.me.id ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>`;
+    ${allIn && !lastRound && needVol && html`<div class="card"><p class="lbl">Sobra uno en carrera: ¿qué eliminado se ofrece para bajar ganador?</p>
+      <div class="chips">${outs.map(([id]) => html`<button type="button" aria-pressed=${vol === id} onClick=${() => setVol(vol === id ? null : id)}>${S.name(id)}</button>`)}</div>
+      <p class="hint">Si el que baja gana, el otro queda afuera; el que baja no vuelve igual.${boss ? ' Si nadie se ofrece, podés sortear igual y pasa directo.' : ''}</p></div>`}
+    ${allIn && !lastRound && html`<button class="btn" onClick=${nextRound}>Sortear ronda ${d.current_round + 1}${needVol && !vol ? ' (sin voluntario: pasa directo)' : ''}</button>`}
+    ${allIn && lastRound && tie.length > 0 && !dado && html`<button class="btn" onClick=${() => { setDado(L.shuffle(tie)[0]); play('ding'); }}>🎲 Empate en la punta (${tie.map(id => S.name(id)).join(', ')}): tirar el dado</button>`}
+    ${allIn && lastRound && winner && html`${dado && html`<p class="ready go">🎲 Salió ${S.name(dado)}</p>`}<button class="btn" onClick=${closeDraft}>Cerrar draft: gana ${S.name(winner)}</button>`}
+    ${elim ? html`<h3 class="sec">En carrera (${st.alive.length})</h3>
+      <div class="dplayers">${st.alive.map(id => html`<span class=${id === me ? 'me' : ''}><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b></span>`)}</div>
+      ${outs.length > 0 && html`<p class="hint">Afuera: ${outs.map(([id, r]) => `${S.name(id)} (R${r})`).join(', ')}${dropped.length ? ' · Se bajaron: ' + dropped.map(id => S.name(id)).join(', ') : ''}</p>`}`
+    : html`<h3 class="sec">Standings</h3>
+      <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>
+      ${dropped.length > 0 && html`<p class="hint">Se bajaron: ${dropped.map(id => S.name(id)).join(', ')}</p>`}`}
+    ${canDrop && html`<button class="link small" onClick=${drop}>Me bajo de este draft</button>`}`;
 }
 
 function MatchRow({ S, m }) {
   const a = S.mem.get(m.p1), b = S.mem.get(m.p2), me = S.me.id, mine = m.p1 === me || m.p2 === me;
+  const c = S.cubos.find(x => x.id === m.cubo_id), d = S.drafts.find(x => x.id === m.draft_id);
+  const boss = bossOf(S, c), noDraw = m.is_final || (c && (c.format || 'elim') === 'elim');
+  const canEdit = (mine || boss || (m.is_free && m.created_by === me)) && (d?.status !== 'done' || boss);
   const report = run(async ([g1, g2]) => { await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('ding'); });
   const [edit, setEdit] = useState(false);
-  if (!m.p2) return html`<div class="match"><div class="p"><${Av} m=${a} /><span>${S.name(m.p1)}</span></div><div class="vs">BYE<div class="sc">2-0</div></div><div class="p"></div></div>`;
+  if (!m.p2) return html`<div class="match"><div class="p"><${Av} m=${a} /><span>${S.name(m.p1)}</span></div><div class="vs">BYE<div class="sc">pasa</div></div><div class="p"></div></div>`;
   const reported = m.g1 != null;
-  return html`<div class=${'match ' + (mine ? 'mine' : '')}>
+  return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
       <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${S.name(m.p1)}</span></div>
       <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
-    ${(!reported || edit) ? html`<div class="scores">${SCORES.map(s => html`<button onClick=${() => { report(s); setEdit(false); }}>${s[0]}-${s[1]}</button>`)}</div>`
-      : html`<${Sign} S=${S} m=${m} /><button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
+    ${(!reported || edit) ? (canEdit ? html`<div class="scores">${SCORES.filter(x => !noDraw || x[0] !== x[1]).map(x => html`<button onClick=${() => { report(x); setEdit(false); }}>${x[0]}-${x[1]}</button>`)}</div>` : html`<p class="hint">El resultado lo cargan los que juegan.</p>`)
+      : html`<${Sign} S=${S} m=${m} />${canEdit && html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`}`;
 }
 
 // Una partida vale cuando la firman los dos (los byes y quienes no tienen la app firman solos).

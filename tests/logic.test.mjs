@@ -105,3 +105,33 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (r.panchos !== 1 || r.quotes !== 0 || r.won.map(x => x.n).join() !== '15,5') throw new Error('cupanchito separado de comillas');
   console.log('copa por tipo ok');
 }
+{
+  const L4 = await import('../js/logic.js');
+  const M = (round, p1, p2, g1, g2) => ({ round, p1, p2, g1, g2 });
+  // 7 jugadores: bye en la 1ra; en la 2da sobra uno y baja un voluntario.
+  const seats = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  let st = L4.elimState(seats, []); if (st.alive.length !== 7) throw new Error('elim inicio');
+  const r1 = L4.elimRound(st.alive, 1); if (r1.filter(p => p[1] === null).length !== 1 || r1.length !== 4) throw new Error('bye ronda 1');
+  const ms = [M(1, 'a', 'b', 2, 0), M(1, 'c', 'd', 2, 1), M(1, 'e', 'f', 0, 2), { round: 1, p1: 'g', p2: null }];
+  st = L4.elimState(seats, ms); if (st.alive.join() !== 'a,c,f,g') throw new Error('vivos ' + st.alive);
+  const ms2 = [...ms, M(2, 'a', 'c', 2, 0), M(2, 'f', 'g', 2, 1)];
+  st = L4.elimState(seats, ms2); if (st.alive.join() !== 'a,f') throw new Error('vivos2');
+  // Con 3 vivos en ronda 2+: sobra uno y juega contra el voluntario; si el voluntario gana, el vivo queda afuera.
+  const r = L4.elimRound(['a', 'c', 'f'], 2, 'b'); const baj = r.find(p => p[2] === 'bajar');
+  if (!baj || baj[1] !== 'b' || r.some(p => p[1] === null)) throw new Error('bajar ganador');
+  const s6 = ['a', 'b', 'c', 'd', 'e', 'f'];
+  const ms3 = [M(1, 'a', 'b', 2, 0), M(1, 'c', 'd', 2, 0), M(1, 'e', 'f', 2, 0), M(2, 'a', 'c', 2, 0), M(2, 'e', 'b', 0, 2)];
+  st = L4.elimState(s6, ms3); if (st.alive.join() !== 'a' || st.winner !== 'a' || st.alive.includes('b')) throw new Error('el que baja no vuelve');
+  // Se baja del draft = eliminado.
+  if (L4.elimState(['x', 'y'], [], ['y']).winner !== 'x') throw new Error('dropped');
+  // Triangular: empate total -> dado.
+  const T = L4.triangular(['a', 'b', 'c'], [{ p1: 'a', p2: 'b', g1: 2, g2: 1 }, { p1: 'b', p2: 'c', g1: 2, g2: 1 }, { p1: 'c', p2: 'a', g1: 2, g2: 1 }]);
+  if (T.tie.length !== 3) throw new Error('triangular empate');
+  const T2 = L4.triangular(['a', 'b', 'c'], [{ p1: 'a', p2: 'b', g1: 2, g2: 0 }, { p1: 'b', p2: 'c', g1: 2, g2: 1 }, { p1: 'c', p2: 'a', g1: 2, g2: 1 }]);
+  if (T2.tie.length || T2.rows[0].id !== 'a') throw new Error('triangular games');
+  // Suizo: cruce directo desempata (el caso del revisor).
+  const sw = [M(1, 'A', 'B', 2, 0), M(1, 'C', 'D', 2, 0), M(2, 'A', 'C', 1, 1), M(2, 'B', 'D', 1, 1)];
+  const t1 = L4.standings(['A', 'B', 'C', 'D'], sw), t2 = L4.standings(['C', 'D', 'A', 'B'], sw);
+  if (L4.topTie(t1, sw).length !== 2 || L4.topTie(t2, sw).length !== 2) throw new Error('empate en la punta sin aviso');
+  console.log('eliminación directa ok');
+}

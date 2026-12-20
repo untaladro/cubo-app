@@ -134,7 +134,26 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('09-standings');
       await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
     });
-    await step('draft2', () => playDraft(n => (n > 5 ? 4 : 0)));
+    await step('draft2', async () => {
+      // Eliminación directa con 8: tras la ronda 1 quedan 4; se baja uno => 3 en carrera, sobra uno y baja un voluntario.
+      await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(800); await closeOverlay();
+      await scoreRound(() => 0);
+      await p.evaluate(() => { const db = window.__fakeDb(); const d = db.t.drafts.find(x => x.status === 'playing'); const me = db.t.members.find(x => x.nick === 'Taladro').id;
+        const out = new Set(db.t.matches.filter(m => m.draft_id === d.id && m.p2 && m.g1 != null).map(m => m.g1 > m.g2 ? m.p2 : m.p1));
+        const quit = d.seats.find(id => !out.has(id) && id !== me); d.dropped = [quit]; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
+      await p.reload(); await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('text=qué eliminado se ofrece', { timeout: 4000 });
+      if (!/3\)/.test(await p.textContent('h3.sec:has-text("En carrera")'))) throw new Error('deberían quedar 3 en carrera');
+      await shot('09b-voluntario');
+      await p.click('.card .chips button >> nth=0'); await p.click('button:has-text("Sortear ronda 2")'); await p.waitForTimeout(500); await closeOverlay();
+      if (!(await p.locator('.mtag:has-text("Bajar ganador")').count())) throw new Error('falta la partida de bajar ganador');
+      if (await p.locator('.scores button:text-is("1-1")').count()) throw new Error('en eliminación directa no hay empate');
+      for (let r = 2; r <= 3; r++) {
+        await scoreRound(() => 0);
+        const nx = await p.$('button:has-text("Sortear ronda")'); if (nx) { await nx.click(); await p.waitForTimeout(500); await closeOverlay(); }
+      }
+      await shot('09c-elim');
+      await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
+    });
     await step('final', async () => {
       await shot('10-drafts');
       const fin = await p.$('button:has-text("Jugar la final")');

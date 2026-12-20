@@ -99,6 +99,7 @@ export const api = {
     const data = await q(sb.rpc(fn, args));
     if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
+    if (fn === 'next_round') await refetch('drafts', args.p_draft);
     return data;
   },
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.

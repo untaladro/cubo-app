@@ -924,3 +924,20 @@ a.mybal::after{margin-left:0}
 .install .iossteps{margin:10px 0 0 18px;padding:0;display:grid;gap:6px}
 .install .ico{display:inline-block;padding:0 4px;border:1px solid currentColor;border-radius:4px}
 .install .iossteps,.avisos .iosguide ol{margin-left:0;padding-left:24px}
+/* Título que se ajusta solo: lo más grande que entre en una línea (hasta el tamaño normal). */
+.bart{container-type:inline-size;max-height:none}
+.bart>*{flex-shrink:0}
+.app .bar .bart h2.fit{font-size:clamp(14px,calc(100cqw / (var(--n) * .6)),calc(26px*var(--fitk,1)));overflow:visible;padding-top:2px}
+.app:not([data-skin=arcade]) .bar .bart h2.fit{--fitk:calc(var(--dsz)*.7)}
+/* Casilla "Cubo de prueba": tilde y texto en una línea, la aclaración abajo. */
+.chk{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:center}
+.chk small{grid-column:2}
+/* Título a todo el ancho arriba; subtítulo e íconos abajo. Misma altura en todas las pestañas. */
+.bar{container-type:inline-size}
+.bart{display:contents}
+.bar>.sky{grid-row:1/-1}
+.bar .bart h2.fit{grid-column:1/-1;grid-row:1;font-size:clamp(14px,calc((100cqw - 28px) / (var(--n) * .6)),calc(30px*var(--fitk,1)))}
+.bar .barsub{grid-column:1;grid-row:2;align-self:start;min-height:46px;margin-top:4px}
+.bar .barico{grid-column:2;grid-row:2;align-self:start}
+.bar .ticker{grid-column:1/-1;grid-row:3}
+.app .bar .bart>*{position:relative;z-index:1}

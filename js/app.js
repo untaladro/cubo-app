@@ -26,6 +26,8 @@ const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
+// Los <select> fijan su valor cuando ya tienen las opciones (si no, en Android quedan en blanco).
+const sv = v => el => { if (el && el.value !== String(v ?? '')) el.value = String(v ?? ''); };
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
 const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
@@ -184,7 +186,7 @@ const Bar = ({ title, sub, chip }) => {
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
   <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
-  <div class="bart"><h2 class=${String(title).length > 20 ? "xlong" : String(title).length > 14 ? "long" : ""}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
+  <div class="bart"><h2 class="fit" style=${{ '--n': Math.max(8, String(title).length) }}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
     <a href="#gente" class=${b.cur === 'gente' ? 'on' : ''} aria-label=${'Gente' + (b.pend ? `, ${b.pend} para aprobar` : '')}><${Icon} k="people" />${b.pend > 0 && html`<b class="dot">${b.pend}</b>`}</a>
@@ -461,7 +463,7 @@ function NewCubo({ S, onDone }) {
         <input type="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
-      <label class="lbl" for="co">Colección</label><select id="co" value=${col} onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+      <label class="lbl" for="co">Colección</label><select id="co" onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option selected=${x === col}>${x}</option>`)}</select>
       <p class="lbl">Formato de cada draft</p>
       <div class="seg2">${[['elim', 'Eliminación directa', 'El que pierde queda afuera'], ['suizo', 'Suizo', 'Todos juegan todas las rondas, por puntos']].map(([k, l, d]) =>
         html`<button type="button" aria-pressed=${fmt === k} onClick=${() => setFmt(k)}><b>${l}</b><small>${d}</small></button>`)}</div>
@@ -527,13 +529,13 @@ function CuboView({ S, c, arg }) {
   const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
     <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
   const addOther = html`<details class="more"><summary>Anotar a alguien que no tiene la app</summary>
-    <div class="row2"><select aria-label="Jugador" value=${other} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+    <div class="row2"><select aria-label="Jugador" value=${other} ref=${sv(other)} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
     <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>`;
   const resetCubo = run(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); });
   const settingsBox = html`<details class="more cfgbox" open=${cfgOpen} onToggle=${e => setCfgOpen(e.target.open)}><summary id="cfg-h">⚙ Ajustes del cubo</summary>
     <div class="form">
       ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
-      <label class="lbl" for="co2">Colección</label><select id="co2" value=${c.collection || ''} onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option>${x}</option>`)}</select>
+      <label class="lbl" for="co2">Colección</label><select id="co2" onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option selected=${x === c.collection}>${x}</option>`)}</select>
       <p class="lbl">Reloj</p>
       <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
       <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
@@ -702,7 +704,7 @@ function Gastos({ S, c, players: pl }) {
       return who.length > 0 && html`<p class="warn">Ojo al cobrar: ${who.map(id => `${S.name(id)} arrastra ${money(S.carry.get(id))}`).join(', ')} de cubos anteriores (abajo, en Cubos pasados).</p>`; })()}
     ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>
-        <label class="lbl" for="gp">Pagó</label><select id="gp" value=${payer} onChange=${e => setPayer(e.target.value)}>${people.map(id => html`<option value=${id}>${id === me ? 'Yo (' + S.name(id) + ')' : S.name(id)}</option>`)}</select>
+        <label class="lbl" for="gp">Pagó</label><select id="gp" value=${payer} ref=${sv(payer)} onChange=${e => setPayer(e.target.value)}>${people.map(id => html`<option value=${id}>${id === me ? 'Yo (' + S.name(id) + ')' : S.name(id)}</option>`)}</select>
         <p class="lbl">Se divide entre</p>
         <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${players.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...players])}><b>Algunos</b></button></div>
         ${pick && html`<div class="chips">${players.map(id => html`<button type="button" aria-pressed=${pick.includes(id)} onClick=${() => setPick(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id])}>${S.name(id)}</button>`)}</div>`}
@@ -819,7 +821,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
         <p class="lbl">Sedes guardadas</p>
         <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>
         <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" maxlength="60" value=${name} onInput=${e => setName(e.target.value)} />
-          <select aria-label="Dueño" value=${owner} onChange=${e => { const o = e.target.value; const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+          <select aria-label="Dueño" value=${owner} ref=${sv(owner)} onChange=${e => { const o = e.target.value; const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
           <button class="btn" type="submit">Proponer</button></form></div>`
       : html`<button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>`}`;
 }
@@ -910,7 +912,7 @@ function Tourney({ S, c }) {
           : html`<button class="btn" onClick=${createFinal}>${ws.length === 2 ? `Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}` : `Jugar el triangular: ${ws.map(nick).join(', ')}`}</button>`)}
         ${finals.length > 0 && finalBlock()}
         ${!finals.length && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
-          ${!elim && html`<label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => html`<option value=${n}>${n}</option>`)}</select>`}
+          ${!elim && html`<label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} ref=${sv(cfg.rounds)} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => html`<option value=${n}>${n}</option>`)}</select>`}
           ${elim && html`<p class="hint">Eliminación directa: el que pierde queda afuera. Si son impares, en la primera ronda uno pasa directo (bye); después, si sobra uno, se ofrece un eliminado para bajarlo.</p>`}
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
@@ -1002,7 +1004,7 @@ function FreeMatches({ S }) {
     ${live.map(m => html`<div class="frow"><a class="aslink" href=${'#partida/' + m.id}><b>${S.name(m.p1)} vs ${S.name(m.p2)}</b><small>en juego ▶</small></a>
       ${html`<button class="del" aria-label="Terminar partida" onClick=${() => drop(m)}>✕</button>`}</div>`)}
     <form class="freeq" onSubmit=${start}>
-      <select aria-label="Jugador 2" value=${p2} onChange=${e => setP2(e.target.value)}><option value="">Contra…</option>${people.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+      <select aria-label="Jugador 2" value=${p2} ref=${sv(p2)} onChange=${e => setP2(e.target.value)}><option value="">Contra…</option>${people.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
       <button class="btn" type="submit">▶ Jugar</button>
     </form>
     <p class="hint">Contador de vidas y veneno compartido: cada uno lo ve en su celu, aunque jueguen a distancia. No suma para nada y no se guarda en ningún lado.</p>
@@ -1315,7 +1317,7 @@ function CopaTab({ S }) {
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
-  return html`<${Bar} title=${liga ? 'Liga eterna' : 'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
+  return html`<${Bar} title=${liga ? 'Liga eterna' : 'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} ref=${sv(y)} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
     <div class="body">
       <div class="seg2 cuptabs"><button aria-pressed=${!liga} onClick=${() => setLiga(false)}><b>🏆 Copa</b></button><button aria-pressed=${liga} onClick=${() => setLiga(true)}><b>📈 Liga eterna</b></button></div>
       ${liga ? html`<${Liga} S=${S} />` : html`
@@ -1519,8 +1521,8 @@ function Avisos({ S }) {
     <p class="lbl">Qué te avisa</p>
     <div class="avk">${kinds.map(([k, l]) => html`<label class="sw"><input type="checkbox" checked=${!prefs.off.includes(k)} onChange=${() => toggle(k)} /><span>${l}</span></label>`)}</div>
     <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>
-    <div class="row2 quiet"><label>De <select aria-label="Silencio desde" value=${prefs.quiet_from} onChange=${e => save({ quiet_from: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label>
-      <label>a <select aria-label="Silencio hasta" value=${prefs.quiet_to} onChange=${e => save({ quiet_to: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label></div>
+    <div class="row2 quiet"><label>De <select aria-label="Silencio desde" value=${prefs.quiet_from} ref=${sv(prefs.quiet_from)} onChange=${e => save({ quiet_from: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label>
+      <label>a <select aria-label="Silencio hasta" value=${prefs.quiet_to} ref=${sv(prefs.quiet_to)} onChange=${e => save({ quiet_to: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label></div>
     <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p>
   </div>`;
 }

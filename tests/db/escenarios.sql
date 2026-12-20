@@ -50,14 +50,14 @@ select as_user(1); insert into matches (cubo_id, p1, p2) select id, (select id f
 update matches set g1 = 2, g2 = 1 where cubo_id = (select id from cubos where title='prueba'); select g1, g2, p1_ok, p2_ok from matches;
 \echo '15) Taladro intenta tildar la firma de Raka a mano (no debe cambiar)'
 update matches set p2_ok = true; select p1_ok, p2_ok from matches;
-\echo '16) Raka firma en el celu de Taladro con PIN equivocado (debe fallar) y después con el bueno'
+\echo '16) Raka firma en el celu de Taladro con PIN equivocado (vacío: no firma) y después con el bueno'
 select p2_ok from sign_match((select id from matches limit 1), (select id from members where nick='Raka'), 'cubo-9999-raka');
 select p1_ok, p2_ok from sign_match((select id from matches limit 1), (select id from members where nick='Raka'), 'cubo-1111-raka');
 \echo '17) Raka corrige a 1-2: se borran las firmas y queda firmada solo por él'
 select as_user(4); update matches set g1 = 1, g2 = 2; select g1, g2, p1_ok, p2_ok from matches;
 \echo '18) Cerrar el cubo sin foto del admin (debe fallar) y con foto'
 update cubos set status = 'closed' where title='prueba';
-insert into cubo_photos (cubo_id, url, kind) select id, 'https://x/y.jpg', 'admin' from cubos where title='prueba';
+insert into cubo_photos (cubo_id, url, kind) select id, 'https://x.supabase.co/storage/v1/object/public/fotos/y.jpg', 'admin' from cubos where title='prueba';
 update cubos set status = 'closed' where title='prueba'; select status from cubos where title='prueba';
 \echo '19) Miembros: Gashe y Mora fuera, Chino y Mardia adentro'
 reset role; select string_agg(nick, ',' order by nick) from members where nick in ('Gashe','Mora','Ash','Breas','Chino','Mardia');
@@ -93,7 +93,7 @@ update cubos set status = 'open' where title='p2'; select status from cubos wher
 \echo '28) Al cerrar quedan solo las fechas jugadas'
 insert into cubo_dates (cubo_id, day) select id, current_date + 12 from cubos where title='p2';
 update cubo_venues set state = 'available'; update cubos set venue_id = (select id from venues where name='Casa test') where title='p2';
-insert into cubo_photos (cubo_id, url, kind) select id, 'https://x/z.jpg', 'admin' from cubos where title='p2';
+insert into cubo_photos (cubo_id, url, kind) select id, 'https://x.supabase.co/storage/v1/object/public/fotos/z.jpg', 'admin' from cubos where title='p2';
 update cubos set status = 'closed' where title='p2'; select count(*) as fechas_que_quedan from cubo_dates where cubo_id = (select id from cubos where title='p2');
 \echo '29a) Entra Chori (miembro común) y Taladro lo aprueba'
 reset role; insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000005','chori'); set role authenticated;
@@ -144,3 +144,38 @@ select as_user(1); insert into matches (is_free, p1, p2) select true, (select id
 update matches set g1 = 2, g2 = 0 where is_free; select p1_ok, p2_ok from matches where is_free;
 select as_user(5); delete from matches where is_free;
 select as_user(1); delete from matches where is_free; select count(*) as quedan from matches where is_free;
+\echo '41) Chori (activo, no jefe) intenta hacerse mod (no cambia nada) y cambia el tema (sí)'
+select as_user(5); insert into settings (key, value) values ('mods', '["Chori"]') on conflict (key) do update set value = excluded.value;
+update settings set value = '["Chori"]' where key = 'mods'; select value from settings where key = 'mods';
+update settings set value = '"neon"' where key = 'theme'; select value from settings where key = 'theme';
+\echo '42) Chori crea un cubo de prueba "ya cerrado y ganado por él": nace en armado, sin ganador y a su nombre'
+insert into cubos (title, status, winner_id, closed_at, is_test, created_by) select 'trampa', 'closed', me(), now() + interval '50 years', true, (select id from members where nick='Taladro');
+select status, winner_id is null, closed_at is null, created_by = me() from cubos where title='trampa';
+\echo '43) Chori borra la copa histórica (no borra nada) y no puede borrar un cubo ajeno'
+reset role; insert into hist_results (season, member_id, result, participants, kind) select 2026, id, 'ganador', 10, 'cubo' from members where nick='Taladro'; set role authenticated;
+select as_user(5); delete from hist_results; select count(*) as copa_sigue from hist_results;
+delete from cubos where title='p2'; select count(*) as p2_sigue from cubos where title='p2';
+\echo '44) Chori intenta desactivar a Taladro, cambiarle el apodo y el alias (deben fallar); su propio alias sí'
+update members set status='inactive' where nick='Taladro';
+update members set nick='Taladro2' where nick='Taladro';
+update members set pay_alias='chori.mp' where nick='Taladro';
+update members set pay_alias='chori.mp' where nick='Chori'; select nick, pay_alias from members where pay_alias is not null;
+\echo '45) Chori le pone una imagen externa a su cubero (debe fallar)'
+update members set avatar_url='https://rastreo.example.com/x.png' where nick='Chori';
+\echo '46) Un pendiente solo se ve a sí mismo'
+reset role; insert into auth.users values ('00000000-0000-0000-0000-000000000006','nuevo', null); set role authenticated;
+select as_user(6); select nick, status from claim_member('Luggah'); select count(*) as filas_que_ve from members;
+\echo '47) Pagos: Chori no puede deshacer un pago entre Taladro y Raka; Taladro (involucrado) sí'
+select as_user(1); insert into settlements (cubo_id, from_id, to_id, amount) select id, me(), (select id from members where nick='Raka'), 100 from cubos where title='p2';
+select as_user(5); delete from settlements where amount = 100; select count(*) as pago_sigue from settlements where amount = 100;
+select as_user(1); delete from settlements where amount = 100; select count(*) as pago_borrado from settlements where amount = 100;
+\echo '48) PIN: 5 errados bloquean; el 6to intento (aunque sea correcto) se frena'
+select as_user(1); insert into matches (is_free, p1, p2) select true, me(), (select id from members where nick='Raka');
+update matches set g1 = 2, g2 = 0 where is_free;
+select count(*) from (select sign_match((select id from matches where is_free), (select id from members where nick='Raka'), 'cubo-000'||g||'-raka') from generate_series(1,5) g) x;
+select p2_ok from sign_match((select id from matches where is_free), (select id from members where nick='Raka'), 'cubo-1111-raka');
+\echo '49) Un cubo real cancelado con gastos no se borra'
+reset role; select set_config('cubo.auto','1',false) x \g /dev/null
+update cubos set status='cancelled' where title='p2'; insert into expenses (cubo_id, amount, concept, payer_id) select c.id, 500, 'Hielo', m.id from cubos c, members m where c.title='p2' and m.nick='Raka';
+select set_config('cubo.auto','',false) x \g /dev/null
+set role authenticated; select as_user(1); select delete_cubo((select id from cubos where title='p2')); select count(*) as p2_sigue from cubos where title='p2';

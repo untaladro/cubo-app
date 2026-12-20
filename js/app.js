@@ -637,7 +637,7 @@ function Gastos({ S, c, players: pl }) {
   const bd = L.breakdown(ex, st, players);
   const allAll = ex.every(e => !e.split?.length);
   const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Alias copiado: ' + t), () => toast(t));
-  const mine = balance.get(me) || 0;
+  const mine = balance.get(me) || 0, boss = bossOf(S, c);
   return html`<section class="dsec" aria-labelledby="gastos-h">
     <h3 class="sec" id="gastos-h"><${Icon} k="money" /> Gastos ${ex.length > 0 && html`<span class="mute">· ${money(total)} en total</span>`}</h3>
     ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 4 ? 'pos' : mine < -4 ? 'neg' : '')}>${mine > 4 ? `Te deben ${money(mine)}` : mine < -4 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
@@ -666,8 +666,8 @@ function Gastos({ S, c, players: pl }) {
         <div class="row2"><button class="btn" type="submit">Cargar gasto</button>${ex.length > 0 && html`<button type="button" class="btn ghost" onClick=${() => setOpen(false)}>Cancelar</button>`}</div>
       </form>` : html`<button class="btn ghost" onClick=${() => setOpen(true)}>+ Cargar gasto</button>`}
     ${ex.length > 0 && html`<ul class="exl">${ex.map(e => html`<li key=${e.id}><span><b>${e.concept}</b><small>pagó ${S.name(e.payer_id)} · ${e.split?.length ? 'entre ' + e.split.length : 'entre todos'}</small></span><span class="xa">${money(e.amount)}</span>
-      ${(e.created_by === me || e.payer_id === me) && html`<button class="del" aria-label=${'Borrar gasto ' + e.concept} onClick=${run(() => api.remove('expenses', { id: e.id }))}>✕</button>`}</li>`)}</ul>`}
-    ${st.length > 0 && html`<details class="more"><summary>Pagos hechos (${st.length})</summary><ul class="exl">${st.map(x => html`<li key=${x.id}><span>${S.name(x.from_id)} le pasó a ${S.name(x.to_id)}</span><span class="xa">${money(x.amount)}</span><button class="del" aria-label="Deshacer pago" onClick=${run(() => api.remove('settlements', { id: x.id }))}>✕</button></li>`)}</ul></details>`}
+      ${(boss || e.created_by === me || e.payer_id === me) && html`<button class="del" aria-label=${'Borrar gasto ' + e.concept} onClick=${run(() => api.remove('expenses', { id: e.id }))}>✕</button>`}</li>`)}</ul>`}
+    ${st.length > 0 && html`<details class="more"><summary>Pagos hechos (${st.length})</summary><ul class="exl">${st.map(x => html`<li key=${x.id}><span>${S.name(x.from_id)} le pasó a ${S.name(x.to_id)}</span><span class="xa">${money(x.amount)}</span>${(boss || [x.from_id, x.to_id, x.created_by].includes(me)) && html`<button class="del" aria-label="Deshacer pago" onClick=${run(() => api.remove('settlements', { id: x.id }))}>✕</button>`}</li>`)}</ul></details>`}
   </section>`;
 }
 
@@ -1212,7 +1212,7 @@ function GenteTab({ S }) {
     <div class="body">
       ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
         <p class="hint">${m.self_made ? 'Apodo nuevo.' : 'Reclama un apodo de la lista: fijate que sea él antes de aprobar.'}</p>
-        <div class="seg3"><button onClick=${run(() => api.update('members', { id: m.id }, { status: 'active' }))}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
+        <div class="seg3"><button onClick=${run(async () => { if (!confirm(`¿Seguro que ${m.nick} es quien dice ser? Si no lo conocés, preguntá en el grupo antes de aprobar.`)) return; await api.update('members', { id: m.id }, { status: 'active' }); toast(m.nick + ' aprobado'); })}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
       <h3 class="sec">Miembros</h3>
       <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}${(S.settings.mods || []).includes(m.nick) ? ' MOD' : ''}</span>
         ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>

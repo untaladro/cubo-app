@@ -29,7 +29,7 @@ export async function login(nick, pin, claimed) {
     if (error) throw new Error(nice(error.message));
   }
   const { error } = await sb.rpc('claim_member', { p_nick: nick });
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(nice(error.message));
 }
 
 export const logout = () => sb.auth.signOut();
@@ -68,11 +68,18 @@ export function subscribe(onChange, onStatus = () => {}) {
 // Errores de la base en castellano para la gente.
 const nice = m => /un_cubo_activo/.test(m) ? 'Ya hay otro cubo armándose: recargá la página para verlo'
   : /cubo_dates_cubo_id_day_key/.test(m) ? 'Esa fecha ya está propuesta'
-  : /Failed to fetch|NetworkError|Load failed/.test(m) ? 'Sin conexión: probá de nuevo en un rato' : m;
+  : /Failed to fetch|NetworkError|Load failed|fetch/i.test(m) ? 'Sin conexión: probá de nuevo en un rato'
+  : /mime type|not supported/i.test(m) ? 'Ese tipo de archivo no va: subí una foto (JPG o PNG)'
+  : /maximum allowed size|too large|Payload/i.test(m) ? 'La foto es muy pesada (máximo 6 MB)'
+  : /row-level security|permission denied/i.test(m) ? 'No tenés permiso para hacer eso'
+  : /duplicate key|unique constraint/i.test(m) ? 'Eso ya estaba cargado (recargá la página)'
+  : /violates foreign key/i.test(m) ? 'Eso ya no existe: recargá la página'
+  : /violates check constraint|invalid input syntax/i.test(m) ? 'Hay un dato que no es válido' : m;
 async function q(p) {
-  const { data, error } = await p;
-  if (error) throw new Error(error.message);
-  return data;
+  let r;
+  try { r = await p; } catch (e) { throw new Error(nice(e.message || String(e))); }
+  if (r.error) throw new Error(nice(r.error.message));
+  return r.data;
 }
 
 // Lo que escribe uno se aplica en pantalla con la respuesta de la base, sin depender del canal en vivo
@@ -95,19 +102,23 @@ export const api = {
     return data;
   },
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
-  signWithPin: async (matchId, member, pin) => { await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) })); await refetch('matches', matchId); },
+  signWithPin: async (matchId, member, pin) => {
+    const r = await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) }));
+    if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
+    await refetch('matches', matchId);
+  },
   async uploadPhoto(cuboId, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';
     const path = `${cuboId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const { error } = await sb.storage.from('fotos').upload(path, file, { contentType: file.type });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(nice(error.message));
     return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
   },
   async uploadAvatar(memberId, file) {
     const ext = (file.name.split('.').pop() || 'png').toLowerCase();
     const path = `${memberId}-${Date.now()}.${ext}`;
     const { error } = await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(nice(error.message));
     return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   },
 };

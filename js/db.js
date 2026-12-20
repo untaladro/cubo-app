@@ -6,9 +6,6 @@ export const sb = configured
   ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: true, storageKey: 'cubo-auth' } })
   : null;
 
-const slug = nick => nick.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
-const email = nick => `${slug(nick)}@miembros.cubo.example.com`;
-const pass = (nick, pin) => `cubo-${pin}-${slug(nick)}`;
 
 export async function publicNicks() {
   const { data, error } = await sb.rpc('public_nicks');
@@ -16,20 +13,16 @@ export async function publicNicks() {
   return data;
 }
 
-// Entra con apodo + PIN. Si el apodo no tiene dueño, crea la cuenta y lo reclama.
-export async function login(nick, pin, claimed) {
-  if (claimed) {
-    const { error } = await sb.auth.signInWithPassword({ email: email(nick), password: pass(nick, pin) });
-    if (error) throw new Error(error.message.includes('Invalid') ? 'PIN incorrecto' : error.message);
-  } else {
-    let { error } = await sb.auth.signUp({ email: email(nick), password: pass(nick, pin) });
-    if (error && /registered|exists/i.test(error.message)) {
-      ({ error } = await sb.auth.signInWithPassword({ email: email(nick), password: pass(nick, pin) }));
-    }
-    if (error) throw new Error(nice(error.message));
-  }
-  const { error } = await sb.rpc('claim_member', { p_nick: nick });
-  if (error) throw new Error(nice(error.message));
+// Entra con apodo + PIN. El PIN lo verifica el servidor (función "entrar"), que bloquea tras 5 errores.
+// Si el apodo no tiene dueño, crea la cuenta y lo reclama.
+export async function login(nick, pin) {
+  const { data, error } = await sb.functions.invoke('entrar', { body: { nick, pin } });
+  if (error || !data) throw new Error('Sin conexión: probá de nuevo en un rato');
+  if (data.error) throw new Error(data.error);
+  const { error: e } = await sb.auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+  if (e) throw new Error(nice(e.message));
+  const { error: e2 } = await sb.rpc('claim_member', { p_nick: nick });
+  if (e2) throw new Error(nice(e2.message));
 }
 
 export const logout = () => sb.auth.signOut();
@@ -107,7 +100,7 @@ export const api = {
   echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
   signWithPin: async (matchId, member, pin) => {
-    const r = await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) }));
+    const r = await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pin }));
     if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
     await refetch('matches', matchId);
   },

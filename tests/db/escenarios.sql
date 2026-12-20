@@ -218,3 +218,21 @@ select name from seasons where year=2027;
 select as_user(5); insert into season_names (year, name) values (2027, 'OTRA');
 \echo '59) La Copa ya no se cierra a mano (la función no existe: debe fallar)'
 select as_user(1); select close_season(2026, me());
+\echo '60) Entrar: authenticated no puede llamar pin_login (debe fallar)'
+select as_user(1); select pin_login('Raka', '1111', 'raka');
+\echo '61) Entrar (servicio): PIN mal -> mal; bien -> ok y queda guardado cifrado; apodo libre -> nuevo'
+reset role; delete from pin_tries; set role service_role;
+select pin_login('Raka', '9999', 'raka')->>'res' as r1, pin_login('Raka', '1111', 'raka')->>'res' as r2;
+reset role; select (select hash is not null from member_pins mp join members m on m.user_id = mp.user_id where m.nick='Raka') as cifrado; set role service_role;
+select pin_login('Raka', '1111', 'raka')->>'res' as r3, pin_login('Nadie', '1234', 'nadie')->>'res' as r4;
+\echo '62) Cinco PIN mal -> bloqueado aunque después ponga el bueno'
+select count(*) from (select pin_login('Raka', '000'||g, 'raka') from generate_series(1,5) g) x;
+select pin_login('Raka', '1111', 'raka')->>'res' as r5;
+\echo '63) Firmar con PIN usa el PIN guardado (formato viejo y nuevo)'
+reset role; delete from pin_tries; set role authenticated; select as_user(1);
+select count(*) as firmas from (select sign_match((select id from matches where is_free), (select id from members where nick='Raka'), '1111')) x;
+\echo '64) Cubo de prueba olvidado (de hace 2 días): al proponer uno nuevo se borra solo y el nuevo entra'
+reset role; delete from cubos where status in ('open', 'confirmed', 'playing');
+insert into cubos (title, is_test) values ('olvidado', true); update cubos set created_at = now() - interval '2 days' where title = 'olvidado';
+set role authenticated; select as_user(1); insert into cubos (title) values ('nuevo real');
+reset role; select string_agg(title, ',' order by title) as activos from cubos where status in ('open', 'confirmed', 'playing');

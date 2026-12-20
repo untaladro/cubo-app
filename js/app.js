@@ -68,7 +68,7 @@ function derive(D, userId) {
   const me = D.members.find(m => m.user_id === userId);
   const settings = Object.fromEntries(D.settings.map(s => [s.key, s.value]));
   const byNew = (a, b) => (b.created_at || '').localeCompare(a.created_at || '');
-  const cubo = D.cubos.filter(c => ['open', 'confirmed', 'playing'].includes(c.status)).sort(byNew)[0] || null;
+  const cubo = D.cubos.filter(c => ['open', 'confirmed', 'playing'].includes(c.status) && !(c.is_test && Date.now() - Date.parse(c.created_at) > 864e5)).sort(byNew)[0] || null; // prueba olvidada: a las 24 h no cuenta
   const closed = D.cubos.filter(c => c.status === 'closed' && !c.is_test).sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
   const cancelled = D.cubos.filter(c => c.status === 'cancelled' && !c.is_test).sort(byNew);
   const adminId = closed[0]?.winner_id || D.members.find(m => m.nick.toLowerCase() === String(settings.admin_nick || '').toLowerCase())?.id;
@@ -400,6 +400,12 @@ function CuboTab({ S, arg }) {
   return html`<${CuboView} S=${S} c=${c} arg=${arg} />`;
 }
 
+// Aviso a los activos: alguien se registró y espera que lo aprueben.
+const PendNote = ({ S }) => {
+  const p = S.me.status === 'active' ? S.members.filter(m => m.status === 'pending') : [];
+  return p.length > 0 && html`<a class="pendnote aslink" href="#gente">👋 ${p.map(m => m.nick).join(', ')} ${p.length > 1 ? 'esperan' : 'espera'} que lo aprueben ›</a>`;
+};
+
 function NoCubo({ S }) {
   const [form, setForm] = useState(false);
   const last = S.closed[0], y = new Date().getFullYear();
@@ -407,6 +413,7 @@ function NoCubo({ S }) {
   if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
   return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
+      <${PendNote} S=${S} />
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <button class="start attract" onClick=${() => { setForm(true); play('coin'); }} aria-label="Push start: proponer cubo">
         <span class="marq" aria-hidden="true"><i>★</i> CUBO ${y} <i>★</i></span>
@@ -539,7 +546,7 @@ function CuboView({ S, c, arg }) {
 
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
-    <div class="body">
+    <div class="body"><${PendNote} S=${S} />
       ${jumps([['cfg', '⚙ Ajustes', ''], ['#torneo', 'Cubo', c.status === 'playing' ? 'en juego' : ''], ...(S.cubo_photos ? [['fotos-' + c.id, 'Fotos', String(S.cubo_photos.filter(p => p.cubo_id === c.id).length || '')]] : []), jAsado, jGastos])}
       <div class="daycard">
         <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>

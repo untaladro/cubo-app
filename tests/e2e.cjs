@@ -108,7 +108,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
     };
     await step('draft1', async () => {
-      await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', password: 'cubo-5555-chori' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
+      await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', pin: '5555' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
       await p.reload(); await p.waitForSelector('.tabs');
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
@@ -232,6 +232,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.tabs a:has-text("iasejuega")'); await p.waitForSelector('.start.attract'); await p.waitForSelector('.hiscore');
       if (await p.locator('.body :text("partida libre")').count()) throw new Error('en el inicio no debería estar la partida libre');
       await shot('14c-attract');
+      // Alguien espera aprobación: aviso en el inicio. Un cubo de prueba de hace 2 días no cuenta como cubo en curso.
+      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); d.t.members.push({ id: crypto.randomUUID(), nick: 'Nuevito', status: 'pending', user_id: crypto.randomUUID() });
+        d.t.cubos.push({ id: crypto.randomUUID(), title: 'olvidado', status: 'open', is_test: true, created_at: new Date(Date.now() - 2 * 864e5).toISOString() }); localStorage.setItem('fake-db', JSON.stringify(d)); });
+      await p.reload(); await p.waitForSelector('.pendnote:has-text("Nuevito")', { timeout: 4000 }); await p.waitForSelector('.start.attract');
+      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); d.t.members = d.t.members.filter(m => m.nick !== 'Nuevito'); d.t.cubos = d.t.cubos.filter(c => c.title !== 'olvidado'); localStorage.setItem('fake-db', JSON.stringify(d)); });
+      await p.reload(); await p.waitForSelector('.start.attract');
       // Partida libre: elegís rival y jugás. Sin etiquetas ni registro; al terminar se borra.
       await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.tools .dice, .tools button', { timeout: 3000 });
       if (await p.locator('text=Revancha').count() || await p.locator('text=Proponer cubo').count()) throw new Error('sobran Revancha o Proponer cubo en Partida');

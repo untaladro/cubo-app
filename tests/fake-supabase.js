@@ -92,6 +92,7 @@
       if (!u) return err('Invalid login credentials');
       db.session = { user: { id: u.id } }; save(); this.fire(); return res({});
     },
+    setSession({ access_token }) { const u = db.users.find(u => u.id === access_token); if (!u) return err('sesión inválida'); db.session = { user: { id: u.id } }; save(); this.fire(); return res({}); },
     signOut() { db.session = null; save(); this.fire(); return res({}); },
   };
 
@@ -124,7 +125,7 @@
       if (who !== me) {
         const t = M.find(x => x.id === who), u = db.users.find(x => x.id === t?.user_id);
         const mod = (db.t.settings.find(x => x.key === 'mods')?.value || []).includes(M.find(x => x.id === me)?.nick);
-        if (a.p_pass != null) { if (!u || u.password !== a.p_pass) return err('PIN incorrecto'); }
+        if (a.p_pass != null) { if (!u || u.pin !== a.p_pass) return { data: null, error: null }; }
         else if (!mod) return err('Tiene que firmar el otro jugador (o un admin/mod)');
       }
       const old = { ...m };
@@ -150,9 +151,23 @@
     return err('rpc desconocida ' + fn);
   }
 
+  // Función "entrar": PIN verificado en el "servidor", con bloqueo tras 5 errores.
+  const slug = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
+  const functions = { async invoke(name, { body }) {
+    if (window.__offline) return { data: null, error: new Error('Failed to fetch') };
+    const mail = slug(body.nick) + '@miembros.cubo.example.com', tries = db.tries = db.tries || {};
+    const t = (tries[mail] || []).filter(x => Date.now() - x < 15 * 60e3);
+    if (t.length >= 5) return { data: { error: 'Demasiados PIN errados: esperá 15 minutos' }, error: null };
+    let u = db.users.find(u => u.email === mail);
+    if (!u) { u = { id: uid(), email: mail, pin: body.pin }; db.users.push(u); }
+    else if (u.pin !== body.pin) { tries[mail] = [...t, Date.now()]; save(); return { data: { error: `PIN incorrecto (te quedan ${4 - t.length} intentos)` }, error: null }; }
+    delete tries[mail]; save();
+    return { data: { access_token: u.id, refresh_token: 'x' }, error: null };
+  } };
+
   window.supabase = {
     createClient: () => ({
-      auth, from, rpc,
+      auth, from, rpc, functions,
       // Broadcast entre pestañas del mismo navegador (para probar dos celus con la partida libre).
       channel: name => { const bc = {}, port = new BroadcastChannel('fake-rt-' + name);
         port.onmessage = e => (bc[e.data.event] || []).forEach(cb => cb({ payload: e.data.payload }));

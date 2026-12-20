@@ -903,3 +903,4 @@ a.mybal::after{margin-left:0}
 .aliasok b{font-size:1.15em;overflow-wrap:anywhere}
 .hero.champ{flex-wrap:wrap}
 .newver{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;max-width:calc(100% - 24px);padding:10px 14px;font:700 16px/1.2 var(--body);width:max-content;color:#000;background:var(--a2);border:var(--bw) solid #000;border-radius:var(--r);box-shadow:3px 3px 0 #000;cursor:pointer}
+.pendnote{display:block;margin-bottom:12px;padding:10px 12px;background:var(--a3);color:#000;border:var(--bw) solid #000;border-radius:var(--r);text-decoration:none;font-weight:700}

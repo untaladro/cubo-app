@@ -41,8 +41,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
       await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
       await p.click('summary:has-text("Proponer otra fecha")');
-      // Dentro del año en curso (si no, la Copa del año no muestra el cubo); en fecha local, no UTC.
-      const later = await p.evaluate(() => { const d = new Date(), y = d.getFullYear(); d.setDate(d.getDate() + 4); if (d.getFullYear() > y) d.setFullYear(y, 11, 31); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+      // Hoy (el torneo solo arranca el día del cubo), en fecha local, no UTC.
+      const later = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
       const past = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
       await p.fill('input[aria-label="Nueva fecha"]', past); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(200);
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('dejó proponer una fecha pasada');
@@ -59,6 +59,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
+      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(200);
+      if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('sin confirmar no debería poder arrancarse');
+      if (!/Confirmar cubo/.test(await p.textContent('.body'))) throw new Error('falta explicar qué hace falta para arrancar');
+      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(200);
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
       if (await p.locator('.plgrid').count()) throw new Error('confirmado: la grilla de inscripción no debería estar');
       await p.click('button:has-text("Cargar lista típica")'); await p.waitForTimeout(200);
@@ -150,6 +154,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       const after = await p.evaluate(id => window.__fakeDb().t.members.find(x => x.id === id), kicked);
       if (after.user_id || after.status !== 'ghost') throw new Error('kick no liberó el apodo');
       await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
+      // Cubo de prueba: arranca con 2, se deshace el arranque y se borra entero.
+      await p.click('button:has-text("Proponer cubo")'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
+      if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
+      if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
+      await p.selectOption('select[aria-label=Jugador]', { label: 'Manu' }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
+      await p.click('.tabs a:has-text("Cubo")'); await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(700); await closeOverlay();
+      await p.click('summary:has-text("Deshacer el arranque")'); await p.click('details[open] button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
+      const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
+      if (left.st !== 'open' || left.d) throw new Error('deshacer arranque no limpió: ' + JSON.stringify(left));
+      await p.click('.tabs a:has-text("iasejuega")'); await p.click('summary:has-text("Ajustes del cubo")');
+      await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
+      if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
+      await shot('14b-prueba-borrada');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
   } catch {}

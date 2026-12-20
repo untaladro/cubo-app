@@ -775,3 +775,6 @@ a.mybal{display:block;text-decoration:none}
 .card.vote.gone{opacity:.55}
 .warn{background:rgba(255,80,80,.12);border:var(--bw) solid var(--a1);border-radius:var(--r);padding:8px 10px;margin:6px 0}
 .hrow.cx{opacity:.7}
+.chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.chk input{width:auto;margin-top:3px}
+.chk small{display:block;color:var(--mute)}

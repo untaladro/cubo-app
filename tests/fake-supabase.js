@@ -28,7 +28,7 @@
     const d = { ...r };
     if (!keys[t] && !d.id) d.id = uid();
     if (['cubos', 'signups', 'drafts', 'matches', 'venues', 'members'].includes(t) && !d.created_at) d.created_at = now();
-    if (t === 'cubos') Object.assign(d, { status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
+    if (t === 'cubos') Object.assign(d, { is_test: !!d.is_test, status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
     if (['signups', 'date_votes'].includes(t) && !d.member_id) d.member_id = meId();
     if (t === 'cubo_venues') Object.assign(d, { state: d.state || 'proposed', proposed_by: d.proposed_by || meId() });
     if (t === 'cubo_dates') d.proposed_by = d.proposed_by || meId();
@@ -128,6 +128,17 @@
       const old = { ...m };
       if (who === m.p1) m.p1_ok = true; else if (who === m.p2) m.p2_ok = true; else return err('No jugaste esta partida');
       save(); emit('matches', 'UPDATE', { ...m }, old); return res(true);
+    }
+    if (fn === 'reset_cubo') {
+      const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c || c.status !== 'playing') return err('Ese cubo no está en juego');
+      for (const t of ['matches', 'drafts']) { const gone = db.t[t].filter(r => r.cubo_id === c.id); db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id); gone.forEach(r => emit(t, 'DELETE', {}, r)); }
+      const old = { ...c }; c.status = !c.is_test && c.day && c.venue_id ? 'confirmed' : 'open'; save(); emit('cubos', 'UPDATE', { ...c }, old); return res(c.status);
+    }
+    if (fn === 'delete_cubo') {
+      const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c) return err('No existe ese cubo');
+      if (!c.is_test && c.status !== 'cancelled') return err('Un cubo real primero se cancela; después se puede borrar');
+      for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id);
+      db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
     }
     return err('rpc desconocida ' + fn);
   }

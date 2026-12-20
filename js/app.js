@@ -36,6 +36,8 @@ function useSync() { const [ok, setOk] = useState(syncState.ok); useEffect(() =>
 const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
 // Acciones de botones: errores como aviso, y un segundo toque mientras la primera se guarda se ignora
 // (evita sedes, gastos o cubos duplicados por doble toque).
+// Releer todo de la base (después de acciones que borran mucho de una).
+let reloadAll = async () => {};
 const inFlight = new Set();
 const run = fn => async (...a) => {
   const key = fn.toString() + '|' + a.map(x => x && typeof x === 'object' ? (x.id ?? (x.preventDefault ? 'ev' : JSON.stringify(x))) : String(x)).join('|');
@@ -52,8 +54,8 @@ function derive(D, userId) {
   const settings = Object.fromEntries(D.settings.map(s => [s.key, s.value]));
   const byNew = (a, b) => (b.created_at || '').localeCompare(a.created_at || '');
   const cubo = D.cubos.filter(c => ['open', 'confirmed', 'playing'].includes(c.status)).sort(byNew)[0] || null;
-  const closed = D.cubos.filter(c => c.status === 'closed').sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
-  const cancelled = D.cubos.filter(c => c.status === 'cancelled').sort(byNew);
+  const closed = D.cubos.filter(c => c.status === 'closed' && !c.is_test).sort((a, b) => (b.closed_at || '').localeCompare(a.closed_at || ''));
+  const cancelled = D.cubos.filter(c => c.status === 'cancelled' && !c.is_test).sort(byNew);
   const adminId = closed[0]?.winner_id || D.members.find(m => m.nick.toLowerCase() === String(settings.admin_nick || '').toLowerCase())?.id;
   const signups = cubo ? D.signups.filter(s => s.cubo_id === cubo.id).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
   const stats = new Map();
@@ -101,6 +103,7 @@ function App() {
     if (!session) { setD(null); return; }
     let live = true;
     const load = () => loadAll().then(d => live && setD(d)).catch(e => toast(e.message, true));
+    reloadAll = load;
     load();
     const apply = (table, p) => setD(prev => {
       if (!prev || !prev[table]) return prev;
@@ -391,6 +394,7 @@ function NewCubo({ S, onDone }) {
   const [cm, setCm] = useState('round');
   const [min, setMin] = useState(40);
   const [prize, setPrize] = useState('');
+  const [test, setTest] = useState(false);
   const setRow = (i, k, v) => setDates(dates.map((x, j) => j === i ? { ...x, [k]: v } : x));
   const save = run(async e => {
     e.preventDefault();
@@ -399,7 +403,7 @@ function NewCubo({ S, onDone }) {
     const past = ds.find(d => d.day < today()); if (past) throw new Error(`El ${fmtDay(past.day)} ya pasó`);
     const dup = ds.find((d, i) => ds.findIndex(x => x.day === d.day) !== i); if (dup) throw new Error(`Pusiste dos veces el ${fmtDay(dup.day)}: dejá una sola con su hora`);
     const one = ds.length === 1 ? ds[0] : null;
-    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null });
+    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, is_test: test });
     try {
       await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
       if (one) await api.update('cubos', { id: cubo.id }, { day: one.day });
@@ -421,7 +425,8 @@ function NewCubo({ S, onDone }) {
       <label class="lbl" for="mi">${cm === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label>
       <input id="mi" type="number" min="5" max="120" value=${min} onInput=${e => setMin(e.target.value)} />
       <label class="lbl" for="pz">Premio en juego (opcional)</label><input id="pz" maxlength="80" placeholder="Ej.: muñequito traído de Japón" value=${prize} onInput=${e => setPrize(e.target.value)} />
-      <button class="btn" type="submit">Proponer cubo</button>
+      <label class="chk"><input type="checkbox" checked=${test} onChange=${e => setTest(e.target.checked)} /> 🧪 Cubo de prueba <small>(para probar la app: arranca con 2, no cuenta para la Copa ni el adminato y se puede borrar)</small></label>
+      <button class="btn" type="submit">${test ? 'Crear cubo de prueba' : 'Proponer cubo'}</button>
     </form>`;
 }
 
@@ -467,7 +472,8 @@ function CuboView({ S, c }) {
     : html`<button type="button" class=${'jp ' + (cls || '')} onClick=${() => go(id)}>${l}${x && html`<small>${x}</small>`}</button>`)}</nav>`;
   const jAsado = ['asado-h', 'Asado', shC.length ? `${shC.filter(x => x.done).length}/${shC.length}` : ''];
   const jGastos = ['gastos-h', 'Gastos', !exC.length ? '' : myBal > 4 ? 'te deben ' + money(myBal) : myBal < -4 ? 'debés ' + money(-myBal) : 'al día', myBal < -4 ? 'neg' : ''];
-  const statusTxt = { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
+  const statusTxt = (c.is_test ? '🧪 Prueba · ' : '') + { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
+  const delCubo = run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo de prueba borrado'); location.hash = 'cubo'; });
 
   const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
     <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
@@ -482,8 +488,8 @@ function CuboView({ S, c }) {
       <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
       <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
       ${boss ? html`${day && html`<${Confirm2} label="Volver a armado (reabrir inscripción)" onYes=${() => setCubo({ status: 'open' })} />`}
-        <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`
-        : html`<p class="hint">Volver a armado o cancelar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
+        ${c.is_test ? html`<${Confirm2} label="Borrar cubo de prueba (con todo lo que tenga)" onYes=${delCubo} />` : html`<${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`}`
+        : html`<p class="hint">Volver a armado, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
     </div></details>`;
   const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><input type="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
@@ -542,8 +548,9 @@ function CuboView({ S, c }) {
       <h3 class="sec" id="sec-sede">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
 
-      ${canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
-      ${!canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
+      ${c.is_test && html`<p class="hint">🧪 Cubo de prueba: no hace falta confirmarlo. Con 2 anotados ya se arranca desde la pestaña Cubo.</p>`}
+      ${!c.is_test && canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
+      ${!c.is_test && !canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
 
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
@@ -653,7 +660,8 @@ function HistTab({ S, arg }) {
       <div class="body">
         ${c.status === 'cancelled' && html`<p class="hint">Este cubo se canceló. Si fue sin querer, se puede reactivar${S.cubo ? ' cuando no haya otro cubo armándose' : ''}.</p>
           ${!S.cubo && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id
-            ? html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />`
+            ? html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />
+              <${Confirm2} label="Borrar definitivamente (con sus gastos)" onYes=${run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo borrado'); location.hash = 'historial'; })} />`
             : html`<p class="hint">Lo puede reactivar ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`)}`}
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
@@ -719,10 +727,16 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
 // ---------- TORNEO ----------
 function TorneoTab({ S }) {
   const c = S.cubo;
-  const [force, setForce] = useState(false);
   if (!c) return html`<${Bar} title="Cubo" sub="No hay cubo armado" /><div class="body"><${MyMatch} S=${S} /><a class="btn aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
-  if (c.status === 'open' && !force) return html`<${Bar} title="Cubo" sub="El cubo todavía no está confirmado" />
-    <div class="body"><${MyMatch} S=${S} /><p>${S.players.length} anotados.</p><button class="btn ghost" onClick=${() => setForce(true)}>Arrancar igual</button><${Tools} /></div>`;
+  if (c.status === 'open' && !c.is_test) {
+    const falta = [!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', S.players.length < 5 && `${5 - S.players.length} anotados más (hay ${S.players.length})`].filter(Boolean);
+    return html`<${Bar} title="Cubo" sub="Todavía no está confirmado" />
+    <div class="body"><${MyMatch} S=${S} />
+      <div class="card"><p><b>El torneo se arranca con el cubo confirmado, el día del cubo.</b></p>
+        <p>${falta.length ? 'Falta: ' + falta.join(', ') + '. Después, confirmarlo en iasejuega.' : 'Ya está todo: falta tocar "Confirmar cubo" en iasejuega.'}</p>
+        <a class="btn ghost aslink" href="#cubo">Ir a iasejuega</a></div>
+      <${Tools} /></div>`;
+  }
   return html`<${Tourney} S=${S} c=${c} />`;
 }
 
@@ -736,14 +750,18 @@ function Tourney({ S, c }) {
   const nick = id => S.name(id) || '—';
   const [cfg, setCfg] = useState({ rounds: players.length <= 5 ? 3 : 3, mode: 'random' });
 
+  const boss = bossOf(S, c), anotado = players.includes(S.me.id);
+  const notYet = c.status !== 'playing' && !c.is_test && c.day && c.day > today() ? `El cubo es el ${fmtDay(c.day)}: el torneo se arranca ese día.` : '';
+  const cantStart = c.status !== 'playing' && !boss && !anotado ? 'Lo arranca alguien anotado, quien armó el cubo, el Admin o un moderador.' : '';
   const startDraft = run(async () => {
     if (players.length < 2) throw new Error('Faltan jugadores');
+    if (notYet || cantStart) throw new Error(notYet || cantStart);
+    if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
     const seats = L.shuffle(players);
     const [d] = await api.insert('drafts', { cubo_id: c.id, n: drafts.length + 1, rounds: +cfg.rounds, pairing_mode: cfg.mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
     const pairs = L.firstRound(players, cfg.mode, seats);
     const seed = L.seedCode();
     await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
-    if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
     play('vs');
   });
   const closeCubo = run(async (winner, finalist) => {
@@ -770,8 +788,11 @@ function Tourney({ S, c }) {
           <label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].map(n => html`<option value=${n}>${n}</option>`)}</select>
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
-          <button class="btn" onClick=${startDraft}>Sortear y arrancar</button></div>`}
+          ${notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}</div>`}
         ${done.length === 1 && !final && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
+      ${boss && c.status === 'playing' && html`<details class="more"><summary>Deshacer el arranque</summary>
+        <p class="hint">Borra ${drafts.length === 1 ? 'el draft' : `los ${drafts.length} drafts`} y todas las partidas de este cubo, y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Los anotados, el asado, los gastos y las fotos quedan.</p>
+        <${Confirm2} label="Deshacer el arranque" onYes=${run(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); })} /></details>`}
       <${Tools} />
     </div>`;
 }
@@ -886,6 +907,7 @@ function MatchRow({ S, m }) {
 
 // Una partida vale cuando la firman los dos (los byes y quienes no tienen la app firman solos).
 const signed = m => !m.p2 || (m.g1 != null && (m.p1_ok === undefined || (m.p1_ok && m.p2_ok)));
+const bossOf = (S, c) => !!c && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id);
 const isModOf = S => (S.settings.mods || []).some(n => n.toLowerCase() === S.me.nick.toLowerCase());
 
 // El papelito: quién firmó, y botones para firmar en tu celu, con el PIN del rival en este mismo celu,

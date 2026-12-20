@@ -63,6 +63,7 @@ update cubos set status = 'closed' where title='prueba'; select status from cubo
 reset role; select string_agg(nick, ',' order by nick) from members where nick in ('Gashe','Mora','Ash','Breas','Chino','Mardia');
 \echo '20) Un solo cubo activo: el segundo a la vez debe fallar'
 set role authenticated; select as_user(1); insert into cubos (title) values ('p2');
+insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title='p2' and m.nick in ('Taladro','Raka','Ash','Breas','LR');
 insert into cubos (title) values ('p3');
 \echo '21) Fecha pasada y fecha repetida (deben fallar); dos fechas buenas'
 insert into cubo_dates (cubo_id, day) select id, current_date - 3 from cubos where title='p2';
@@ -99,6 +100,7 @@ reset role; insert into auth.users (id, email) values ('00000000-0000-0000-0000-
 select as_user(5); select nick from claim_member('Chori'); select as_user(1); update members set status='active' where nick='Chori';
 \echo '29) Chori (ni creador, ni Admin, ni mod) no puede cancelar, reactivar ni volver a armado'
 select as_user(1); insert into cubos (title) values ('p4');
+insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title='p4' and m.nick in ('Taladro','Raka','Ash','Breas','LR');
 insert into cubo_dates (cubo_id, day) select id, current_date + 5 from cubos where title='p4';
 insert into cubo_venues (cubo_id, venue_id, state) select c.id, v.id, 'available' from cubos c, venues v where c.title='p4' and v.name='Casa test';
 update cubos set day = current_date + 5, venue_id = (select id from venues where name='Casa test') where title='p4';
@@ -111,3 +113,23 @@ update cubo_venues set state = 'unavailable' where cubo_id = (select id from cub
 select as_user(1); update cubos set status = 'cancelled' where title='p4';
 select as_user(5); update cubos set status = 'open' where title='p4'; select status from cubos where title='p4';
 select as_user(1); update cubos set status = 'open' where title='p4'; select status from cubos where title='p4';
+\echo '32) Arrancar: cubo real p4 en armado (debe fallar), confirmado pero para dentro de 5 días (debe fallar)'
+select as_user(1); update cubo_venues set state='available' where cubo_id=(select id from cubos where title='p4'); update cubos set venue_id=(select id from venues where name='Casa test') where title='p4';
+update cubos set status='playing' where title='p4';
+update cubos set status='confirmed' where title='p4'; update cubos set status='playing' where title='p4'; select status from cubos where title='p4';
+\echo '33) Draft en un cubo que no arrancó (debe fallar)'
+insert into drafts (cubo_id, n) select id, 1 from cubos where title='p4';
+\echo '34) Cubo de prueba: arranca con 2 anotados, el Admin sale de los cubos reales'
+update cubos set status='cancelled' where title='p4';
+insert into cubos (title, is_test) values ('t1', true);
+insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title='t1' and m.nick in ('Taladro','Chori');
+select as_user(5); update cubos set status='playing' where title='t1'; select status from cubos where title='t1';
+insert into drafts (cubo_id, n) select id, 1 from cubos where title='t1'; insert into matches (cubo_id, draft_id, p1, p2) select c.id, d.id, (select id from members where nick='Taladro'), (select id from members where nick='Chori') from cubos c join drafts d on d.cubo_id=c.id where c.title='t1';
+\echo '35) Chori (anotado, no jefe) no puede deshacer el arranque; Taladro sí: sin drafts ni partidas'
+select reset_cubo((select id from cubos where title='t1'));
+select as_user(1); select reset_cubo((select id from cubos where title='t1')); select (select count(*) from drafts d join cubos c on c.id=d.cubo_id where c.title='t1') drafts, (select count(*) from matches m join cubos c on c.id=m.cubo_id where c.title='t1') partidas;
+\echo '36) Cubo real no cancelado no se borra (debe fallar); el de prueba sí; el cancelado también'
+select delete_cubo((select id from cubos where title='prueba'));
+select delete_cubo((select id from cubos where title='t1')); select delete_cubo((select id from cubos where title='p4')); select string_agg(title, ',' order by title) from cubos;
+\echo '37) Cambiar un cubo real a prueba (debe fallar)'
+update cubos set is_test = true where title='prueba';

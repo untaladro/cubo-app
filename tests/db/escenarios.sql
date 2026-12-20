@@ -144,7 +144,7 @@ select as_user(1); insert into matches (is_free, p1, p2) select true, (select id
 update matches set g1 = 2, g2 = 0 where is_free; select p1_ok, p2_ok from matches where is_free;
 select as_user(5); delete from matches where is_free;
 select as_user(1); delete from matches where is_free; select count(*) as quedan from matches where is_free;
-\echo '41) Chori (activo, no jefe) intenta hacerse mod (no cambia nada) y cambia el tema (sí)'
+\echo '41) Chori (activo, no jefe) intenta hacerse mod y cambiar el tema (no cambia nada)'
 select as_user(5); insert into settings (key, value) values ('mods', '["Chori"]') on conflict (key) do update set value = excluded.value;
 update settings set value = '["Chori"]' where key = 'mods'; select value from settings where key = 'mods';
 update settings set value = '"neon"' where key = 'theme'; select value from settings where key = 'theme';
@@ -250,3 +250,10 @@ reset role; select count(*) as tomados from avisos_tomar(); select count(*) as p
 \echo '68) Un aviso nunca frena la app: con la tabla de avisos rota, proponer cubo igual funciona'
 alter table avisos rename to avisos_x; delete from cubos where status in ('open', 'confirmed', 'playing'); set role authenticated; select as_user(1); insert into cubos (title) values ('sin avisos') returning title;
 reset role; alter table avisos_x rename to avisos;
+\echo '69) Tema y fondo: Taladro (Admin) cambia el tema y el fondo; Chori (activo, no jefe) no puede'
+reset role; set role authenticated; select as_user(1);
+insert into settings (key, value) values ('theme', '"mesa"') on conflict (key) do update set value = excluded.value;
+insert into settings (key, value) values ('banner', '{"list":[],"cur":null}') on conflict (key) do update set value = excluded.value;
+select as_user(5); update settings set value = '"neon"' where key in ('theme', 'banner');
+select string_agg(key || '=' || value::text, ' ' order by key) from settings where key in ('theme', 'banner');
+reset role;

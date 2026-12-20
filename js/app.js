@@ -1258,7 +1258,7 @@ function Live({ S, m, c }) {
 const TOOL_IC = {
   6: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="2.6" fill="#f6f0df" stroke="#000" stroke-width="1.4"/><path d="M3 3.2h8.5" stroke="#fff" stroke-width="1"/><g fill="#1a1020"><circle cx="5" cy="5" r="1.25"/><circle cx="11" cy="5" r="1.25"/><circle cx="5" cy="11" r="1.25"/><circle cx="11" cy="11" r="1.25"/></g><circle cx="8" cy="8" r="1.45" fill="#e0322b"/></svg>',
   20: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .8 14.6 4.5v7L8 15.2 1.4 11.5v-7Z" fill="#c42030" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 3.6 12.2 10.8H3.8Z" fill="#e8394a" stroke="#ffe9c4" stroke-width=".9" stroke-linejoin="round"/><path d="M8 .8V3.6M14.6 4.5 12.2 10.8M1.4 4.5 3.8 10.8M3.8 10.8 1.4 11.5M12.2 10.8l2.4.7M3.8 10.8 8 15.2l4.2-4.4" stroke="#ffe9c4" stroke-width=".6" fill="none" opacity=".7"/></svg>',
-  2: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="#ffd23f" stroke="#000" stroke-width="1.3"/><circle cx="8" cy="8" r="4.4" fill="none" stroke="#b07a00" stroke-width="1"/><path d="M8 5.2 8.8 7.2 10.8 7.3 9.2 8.6 9.8 10.6 8 9.4 6.2 10.6 6.8 8.6 5.2 7.3 7.2 7.2Z" fill="#b07a00"/><path d="M4.2 5.2A4.6 4.6 0 0 1 6.4 3.4" stroke="#fff6c2" stroke-width="1" fill="none"/></svg>',
+  2: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7.2" fill="#d4d6db" stroke="#000" stroke-width="1.1"/><circle cx="8" cy="8" r="5" fill="#e0b84e" stroke="#6d7077" stroke-width=".7"/><g stroke="#6e4f0e" stroke-width=".6"><path d="M8 8 L12.30 8.00"/><path d="M8 8 L11.97 9.65"/><path d="M8 8 L11.04 11.04"/><path d="M8 8 L9.65 11.97"/><path d="M8 8 L8.00 12.30"/><path d="M8 8 L6.35 11.97"/><path d="M8 8 L4.96 11.04"/><path d="M8 8 L4.03 9.65"/><path d="M8 8 L3.70 8.00"/><path d="M8 8 L4.03 6.35"/><path d="M8 8 L4.96 4.96"/><path d="M8 8 L6.35 4.03"/><path d="M8 8 L8.00 3.70"/><path d="M8 8 L9.65 4.03"/><path d="M8 8 L11.04 4.96"/><path d="M8 8 L11.97 6.35"/></g><circle cx="8" cy="8" r="1.9" fill="#f3d27a" stroke="#6e4f0e" stroke-width=".6"/><circle cx="7.3" cy="7.7" r=".3" fill="#6e4f0e"/><circle cx="8.7" cy="7.7" r=".3" fill="#6e4f0e"/></svg>',
   celu: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2" width="5.5" height="12" rx="1" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><rect x="9" y="2" width="5.5" height="12" rx="1" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><path d="M3 5h2.5M10.5 5H13M3 8h2.5M10.5 8H13" stroke="#000" stroke-width="1"/><path d="M6.4 11h3.2" stroke="#ffd23f" stroke-width="1.4"/></svg>',
   mesa: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="1.5" width="8" height="13" rx="1.2" fill="#41e0ff" stroke="#000" stroke-width="1.2"/><path d="M4 8h8" stroke="#000" stroke-width="1.2"/><path d="M6.2 5.6 8 3.8l1.8 1.8M6.2 10.4 8 12.2l1.8-1.8" stroke="#000" stroke-width="1.1" fill="none"/></svg>',
 };
@@ -1309,7 +1309,8 @@ function CopaTab({ S }) {
   const nowY = new Date().getFullYear(), dec = new Date().getMonth() === 11;
   // En diciembre ya aparece el año que viene, para votar el nombre de la edición.
   const years = [...new Set([nowY, ...(dec ? [nowY + 1] : []), ...S.seasons.map(s => s.year), ...S.hist_results.map(h => h.season), ...S.closed.map(c => +(c.day || c.closed_at || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
-  const [y, setY] = useState(nowY), [liga, setLiga] = useState(location.hash.includes('liga'));
+  const [y, setY] = useState(nowY), [vista, setVista] = useState(location.hash.includes('liga') ? 'liga' : location.hash.includes('historico') ? 'hist' : 'copa');
+  const liga = vista === 'liga', hist = vista === 'hist';
   const season = S.seasons.find(s => s.year === y);
   const all = cupRows(S, y);
   const rank = L.cupRanking(all).filter(r => r.wins || r.finals), sum = L.cupSummary(all);
@@ -1317,10 +1318,10 @@ function CopaTab({ S }) {
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
-  return html`<${Bar} title=${liga ? 'Liga eterna' : 'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} ref=${sv(y)} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
+  return html`<${Bar} title=${liga ? 'Liga eterna' : hist ? 'Histórico' : 'Cucopa ' + y} sub=${hist ? 'Todas las copas, desde ' + years[years.length - 1] : season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${hist || liga ? null : html`<select class="crown" aria-label="Año" value=${y} ref=${sv(y)} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
     <div class="body">
-      <div class="seg2 cuptabs"><button aria-pressed=${!liga} onClick=${() => setLiga(false)}><b>🏆 Copa</b></button><button aria-pressed=${liga} onClick=${() => setLiga(true)}><b>📈 Liga eterna</b></button></div>
-      ${liga ? html`<${Liga} S=${S} />` : html`
+      <div class="seg3 cuptabs">${[['copa', '🏆 Copa'], ['hist', '📜 Histórico'], ['liga', '📈 Liga']].map(([k, l]) => html`<button aria-pressed=${vista === k} onClick=${() => setVista(k)}><b>${l}</b></button>`)}</div>
+      ${liga ? html`<${Liga} S=${S} />` : hist ? html`<${Historico} S=${S} years=${years.filter(x => x <= nowY)} onYear=${x => { setY(x); setVista('copa'); }} />` : html`
       ${champs.length > 0 && html`<div class="hero champ">${champs.map(id => html`<${Av} m=${S.mem.get(id)} cls="av56" />`)}<div><p class="t">🏆 ${champs.length > 1 ? 'Campeones' : 'Campeón'} ${y}</p><p>${champs.map(id => S.name(id)).join(' y ')}</p>${champs.length > 1 && html`<small class="mute">Empate en todo: título compartido</small>`}</div></div>`}
       ${y === nowY && rank.length > 0 && html`<p class="hint">La Copa ${y} cierra sola el 31/12 a las 23:59. Gana quien más cubos ganó; si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales.</p>`}
       ${y === nowY && admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
@@ -1335,6 +1336,25 @@ function CopaTab({ S }) {
         return adm.length > 0 && html`<h3 class="sec">Admins del ${y}</h3><div class="pgrid">${adm.map(([c, p]) => html`<a class="ph admin" href=${'#historial/' + c.id}><img loading="lazy" src=${p.url} alt=${'Admin ' + (S.mem.get(c.winner_id)?.nick || '')} /><b>♛ ${S.mem.get(c.winner_id)?.nick || ''} · ${fmtDay(c.day)}</b></a>`)}</div>`; })()}
       `}
     </div>`;
+}
+
+// Histórico: campeón de cada año y la tabla de todos los años juntos (como la pizarra del grupo).
+function Historico({ S, years, onYear }) {
+  const nowY = new Date().getFullYear();
+  const porAnio = years.map(y => { const rank = L.cupRanking(cupRows(S, y)).filter(r => r.wins || r.finals);
+    return { y, name: S.seasons.find(s => s.year === y)?.name, champs: y < nowY ? L.cupChampions(rank) : [], lider: y === nowY ? rank[0]?.id : null, n: rank.reduce((a, r) => a + r.wins, 0) }; }).filter(a => a.n);
+  const copas = new Map(); for (const a of porAnio) for (const id of a.champs) copas.set(id, (copas.get(id) || 0) + 1);
+  const tabla = L.cupRanking(porAnio.flatMap(a => cupRows(S, a.y))).filter(r => r.wins || r.finals)
+    .map(r => ({ ...r, copas: copas.get(r.id) || 0 })).sort((a, b) => b.wins - a.wins || (b.wins + b.finals) - (a.wins + a.finals) || b.copas - a.copas);
+  return html`<h3 class="sec">Campeones</h3>
+    <div class="campeones">${porAnio.map(a => html`<button class="ca" onClick=${() => onYear(a.y)}><span class="y">${a.y}</span><span class="cn">${a.name || 'Copa ' + a.y}</span>
+      <span class="who">${a.champs.length ? a.champs.map(id => html`<${Av} m=${S.mem.get(id)} />`) : ''}<b>${a.champs.length ? a.champs.map(id => S.name(id)).join(' y ') : a.lider ? 'en juego · va ' + S.name(a.lider) : '—'}</b></span></button>`)}</div>
+    <h3 class="sec">Tabla de todos los años</h3>
+    <div class="htab" role="table">
+      <div class="hr hh" role="row"><span>#</span><span>Cubero</span><span title="Copas ganadas">🏆</span><span title="Cubos ganados">G</span><span title="Finales perdidas">P</span><span title="Finales jugadas">F</span></div>
+      ${tabla.map((r, i) => html`<div class="hr" role="row"><span class="pos">${i + 1}</span><span class="nm"><${Av} m=${S.mem.get(r.id)} />${S.mem.get(r.id)?.nick || '?'}</span><span>${r.copas || ''}</span><b>${r.wins}</b><span>${r.finals}</span><span>${r.wins + r.finals}</span></div>`)}
+    </div>
+    <p class="hint">G: cubos ganados · P: finales perdidas · F: finales jugadas · 🏆: copas ganadas. Ordenado por cubos ganados y después por finales. Tocá un año para ver esa copa.</p>`;
 }
 
 // Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
@@ -1466,7 +1486,7 @@ function Fondos({ S, puede }) {
   const sacar = run(async u => {
     if (!confirm('¿Borrar esta imagen? Se saca de la lista y se borra del almacenamiento.')) return;
     await guardar({ list: f.list.filter(x => x !== u), cur: cur === u ? null : cur });
-    toast(await api.removePhoto(u).catch(() => false) ? 'Imagen borrada' : 'Sacada de la lista (el archivo lo puede borrar quien la subió)');
+    toast(await api.removePhoto(u).catch(() => false) ? 'Imagen borrada' : 'Sacada de la lista');
   });
   return html`<p class="lbl">Fondo de arriba ${puede ? '' : '(lo eligen el Admin y los mods)'}</p>
     <div class="fondos">

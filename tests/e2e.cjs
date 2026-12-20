@@ -188,7 +188,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       { const yy = new Date(await p.evaluate(() => Date.now())).getFullYear();
         if (yy >= 2027) { await p.selectOption('select[aria-label="Año"]', '2026'); await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon'); await p.selectOption('select[aria-label="Año"]', String(yy)); } }
       // Liga eterna: antes de 2027 avisa cuándo arranca; desde 2027 muestra el ranking.
-      await p.click('.cuptabs button:has-text("Liga eterna")'); await p.waitForTimeout(200);
+      await p.click('.cuptabs button:has-text("Histórico")'); await p.waitForSelector('.campeones .ca', { timeout: 3000 });
+      if (!(await p.locator('.htab .hr').count() > 1)) throw new Error('histórico sin tabla');
+      await shot('12g-historico');
+      await p.click('.cuptabs button:has-text("Liga")'); await p.waitForTimeout(200);
       const y0 = new Date(await p.evaluate(() => Date.now())).getFullYear();
       if (y0 < 2027 ? !(await p.locator('text=Arranca el 1/1/2027').count()) : (await p.locator('.liga .st').count()) < 4) throw new Error('liga eterna mal');
       await shot('12f-liga'); await p.click('.cuptabs button:has-text("Copa")');

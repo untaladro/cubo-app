@@ -59,7 +59,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(200);
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(200);
       if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('sin confirmar no debería poder arrancarse');
       if (!/Confirmar cubo/.test(await p.textContent('.body'))) throw new Error('falta explicar qué hace falta para arrancar');
       await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(200);
@@ -82,7 +82,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('04c-dia');
     });
     await step('pool', async () => {
-      await p.click('.tabs a:has-text("Draft")'); await p.waitForSelector('.mgrid', { timeout: 8000 });
+      await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('.mgrid', { timeout: 8000 });
       await p.click('button:has-text("Mi mazo")'); for (let i = 0; i < 3; i++) await p.click(`.mgrid .mcard >> nth=${i}`);
       await p.click('button[aria-label="Una Montaña más"]'); await p.waitForTimeout(900);
       const d = await p.evaluate(() => window.__fakeDb().t.decks[0]);
@@ -110,11 +110,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     await step('draft1', async () => {
       await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', password: 'cubo-5555-chori' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
       await p.reload(); await p.waitForSelector('.tabs');
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(250);
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
       await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
       if ((await p.locator('.tabs a').count()) !== 3) throw new Error('la barra debería tener 3 pestañas');
       await shot('06a-mi-partida'); await p.click('.mymatch'); await p.waitForTimeout(400);
-      if (!(await p.getAttribute('.tabs a:has-text("Cubo")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
+      if (!(await p.getAttribute('.tabs a:has-text("Partida")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
       if (await p.locator('.pside.top').count()) throw new Error('por defecto no debería estar dado vuelta');
       for (let i = 0; i < 3; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
       await p.click('.pside:not(.opp) .pb >> nth=1');
@@ -136,7 +136,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.ctl button[aria-label^="Cambiar a cada uno"]'); await p.waitForSelector('.pside.opp');
       await p.click('.ctl button[aria-label="Tirar d20"]'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
       await p.click('.rbar button[aria-label="Cerrar"]'); await p.waitForTimeout(300); await shot('08-partida');
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForTimeout(250);
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
         await scoreRound(() => 0);
         const nx = await p.$('button:has-text("Sortear ronda")'); if (nx) { await nx.click(); await p.waitForTimeout(500); await closeOverlay(); }
@@ -151,7 +151,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.evaluate(() => { const db = window.__fakeDb(); const d = db.t.drafts.find(x => x.status === 'playing'); const me = db.t.members.find(x => x.nick === 'Taladro').id;
         const out = new Set(db.t.matches.filter(m => m.draft_id === d.id && m.p2 && m.g1 != null).map(m => m.g1 > m.g2 ? m.p2 : m.p1));
         const quit = d.seats.find(id => !out.has(id) && id !== me); d.dropped = [quit]; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
-      await p.reload(); await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('text=qué eliminado se ofrece', { timeout: 4000 });
+      await p.reload(); await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('text=qué eliminado se ofrece', { timeout: 4000 });
       if (!/3\)/.test(await p.textContent('h3.sec:has-text("En carrera")'))) throw new Error('deberían quedar 3 en carrera');
       await shot('09b-voluntario');
       await p.click('.card .chips button >> nth=0'); await p.click('button:has-text("Sortear ronda 2")'); await p.waitForTimeout(500); await closeOverlay();
@@ -212,7 +212,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
       if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
       await p.selectOption('select[aria-label=Jugador]', { label: 'Manu' }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
-      await p.click('.tabs a:has-text("Cubo")'); await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(700); await closeOverlay();
+      await p.click('.tabs a:has-text("Partida")'); await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(700); await closeOverlay();
       await p.click('a.cfg'); await p.waitForSelector('.cfgbox[open]'); await shot('14a-ajustes');
       await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
       const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
@@ -221,22 +221,23 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
       if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
       await shot('14b-prueba-borrada');
-      // Partida libre sin cubo: se arranca, se juega en la pantalla de partida y se descarta.
-      await p.click('.tabs a:has-text("Cubo")'); await p.click('button:has-text("+ Partida libre")'); await p.click('.free .chips button:has-text("Ronda de perdedores")');
-      await p.click('.free button:text-is("Arrancar partida")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
-      await p.selectOption('select[aria-label="Jugador 2"]', { label: 'Manu' }); await p.click('.free button:text-is("Arrancar partida")');
+      // Inicio sin cubo: PUSH START y tabla de puntajes; la partida libre vive solo en la pestaña Partida.
+      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForSelector('.start.attract'); await p.waitForSelector('.hiscore');
+      if (await p.locator('.body :text("partida libre")').count()) throw new Error('en el inicio no debería estar la partida libre');
+      await shot('14c-attract');
+      // Partida libre: elegís rival y jugás. Sin etiquetas ni registro; al terminar se borra.
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.tools .dice, .tools button', { timeout: 3000 });
+      if (await p.locator('text=Revancha').count() || await p.locator('text=Proponer cubo').count()) throw new Error('sobran Revancha o Proponer cubo en Partida');
+      await shot('14d-partida');
+      await p.click('.free button:text-is("▶ Jugar")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
+      await p.selectOption('select[aria-label="Jugador 2"]', { label: 'Manu' }); await p.click('.free button:text-is("▶ Jugar")');
       await p.waitForTimeout(700); await closeOverlay();
       await p.waitForSelector('.pside', { timeout: 4000 }); await p.click('.pside:not(.opp) .lb >> nth=0'); await p.waitForTimeout(300); await shot('15a-libre');
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
-      await p.click('.frow button[aria-label="Descartar partida"]'); await p.waitForTimeout(300);
-      if (await p.locator('.frow').count()) throw new Error('no se descartó la partida libre');
-      // Una libre ya jugada se puede borrar del registro (quien la creó o un mod), con confirmación.
-      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); const t = d.t; const me = t.members.find(m => m.nick === 'Taladro').id, tu = t.members.find(m => m.nick === 'Turro').id;
-        t.matches.push({ id: crypto.randomUUID(), is_free: true, label: 'Amistoso', p1: me, p2: tu, g1: 0, g2: 1, p1_ok: true, p2_ok: true, created_by: me, live: {}, round: 1, created_at: new Date().toISOString() }); localStorage.setItem('fake-db', JSON.stringify(d)); });
-      await p.reload(); await p.click('.tabs a:has-text("Cubo")'); await p.click('.free summary:has-text("Últimas jugadas")');
-      p.once('dialog', d => d.accept()); await p.click('.free .exl button[aria-label="Borrar partida"]');
-      await p.waitForSelector('.toast:has-text("Partida borrada")', { timeout: 3000 });
-      if (await p.locator('.free .exl li').count()) throw new Error('la libre jugada no se borró del registro');
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
+      await p.click('.frow a'); await p.waitForSelector('.pside', { timeout: 4000 });
+      p.once('dialog', d => d.accept()); await p.click('button[aria-label="Terminar partida"]');
+      await p.waitForSelector('.toast:has-text("Partida terminada")', { timeout: 3000 }); await p.waitForTimeout(300);
+      if (await p.locator('.frow').count() || await p.evaluate(() => window.__fakeDb().t.matches.some(m => m.is_free))) throw new Error('la libre terminada debería borrarse');
       // Deuda de un cubo viejo: queda en "Deudas de cubos anteriores" hasta marcarla pagada.
       await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); const t = d.t, id = n => t.members.find(m => m.nick === n).id, cid = crypto.randomUUID();
         t.cubos.push({ id: cid, title: 'viejo', status: 'closed', day: '2026-03-14', winner_id: id('Raka'), players: 3, category: 'cupanchito', is_test: false, created_at: '2026-03-01T00:00:00Z', closed_at: '2026-03-14T23:00:00Z' });

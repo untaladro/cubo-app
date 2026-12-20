@@ -972,3 +972,19 @@ a.mybal::after{margin-left:0}
 .avisos .avdet>summary small{white-space:nowrap}
 .avisos .avk .sw input{height:22px;min-height:0;margin:0;padding:0}
 .avisos .avdet .lbl{margin-top:12px}
+/* Barra compacta: título e íconos en el mismo renglón, abajo el subtítulo en una línea y el ticker.
+   El título usa el ancho que dejan los íconos (~140px); si no entra en una línea grande, pasa a dos. */
+.bar{grid-template-rows:56px auto auto;row-gap:0;padding-top:10px;padding-bottom:8px}
+.bar .bart h2.fit{grid-column:1;grid-row:1;align-self:center;white-space:normal;overflow:hidden;line-height:1.02;
+  --w:calc(100cqw - 140px);
+  font-size:clamp(16px,max(calc(var(--w) / (var(--n) * .6)),min(calc(var(--w) * 1.8 / (var(--n) * .6)),22px)),28px);
+  max-height:54px;text-wrap:balance}
+.app[data-skin=arcade] .bar .bart h2.fit{padding:4px 7px 2px}
+.bar .barico{grid-column:2;grid-row:1;align-self:center}
+.bar .barsub{grid-column:1/-1;grid-row:2;min-height:0;height:26px;margin-top:6px;flex-wrap:nowrap;align-self:center;min-width:0}
+.bar .barsub small,.app[data-skin=arcade] .barsub small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;-webkit-line-clamp:unset;margin-top:0}
+.bar .barsub>*:not(small){flex:none}
+.bar .ticker{margin-top:6px}
+/* La ✕ de los fondos no hereda el reseteo del botón de la miniatura. */
+.fondos .fo>button.fx{all:revert;position:absolute;top:3px;right:3px;width:28px;height:28px;padding:0;background:#000;color:#fff;border:2px solid #fff;font:700 14px/24px sans-serif;cursor:pointer;z-index:2}
+.app .bar .bart h2.fit,.app[data-skin=arcade] .bar .bart h2.fit{font-size:clamp(16px,max(calc(var(--w) / (var(--n) * .6)),min(calc(var(--w) * 1.8 / (var(--n) * .6)),22px)),28px)}

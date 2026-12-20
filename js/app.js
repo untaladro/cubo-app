@@ -723,7 +723,7 @@ function HistTab({ S, arg }) {
         ${c.status === 'cancelled' && html`<p class="hint">Este cubo se canceló. Si fue sin querer, se puede reactivar${S.cubo ? ' cuando no haya otro cubo armándose' : ''}.</p>
           ${!S.cubo && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id
             ? html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />
-              <${Confirm2} label="Borrar definitivamente (con sus gastos)" onYes=${run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo borrado'); location.hash = 'historial'; })} />`
+              <${Confirm2} label="Borrar definitivamente" onYes=${run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo borrado'); location.hash = 'historial'; })} />`
             : html`<p class="hint">Lo puede reactivar ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`)}`}
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
@@ -1238,8 +1238,10 @@ function Dice({ inline, tools }) {
 
 // ---------- COPA ----------
 function CopaTab({ S }) {
-  const years = [...new Set([new Date().getFullYear(), ...S.seasons.map(s => s.year)])].sort((a, b) => b - a);
-  const [y, setY] = useState(years[0]);
+  const nowY = new Date().getFullYear(), dec = new Date().getMonth() === 11;
+  // En diciembre ya aparece el año que viene, para votar el nombre de la edición.
+  const years = [...new Set([nowY, ...(dec ? [nowY + 1] : []), ...S.seasons.map(s => s.year)])].sort((a, b) => b - a);
+  const [y, setY] = useState(nowY);
   const season = S.seasons.find(s => s.year === y);
   const fromApp = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => [
     { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
@@ -1251,16 +1253,47 @@ function CopaTab({ S }) {
   const admin = S.mem.get(S.adminId);
   return html`<${Bar} title=${'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
     <div class="body">
-      ${admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
+      ${season?.champion_id && html`<div class="hero champ"><${Av} m=${S.mem.get(season.champion_id)} cls="av56" /><div><p class="t">🏆 Campeón ${y}</p><p>${S.mem.get(season.champion_id)?.nick}</p></div></div>`}
+      ${y === nowY && admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
       ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}${sum.avg ? ` · ${sum.avg} jugadores en promedio (máx. ${sum.max})` : ''}</small></div>`}
       <div class="rank">${rank.map((r, i) => html`<div class="rk"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><div class="nm"><span>${S.mem.get(r.id)?.nick}</span>
         <div class="bars">${r.won.map(x => blk(x))}${r.lost.map(x => blk(x, true))}</div></div><span class="w">${r.wins}</span></div>`)}</div>
       ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
       <div class="key"><span><i></i>Cubo</span><span><i class="comillas"></i>Cucomillas</span><span><i class="cupanchito"></i>Cupanchito</span><span><i class="f"></i>Final</span><small>El número es de cuántos era el cubo.</small></div>
+      <${CopaAdmin} S=${S} y=${y} season=${season} rank=${rank} />
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
       ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
         return adm.length > 0 && html`<h3 class="sec">Admins del ${y}</h3><div class="pgrid">${adm.map(([c, p]) => html`<a class="ph admin" href=${'#historial/' + c.id}><img loading="lazy" src=${p.url} alt=${'Admin ' + (S.mem.get(c.winner_id)?.nick || '')} /><b>♛ ${S.mem.get(c.winner_id)?.nick || ''} · ${fmtDay(c.day)}</b></a>`)}</div>`; })()}
     </div>`;
+}
+
+// Cierre del año, nombre de la edición (propuesto y votado) y premio.
+function CopaAdmin({ S, y, season, rank }) {
+  const me = S.me.id, boss = S.adminId === me || isModOf(S), nowY = new Date().getFullYear();
+  const names = (S.season_names || []).filter(n => n.year === y);
+  const votes = S.season_name_votes || [];
+  const activos = S.members.filter(m => m.status === 'active').length, need = Math.ceil(activos / 2);
+  const [nm, setNm] = useState(''), [dado, setDado] = useState(null), [prize, setPrize] = useState(null);
+  const tie = L.cupTie(rank), champ = tie.length ? dado : rank[0]?.id;
+  const canClose = boss && !season?.champion_id && rank.length > 0 && (y < nowY || (y === nowY && new Date().getMonth() === 11));
+  const propose = run(async e => { e.preventDefault(); const n = nm.trim().toUpperCase(); if (n.length < 2) throw new Error('Poné un nombre'); await api.insert('season_names', { year: y, name: n }); setNm(''); toast('Propuesto: ' + n); });
+  const vote = run(async (n, yes) => { await api.upsert('season_name_votes', { name_id: n.id, member_id: me, yes }, 'name_id,member_id'); play('coin'); });
+  const close = run(async () => { await api.rpc('close_season', { p_year: y, p_champion: champ }); play('win'); toast(`🏆 ${S.name(champ)} campeón ${y}`); });
+  const savePrize = run(async e => { e.preventDefault(); await api.upsert('seasons', { year: y, prize: prize.trim() || null }, 'year'); setPrize(null); toast('Premio guardado'); });
+  return html`
+    ${canClose && html`<div class="card"><p class="lbl">Cerrar la Copa ${y}</p>
+      ${tie.length > 0 && !dado ? html`<p>Empate en cubos ganados y finales: ${tie.map(id => S.name(id)).join(', ')}.</p><button class="btn" onClick=${() => { setDado(L.shuffle(tie)[0]); play('ding'); }}>🎲 Tirar el dado</button>`
+        : html`${dado && html`<p class="ready go">🎲 Salió ${S.name(dado)}</p>`}<${Confirm2} label=${`Cerrar Copa ${y}: campeón ${S.name(champ)}`} onYes=${close} />`}
+      <p class="hint">Desempate: más cubos ganados, después más finales (veces segundo), y si sigue igual, dado.</p></div>`}
+    ${y >= nowY && !season?.name && html`<section class="dsec"><h3 class="sec">Nombre de la edición ${y}</h3>
+      <p class="hint">Cualquiera propone y todos votan. Queda cuando nadie vota en contra y votó a favor al menos la mitad de los activos (${need}).</p>
+      ${names.map(n => { const vs = votes.filter(v => v.name_id === n.id), si = vs.filter(v => v.yes).length, no = vs.filter(v => !v.yes).length, mine = vs.find(v => v.member_id === me);
+        return html`<div class="vrow"><b>${n.name}</b><small>${si}/${need} a favor${no ? ` · ${no} en contra` : ''}</small>
+          <div class="seg2"><button aria-pressed=${mine?.yes === true} onClick=${() => vote(n, true)}>👍 Sí</button><button aria-pressed=${mine?.yes === false} onClick=${() => vote(n, false)}>👎 No</button></div></div>`; })}
+      <form class="row2" onSubmit=${propose}><input aria-label="Nombre propuesto" placeholder="Ej: TALADROCUP" maxlength="30" value=${nm} onInput=${e => setNm(e.target.value)} /><button class="btn" type="submit">Proponer</button></form>
+    </section>`}
+    ${boss && y >= nowY && (prize === null ? html`<button class="link small" onClick=${() => setPrize(season?.prize || '')}>${season?.prize ? 'Cambiar el premio anual' : '+ Poner el premio anual'}</button>`
+      : html`<form class="row2" onSubmit=${savePrize}><input aria-label="Premio anual" maxlength="80" value=${prize} onInput=${e => setPrize(e.target.value)} /><button class="btn" type="submit">Guardar</button></form>`)}`;
 }
 
 // ---------- GENTE ----------

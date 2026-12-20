@@ -206,3 +206,17 @@ select as_user(5); insert into signups (cubo_id) select id from cubos where titl
 delete from signups where member_id=(select id from members where nick='Taladro') and cubo_id=(select id from cubos where title='trampa');
 delete from signups where member_id=me() and cubo_id=(select id from cubos where title='trampa');
 select string_agg(m.nick, ',' order by m.nick) from signups s join members m on m.id=s.member_id join cubos c on c.id=s.cubo_id where c.title='trampa';
+\echo '57) Copa: Chori propone CHORICUP; votan sí Chori y Taladro; con un no de Raka no se aprueba'
+select as_user(5); insert into season_names (year, name) values (2027, 'CHORICUP') returning name;
+insert into season_name_votes (name_id, yes) select id, true from season_names where name='CHORICUP';
+select as_user(4); insert into season_name_votes (name_id, yes) select id, false from season_names where name='CHORICUP';
+select as_user(1); insert into season_name_votes (name_id, yes) select id, true from season_names where name='CHORICUP';
+select count(*) as nombre_puesto from seasons where year=2027 and name='CHORICUP';
+\echo '58) Raka cambia a sí: sin votos en contra y mitad de los activos a favor -> se aprueba; ya no se proponen otros'
+select as_user(4); update season_name_votes set yes=true where member_id=me();
+select name from seasons where year=2027;
+select as_user(5); insert into season_names (year, name) values (2027, 'OTRA');
+\echo '59) Cerrar la Copa: Chori no puede; Taladro sí; no se cierra dos veces'
+select as_user(5); select close_season(2026, me());
+select as_user(1); select close_season(2026, (select id from members where nick='Raka')); select m.nick from seasons s join members m on m.id=s.champion_id where s.year=2026;
+select close_season(2026, me());

@@ -35,9 +35,9 @@ export async function login(nick, pin, claimed) {
 export const logout = () => sb.auth.signOut();
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
@@ -100,6 +100,7 @@ export const api = {
     if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
+    if (fn === 'close_season') { const { data: r } = await sb.from('seasons').select('*').match({ year: args.p_year }); mine('seasons', 'UPDATE', r); }
     return data;
   },
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.

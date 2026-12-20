@@ -20,7 +20,7 @@
     db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Ash', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'] };
+  const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'] };
   const handlers = [], files = {};
   const emit = (table, eventType, nw, old) => !window.__noLive && setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
@@ -44,6 +44,7 @@
   const err = msg => Promise.resolve({ data: null, error: { message: msg } });
 
   function from(t) {
+    if (!db.t[t]) db.t[t] = [];
     return {
       select: () => { const all = res(db.t[t].map(r => ({ ...r }))); all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all; },
       insert(rows) {
@@ -139,6 +140,11 @@
       if (!c.is_test && c.status !== 'cancelled') return err('Un cubo real primero se cancela; después se puede borrar');
       for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id);
       db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
+    }
+    if (fn === 'close_season') {
+      const old = db.t.seasons.find(x => x.year === a.p_year); if (old?.champion_id) return err('Esa Copa ya está cerrada');
+      const row = { ...(old || { year: a.p_year }), champion_id: a.p_champion, closed_at: now() };
+      db.t.seasons = [...db.t.seasons.filter(x => x.year !== a.p_year), row]; save(); emit('seasons', 'UPDATE', row, old || {}); return res(null);
     }
     if (fn === 'next_round') {
       const d = db.t.drafts.find(x => x.id === a.p_draft); if (!d) return err('No existe ese draft');

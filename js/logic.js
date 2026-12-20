@@ -186,7 +186,15 @@ export function cupRanking(results) {
   }
   const order = { cubo: 0, comillas: 1, cupanchito: 2 }, byKind = (a, b) => order[a.kind] - order[b.kind] || b.n - a.n;
   for (const x of by.values()) { x.won.sort(byKind); x.lost.sort(byKind); }
-  return [...by.values()].sort((a, b) => b.wins - a.wins || b.size - a.size || b.finals - a.finals || b.fsize - a.fsize);
+  // Desempate: cantidad de finales (veces segundo). Si sigue igual, lo define el dado (cupTie).
+  return [...by.values()].sort((a, b) => b.wins - a.wins || b.finals - a.finals || b.size - a.size);
+}
+
+// Empatados en la punta de la Copa (mismos cubos ganados y mismas finales).
+export function cupTie(rank) {
+  if (rank.length < 2 || !rank[0].wins) return [];
+  const t = rank.filter(r => r.wins === rank[0].wins && r.finals === rank[0].finals);
+  return t.length > 1 ? t.map(r => r.id) : [];
 }
 
 // Cuántos cubos se jugaron (uno por ganador) y de qué tipo.

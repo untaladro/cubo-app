@@ -164,6 +164,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(1200); await shot('11-win');
       await closeOverlay(); await p.click('.barico a[aria-label="Copa anual"]'); await p.waitForTimeout(300); await shot('12-copa');
       if (!(await p.locator('.pgrid .ph.admin').count())) throw new Error('la Copa debería mostrar la foto del admin');
+      // Diciembre: un mod cierra la Copa del año (con dado si hay empate) y se vota el nombre de la edición siguiente.
+      if (new Date(await p.evaluate(() => Date.now())).getMonth() === 11) {
+        const dice = await p.$('button:has-text("Tirar el dado")'); if (dice) await dice.click();
+        await p.click('button:has-text("Cerrar Copa 2026")'); await p.click('button:has-text("Sí, cerrar copa 2026")');
+        await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon');
+        await p.selectOption('select[aria-label="Año"]', '2027');
+        await p.fill('input[aria-label="Nombre propuesto"]', 'testcup'); await p.click('button:text-is("Proponer")');
+        await p.waitForSelector('.vrow:has-text("TESTCUP")', { timeout: 3000 }); await p.click('.vrow button:has-text("Sí")');
+        await p.waitForSelector('.vrow small:has-text("1/")', { timeout: 3000 }); await shot('12e-nombre');
+        await p.selectOption('select[aria-label="Año"]', '2026');
+      }
       await p.click('.pgrid .ph.admin'); await p.waitForSelector('.hero img.hph'); await shot('12b-registro');
       await p.click('a.crown:has-text("Registro")'); await p.waitForSelector('.hrow', { timeout: 3000 }); await shot('12c-lista');
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');

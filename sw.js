@@ -7,10 +7,15 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  e.respondWith(fetch(e.request).then(r => {
+  // Siempre pregunta si hay versión nueva (no-cache: si no cambió, es una respuesta cortita) para no mezclar
+  // archivos viejos y nuevos; si la red no contesta en 6 segundos, usa lo guardado para que la app no quede colgada.
+  const guardado = () => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'));
+  const red = fetch(e.request, { cache: 'no-cache' }).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return r;
-  }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
+  });
+  const espera = new Promise(ok => setTimeout(ok, 6000)).then(guardado).then(r => r || red);
+  e.respondWith(Promise.race([red.catch(guardado), espera]));
 });
 
 // Avisos (Web Push): se muestran aunque la app esté cerrada; al tocarlos abren la pantalla que corresponde.

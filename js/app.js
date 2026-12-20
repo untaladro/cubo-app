@@ -160,9 +160,9 @@ function App() {
   const newVer = useNewVersion();
   const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
 
-  if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p></div>`);
+  if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p><${Lento} /></div>`);
   if (!session) return shell(html`<${Login} />`);
-  if (!S) return shell(html`<div class="center"><p class="lbl">Cargando el cubo…</p></div>`);
+  if (!S) return shell(html`<div class="center"><p class="lbl">Cargando el cubo…</p><${Lento} /></div>`);
   if (!S.me) return shell(html`<${Claim} />`);
   if (S.me.status !== 'active') return shell(html`<${Pending} me=${S.me} />`);
 
@@ -1486,6 +1486,18 @@ const fmtFh = (t, v) => { if (!v) return t === 'date' ? 'dd/mm/aaaa' : '--:--';
 function Fh({ t, value, ...p }) {
   return html`<span class=${'fh' + (value ? '' : ' vacio')}><span class="fhv" aria-hidden="true">${fmtFh(t, value)}</span><span class="fhi" aria-hidden="true">${t === 'date' ? '📅' : '🕓'}</span>
     <input type=${t} value=${value} ...${p} onClick=${e => { try { e.currentTarget.showPicker?.(); } catch {} }} /></span>`;
+}
+
+// Si la carga tarda demasiado (red trabada o app instalada colgada), ofrece reintentar de cero.
+function Lento() {
+  const [v, setV] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setV(true), 12000); return () => clearTimeout(t); }, []);
+  const reintentar = async () => {
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
+    try { for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch {}
+    location.reload();
+  };
+  return v && html`<p class="hint">Está tardando mucho.</p><button class="btn" onClick=${reintentar}>Reintentar</button>`;
 }
 
 // ---------- avisos en el celu (Web Push) ----------

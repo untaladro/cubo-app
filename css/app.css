@@ -814,3 +814,6 @@ ul.bd .bdn span{white-space:nowrap;flex:none}
 .cupsum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
 .cupsum b{font:400 calc(22px*var(--dsz,1))/1 var(--disp);color:var(--a2)}
 .cupsum small{flex-basis:100%;color:var(--mute)}
+/* Deudas de cubos anteriores */
+.olddebts summary{font-weight:700}
+.olddebts .xfers{margin-top:8px}

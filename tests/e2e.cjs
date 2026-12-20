@@ -185,6 +185,24 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
       await p.click('.frow button[aria-label="Descartar partida"]'); await p.waitForTimeout(300);
       if (await p.locator('.frow').count()) throw new Error('no se descartó la partida libre');
+      // Una libre ya jugada se puede borrar del registro (quien la creó o un mod), con confirmación.
+      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); const t = d.t; const me = t.members.find(m => m.nick === 'Taladro').id, tu = t.members.find(m => m.nick === 'Turro').id;
+        t.matches.push({ id: crypto.randomUUID(), is_free: true, label: 'Amistoso', p1: me, p2: tu, g1: 0, g2: 1, p1_ok: true, p2_ok: true, created_by: me, live: {}, round: 1, created_at: new Date().toISOString() }); localStorage.setItem('fake-db', JSON.stringify(d)); });
+      await p.reload(); await p.click('.tabs a:has-text("Cubo")'); await p.click('.free summary:has-text("Últimas jugadas")');
+      p.once('dialog', d => d.accept()); await p.click('.free .exl button[aria-label="Borrar partida"]');
+      await p.waitForSelector('.toast:has-text("Partida borrada")', { timeout: 3000 });
+      if (await p.locator('.free .exl li').count()) throw new Error('la libre jugada no se borró del registro');
+      // Deuda de un cubo viejo: queda en "Deudas de cubos anteriores" hasta marcarla pagada.
+      await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); const t = d.t, id = n => t.members.find(m => m.nick === n).id, cid = crypto.randomUUID();
+        t.cubos.push({ id: cid, title: 'viejo', status: 'closed', day: '2026-03-14', winner_id: id('Raka'), players: 3, category: 'cupanchito', is_test: false, created_at: '2026-03-01T00:00:00Z', closed_at: '2026-03-14T23:00:00Z' });
+        ['Taladro', 'Raka', 'Manu'].forEach((n, i) => t.signups.push({ cubo_id: cid, member_id: id(n), created_at: '2026-03-0' + (i + 1) + 'T00:00:00Z' }));
+        t.expenses.push({ id: crypto.randomUUID(), cubo_id: cid, concept: 'carne', amount: 30000, payer_id: id('Raka'), split: null, created_at: '2026-03-14T20:00:00Z' });
+        localStorage.setItem('fake-db', JSON.stringify(d)); });
+      await p.reload(); await p.click('.tabs a:has-text("iasejuega")'); await p.waitForSelector('.olddebts[open]', { timeout: 3000 });
+      if ((await p.locator('.olddebts .xf:has-text("14/3")').count()) !== 2) throw new Error('deberían verse 2 deudas viejas');
+      await shot('15b-deudas-viejas');
+      await p.click('.olddebts .xf.me:has-text("14/3") .xpay'); await p.click('.olddebts button:text-is("Sí, pagado")'); await p.waitForTimeout(300);
+      if ((await p.locator('.olddebts .xf:has-text("14/3")').count()) !== 1) throw new Error('la deuda vieja pagada no se fue');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
   } catch {}

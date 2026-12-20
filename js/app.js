@@ -80,7 +80,11 @@ function derive(D, userId) {
     const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), playersOf(c.id), 10);
     if (r.transfers.length) owed.set(c.id, r);
   }
-  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
+  // Deudas viejas en una sola lista (la más vieja primero) y cuánto arrastra cada uno.
+  const oldDebts = [...owed].flatMap(([id, r]) => r.transfers.map(t => ({ ...t, cubo: [...closed, ...cancelled].find(c => c.id === id) })))
+    .sort((a, b) => (a.cubo.day || '').localeCompare(b.cubo.day || ''));
+  const carry = new Map(); for (const t of oldDebts) carry.set(t.from, (carry.get(t.from) || 0) + t.amount);
+  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -652,6 +656,8 @@ function Gastos({ S, c, players: pl }) {
       <p class="hint">"Entre todos" es entre los anotados de ahora: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>
     </details>`}
     ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
+    ${(() => { const who = players.filter(id => (S.carry.get(id) || 0) > 4 && c.status !== 'closed' && c.status !== 'cancelled');
+      return who.length > 0 && html`<p class="warn">Ojo al cobrar: ${who.map(id => `${S.name(id)} arrastra ${money(S.carry.get(id))}`).join(', ')} de cubos anteriores (abajo, en Cubos pasados).</p>`; })()}
     ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>
         <label class="lbl" for="gp">Pagó</label><select id="gp" value=${payer} onChange=${e => setPayer(e.target.value)}>${people.map(id => html`<option value=${id}>${id === me ? 'Yo (' + S.name(id) + ')' : S.name(id)}</option>`)}</select>
@@ -674,8 +680,27 @@ function Pasados({ S }) {
   return html`<section class="dsec">
     <h3 class="sec">Cubos pasados</h3>
     ${Math.abs(mine) > 4 && html`<a class=${'mybal aslink ' + (mine > 0 ? 'pos' : 'neg')} href="#historial">${mine > 0 ? `De cubos pasados te deben ${money(mine)}` : `De cubos pasados debés ${money(-mine)}`}</a>`}
+    <${OldDebts} S=${S} />
     <a class="btn ghost aslink" href="#historial">Registro de cubos${S.closed.length ? ' (' + S.closed.length + ')' : ''}${pend ? ` · ${pend} con gastos pendientes` : ''}</a>
   </section>`;
+}
+
+// Deudas que quedaron de cubos anteriores: no se pierden ni se mezclan con el cubo nuevo; se saldan acá.
+function OldDebts({ S }) {
+  const me = S.me.id, list = S.oldDebts;
+  const [q, setQ] = useState(null);
+  if (!list.length) return null;
+  const k = t => t.cubo.id + t.from + t.to;
+  const pay = run(async t => { await api.insert('settlements', { cubo_id: t.cubo.id, from_id: t.from, to_id: t.to, amount: t.amount }); setQ(null); play('ding'); toast(`Anotado: ${S.name(t.from)} le pasó ${money(t.amount)} a ${S.name(t.to)}`); });
+  const total = list.reduce((a, t) => a + t.amount, 0), minePart = list.some(t => t.from === me || t.to === me);
+  return html`<details class="more olddebts" open=${minePart}><summary>Deudas de cubos anteriores (${list.length}) · ${money(total)}</summary>
+    <div class="xfers">${list.map(t => { const to = S.mem.get(t.to);
+      return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
+        <button class="xpay" onClick=${() => setQ(q === k(t) ? null : k(t))} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
+        <a class="link xal" href=${'#historial/' + t.cubo.id}>Cubo ${t.cubo.day ? fmtDay(t.cubo.day) : ''}${t.cubo.status === 'cancelled' ? ' (cancelado)' : ''}</a>
+        ${q === k(t) && html`<span class="rmq payq">¿${t.from === me ? 'Ya le pasaste' : `${S.name(t.from)} ya le pasó`} ${money(t.amount)}? <button class="link" onClick=${() => pay(t)}>Sí, pagado</button> <button class="link" onClick=${() => setQ(null)}>No</button></span>`}</div>`; })}</div>
+    <p class="hint">Cada deuda queda en su cubo hasta que se marque pagada: no se suma al cubo nuevo.</p>
+  </details>`;
 }
 
 // Registro: cada cubo cerrado con su foto de admin, resultado, fotos del día y gastos por saldar.
@@ -904,8 +929,12 @@ function FreeMatches({ S }) {
     const [m] = await api.insert('matches', { is_free: true, p1, p2, label, seed: L.seedCode(), live: { la: 20, lb: 20, pa: 0, pb: 0, ga: 0, gb: 0 } });
     setOpen(false); setP2(''); play('vs'); location.hash = 'partida/' + m.id;
   });
-  const drop = run(async m => { await api.remove('matches', { id: m.id }); toast('Partida descartada'); });
-  const canDrop = m => m.g1 == null && [m.p1, m.p2, m.created_by].includes(me);
+  const mod = S.adminId === me || isModOf(S);
+  const drop = run(async m => {
+    if (m.g1 != null && !confirm('¿Borrar ' + S.name(m.p1) + ' ' + m.g1 + '-' + m.g2 + ' ' + S.name(m.p2) + ' del registro?')) return;
+    await api.remove('matches', { id: m.id }); toast(m.g1 == null ? 'Partida descartada' : 'Partida borrada');
+  });
+  const canDrop = m => mod || m.created_by === me || (m.g1 == null && [m.p1, m.p2].includes(me));
   return html`<section class="dsec free" aria-labelledby="free-h">
     <h3 class="sec" id="free-h">⚔ Partidas libres</h3>
     ${live.map(m => html`<div class="frow"><a class="aslink" href=${'#partida/' + m.id}><b>${S.name(m.p1)} vs ${S.name(m.p2)}</b><small>${m.label || 'Libre'} · en juego ▶</small></a>
@@ -917,7 +946,7 @@ function FreeMatches({ S }) {
         <div class="row2"><button class="btn" type="submit">Arrancar partida</button><button class="btn ghost" type="button" onClick=${() => setOpen(false)}>Cancelar</button></div>
         <p class="hint">No es parte del cubo ni suma para la Copa. Tiene contador, resultado y firma igual que las del torneo.</p></form>`
       : html`<button class="btn ghost" onClick=${() => setOpen(true)}>+ Partida libre</button>`}
-    ${done.length > 0 && html`<details class="more"><summary>Últimas jugadas (${done.length})</summary><ul class="exl">${done.map(m => html`<li><span><b>${S.name(m.p1)} ${m.g1}-${m.g2} ${S.name(m.p2)}</b><small>${m.label || 'Libre'}${signed(m) ? ' · firmada' : ' · falta firmar'}</small></span></li>`)}</ul></details>`}
+    ${done.length > 0 && html`<details class="more"><summary>Últimas jugadas (${done.length})</summary><ul class="exl">${done.map(m => html`<li><span><b>${S.name(m.p1)} ${m.g1}-${m.g2} ${S.name(m.p2)}</b><small>${m.label || 'Libre'}${signed(m) ? ' · firmada' : ' · falta firmar'}</small></span>${canDrop(m) && html`<button class="del" aria-label="Borrar partida" onClick=${() => drop(m)}>✕</button>`}</li>`)}</ul></details>`}
   </section>`;
 }
 

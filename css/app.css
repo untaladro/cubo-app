@@ -1013,3 +1013,7 @@ a.mybal::after{margin-left:0}
 .htab .nm .av{width:24px;height:24px;flex:none}
 .htab .pos{color:var(--mute);font-size:.85em}
 .cuptabs b{white-space:nowrap;font-size:.92em}
+/* Modo claro: el amarillo de las cosas nuevas pasa al dorado oscuro legible. */
+.app[data-mode=light] :is(.campeones .ca .y,.htab b,.fondos .fadd,.fh .fhv){color:var(--a2t)}
+.app[data-mode=light] .avisos .avdet>summary::after{color:var(--a2t)}
+.app[data-mode=light] .fondos .fadd{background:var(--card)}

@@ -785,3 +785,18 @@ a.mybal{display:block;text-decoration:none}
 .frow small{color:var(--mute)}
 a.cfg{display:inline-block;margin:0 0 6px;color:var(--a2);font-size:.85em;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:3px 10px}
 .cfgbox[open]>summary{color:var(--a2)}
+
+/* asado con precio y detalle de gastos */
+.shop .it .pr{font-size:.8em;padding:0;margin-top:2px;align-self:flex-start}
+.prow{display:flex;gap:6px;align-items:center;margin-top:4px}
+.prow input{width:120px}
+.payq{display:block;width:100%;margin-top:4px}
+.how p{margin:6px 0}
+ul.bd{list-style:none;margin:6px 0;padding:0}
+ul.bd li{padding:6px 0;border-bottom:1px solid var(--line)}
+ul.bd .bdn{display:flex;justify-content:space-between;gap:8px}
+ul.bd small{color:var(--mute)}
+ul.bd li.me b{color:var(--a2)}
+ul.bd .pos{color:#5c5}ul.bd .neg{color:var(--a1)}
+ul.bd .bdn b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ul.bd .bdn span{white-space:nowrap;flex:none}

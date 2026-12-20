@@ -228,3 +228,23 @@ export function suggestLands(cards, target = 40) {
   return out;
 }
 export const curve = cards => { const c = [0, 0, 0, 0, 0, 0, 0]; for (const x of cards) if (x.k !== 'Lands') c[Math.min(6, Math.floor(x.v || 0))]++; return c; };
+
+// Detalle de la cuenta de gastos, persona por persona (en pesos): cuánto pagó, cuánto le toca,
+// cuánto transfirió y recibió, y el saldo. "outsiders": los que pagaron algo sin estar entre los anotados.
+export function breakdown(expenses, settlements, players) {
+  const rows = new Map();
+  const row = id => { if (!rows.has(id)) rows.set(id, { id, paid: 0, share: 0, sent: 0, received: 0 }); return rows.get(id); };
+  players.forEach(row);
+  for (const e of expenses) {
+    const among = (e.split && e.split.length ? e.split : players).filter(Boolean);
+    const cents = Math.round(Number(e.amount) * 100);
+    row(e.payer_id).paid += cents;
+    if (!among.length) continue;
+    const share = Math.floor(cents / among.length); let rest = cents - share * among.length;
+    for (const id of among) { row(id).share += share + (rest > 0 ? 1 : 0); if (rest > 0) rest--; }
+  }
+  for (const s of settlements) { const c = Math.round(Number(s.amount) * 100); row(s.from_id).sent += c; row(s.to_id).received += c; }
+  const out = [...rows.values()].map(r => ({ id: r.id, paid: r.paid / 100, share: r.share / 100, sent: r.sent / 100, received: r.received / 100,
+    net: (r.paid - r.share + r.sent - r.received) / 100 }));
+  return { rows: out, outsiders: out.filter(r => !players.includes(r.id)).map(r => r.id) };
+}

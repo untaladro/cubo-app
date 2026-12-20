@@ -81,3 +81,17 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (mix.U + mix.R !== 15 || Math.abs(mix.U - mix.R) > 1) throw new Error('multicolor mal ' + JSON.stringify(mix));
   console.log('gastos y mazo ok');
 }
+{
+  // El caso del cubo de prueba: Raka (no anotado) pagó 75.000, Manu 140.000, entre 4 anotados; dos pagos a Raka de 25.000.
+  const L2 = await import('../js/logic.js');
+  const ex = [{ amount: 75000, payer_id: 'raka' }, { amount: 140000, payer_id: 'manu' }];
+  const st = [{ from_id: 'manu', to_id: 'raka', amount: 25000 }, { from_id: 'maxi', to_id: 'raka', amount: 25000 }];
+  const b = L2.breakdown(ex, st, ['maxi', 'manu', 'ash', 'tala']);
+  const g = id => b.rows.find(r => r.id === id);
+  if (g('tala').share !== 53750 || g('tala').net !== -53750) throw new Error('reparto');
+  if (g('manu').net !== 111250 || g('raka').net !== 25000 || g('maxi').net !== -28750) throw new Error('saldos ' + JSON.stringify(b.rows));
+  if (b.outsiders.join() !== 'raka') throw new Error('outsiders');
+  const s = L2.settle(ex, st, ['maxi', 'manu', 'ash', 'tala'], 10);
+  for (const r of b.rows) if (Math.abs((s.balance.get(r.id) || 0) - r.net) > 10) throw new Error('settle y breakdown no coinciden en ' + r.id);
+  console.log('detalle de gastos ok');
+}

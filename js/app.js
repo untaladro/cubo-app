@@ -582,15 +582,28 @@ function Asado({ S, c }) {
   const typical = run(async () => { await api.insert('shop_items', L.asadoList(Math.max(S.players.length, 5)).map(([item, qty]) => ({ cubo_id: c.id, item, qty: qty || null }))); play('coin'); });
   const upd = (x, patch) => run(() => api.update('shop_items', { id: x.id }, patch))();
   const done = items.filter(x => x.done).length;
+  const exOf = x => x.expense_id && (S.expenses || []).find(e => e.id === x.expense_id);
+  const [priceFor, setPriceFor] = useState(null), [price, setPrice] = useState('');
+  const savePrice = run(async (e, x) => {
+    e.preventDefault();
+    const n = parseMoney(price); if (!(n > 0)) throw new Error('Poné cuánto salió (ej: 12000)');
+    const payer = x.who || me, ex = exOf(x);
+    if (ex) await api.update('expenses', { id: ex.id }, { amount: n, payer_id: payer, concept: x.item.slice(0, 60) });
+    else { const [ne] = await api.insert('expenses', { cubo_id: c.id, concept: x.item.slice(0, 60), amount: n, payer_id: payer }); await api.update('shop_items', { id: x.id }, { expense_id: ne.id, who: payer, done: true }); }
+    setPriceFor(null); setPrice(''); play('coin'); toast(`${x.item}: ${money(n)}, pagó ${payer === me ? 'vos' : S.name(payer)}. Ya está en Gastos.`);
+  });
   return html`<section class="dsec" aria-labelledby="asado-h">
     <h3 class="sec" id="asado-h"><${Icon} k="grill" /> Asado ${items.length > 0 && html`<span class="mute">· ${done}/${items.length} listos</span>`}</h3>
     ${items.length === 0 && html`<button class="btn ghost" onClick=${typical}>Cargar lista típica para ${Math.max(S.players.length, 5)}</button>`}
     <ul class="shop">${items.map(x => html`<li key=${x.id} class=${x.done ? 'done' : ''}>
       <button class="chk" aria-pressed=${!!x.done} aria-label=${(x.done ? 'Desmarcar ' : 'Marcar listo ') + x.item} onClick=${() => upd(x, { done: !x.done })}>✓</button>
-      <span class="it"><b>${x.item}</b>${x.qty && html`<small>${x.qty}</small>`}</span>
+      <span class="it"><b>${x.item}</b><small>${[x.qty, exOf(x) && `${money(exOf(x).amount)} · pagó ${exOf(x).payer_id === me ? 'yo' : S.name(exOf(x).payer_id)}`].filter(Boolean).join(' · ')}</small>
+        ${priceFor === x.id ? html`<form class="prow" onSubmit=${e => savePrice(e, x)}><input aria-label=${'Cuánto salió ' + x.item} inputmode="decimal" placeholder="$ cuánto salió" value=${price} onInput=${e => setPrice(e.target.value)} /><button class="btn small" type="submit">OK</button><button class="link" type="button" onClick=${() => setPriceFor(null)}>✕</button></form>`
+          : html`<button class="link pr" onClick=${() => { setPriceFor(x.id); setPrice(exOf(x) ? String(exOf(x).amount) : ''); }}>${exOf(x) ? 'Cambiar precio' : '$ Poner precio'}</button>`}</span>
       ${x.who ? html`<button class="whob" title=${x.who === me ? 'Tocá para soltarlo' : ''} onClick=${() => x.who === me && upd(x, { who: null })}><${Av} m=${S.mem.get(x.who)} />${x.who === me ? 'Yo' : S.name(x.who)}</button>`
         : html`<button class="btn ghost small" onClick=${() => { upd(x, { who: me }); play('coin'); }}>Lo llevo</button>`}
       <button class="del" aria-label=${'Borrar ' + x.item} onClick=${run(() => api.remove('shop_items', { id: x.id }))}>✕</button></li>`)}</ul>
+    ${items.length > 0 && html`<p class="hint">Con "$ Poner precio" queda cargado en Gastos como pagado por quien lo lleva, y se divide entre todos.</p>`}
     <form class="addrow" onSubmit=${add}><input placeholder="Agregar (ej: Fernet)" aria-label="Qué hace falta" maxlength="60" value=${it} onInput=${e => setIt(e.target.value)} /><input class="qty" placeholder="Cant." aria-label="Cantidad" maxlength="20" value=${q} onInput=${e => setQ(e.target.value)} /><button class="btn ghost small" type="submit" aria-label="Agregar a la lista">+</button></form>
   </section>`;
 }
@@ -616,7 +629,10 @@ function Gastos({ S, c, players: pl }) {
     await api.insert('expenses', { cubo_id: c.id, concept: concept.trim().slice(0, 60), amount: n, payer_id: payer, split: pick });
     setConcept(''); setAmount(''); setPick(null); setOpen(false); play('coin'); toast(`${money(n)} cargados`);
   });
-  const pay = run(async t => { await api.insert('settlements', { cubo_id: c.id, from_id: t.from, to_id: t.to, amount: t.amount }); play('ding'); });
+  const [payQ, setPayQ] = useState(null);
+  const pay = run(async t => { await api.insert('settlements', { cubo_id: c.id, from_id: t.from, to_id: t.to, amount: t.amount }); setPayQ(null); play('ding'); toast(`Anotado: ${S.name(t.from)} le pasó ${money(t.amount)} a ${S.name(t.to)}`); });
+  const bd = L.breakdown(ex, st, players);
+  const allAll = ex.every(e => !e.split?.length);
   const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Alias copiado: ' + t), () => toast(t));
   const mine = balance.get(me) || 0;
   return html`<section class="dsec" aria-labelledby="gastos-h">
@@ -624,9 +640,17 @@ function Gastos({ S, c, players: pl }) {
     ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 4 ? 'pos' : mine < -4 ? 'neg' : '')}>${mine > 4 ? `Te deben ${money(mine)}` : mine < -4 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
     ${transfers.length > 0 && html`<div class="xfers">${transfers.map(t => { const to = S.mem.get(t.to);
       return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
-        <button class="xpay" onClick=${() => pay(t)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
+        <button class="xpay" onClick=${() => setPayQ(payQ === t.from + t.to ? null : t.from + t.to)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
+        ${payQ === t.from + t.to && html`<span class="rmq payq">¿${t.from === me ? 'Ya le pasaste' : `${S.name(t.from)} ya le pasó`} ${money(t.amount)}? <button class="link" onClick=${() => pay(t)}>Sí, pagado</button> <button class="link" onClick=${() => setPayQ(null)}>No</button></span>`}
         ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>
       <p class="hint">Montos redondeados a $10. Tocá ✓ cuando se haya hecho la transferencia.</p>`}
+    ${ex.length > 0 && html`<details class="more how"><summary>¿Cómo se calcula?</summary>
+      <p>${allAll ? html`Total ${money(total)} entre los ${players.length} anotados: <b>${money(total / players.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también.</p>
+      ${bd.outsiders.length > 0 && html`<p class="warn">${bd.outsiders.map(id => S.name(id)).join(', ')} pagó pero no está anotado: no entra en la división y se le devuelve todo. Si viene, anotalo.</p>`}
+      <ul class="bd">${bd.rows.map(r => html`<li class=${r.id === me ? 'me' : ''}><span class="bdn"><b>${S.name(r.id)}</b><span class=${r.net > 4 ? 'pos' : r.net < -4 ? 'neg' : ''}>${Math.abs(r.net) <= 4 ? 'al día' : (r.net > 0 ? 'le deben ' : 'debe ') + money(Math.abs(r.net))}</span></span>
+        <small>pagó ${money(r.paid)} · le toca ${money(r.share)}${r.sent ? ' · ya pasó ' + money(r.sent) : ''}${r.received ? ' · ya recibió ' + money(r.received) : ''}</small></li>`)}</ul>
+      <p class="hint">"Entre todos" es entre los anotados de ahora: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>
+    </details>`}
     ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
     ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>

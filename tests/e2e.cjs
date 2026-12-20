@@ -69,8 +69,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.shop li >> nth=0 >> button:has-text("Lo llevo")');
       await p.fill('input[aria-label=Concepto]', 'Carne'); await p.fill('input[aria-label=Monto]', '24.000'); await p.click('button:text-is("Cargar gasto")'); await p.waitForTimeout(250);
       const bal = await p.textContent('.mybal'); if (!/Te deben \$21\.000/.test(bal)) throw new Error('saldo inesperado: ' + bal);
-      await p.click('.xpay >> nth=0'); await p.waitForTimeout(200);
+      await p.click('.xpay >> nth=0'); await p.waitForTimeout(150);
+      if (!/Te deben \$21\.000/.test(await p.textContent('.mybal'))) throw new Error('un solo toque en ✓ no debería registrar el pago');
+      await p.click('.payq button:has-text("Sí, pagado")'); await p.waitForTimeout(200);
       if (!/Te deben \$18\.000/.test(await p.textContent('.mybal'))) throw new Error('el pago no bajó el saldo');
+      // Precio en la lista del asado: queda como gasto de quien lo lleva.
+      await p.click('.shop li >> nth=0 >> button:has-text("Poner precio")'); await p.fill('.prow input', '6.000'); await p.click('.prow button[type=submit]'); await p.waitForTimeout(250);
+      const exs = await p.evaluate(() => window.__fakeDb().t.expenses.map(e => e.amount));
+      if (!exs.includes(6000)) throw new Error('el precio del asado no quedó en gastos: ' + exs);
+      if (!/6\.000 · pagó yo/.test(await p.textContent('.shop'))) throw new Error('el ítem no muestra su precio');
+      await p.click('summary:has-text("¿Cómo se calcula?")'); await p.waitForSelector('ul.bd'); await p.locator('details.how').screenshot({ path: path.join(OUT, '04e-calculo.png') });
       await shot('04c-dia');
     });
     await step('pool', async () => {

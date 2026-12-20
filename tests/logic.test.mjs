@@ -95,3 +95,13 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   for (const r of b.rows) if (Math.abs((s.balance.get(r.id) || 0) - r.net) > 10) throw new Error('settle y breakdown no coinciden en ' + r.id);
   console.log('detalle de gastos ok');
 }
+{
+  const L3 = await import('../js/logic.js');
+  const R = [{ member_id: 'a', result: 'ganador', participants: 15, kind: 'cubo' }, { member_id: 'a', result: 'ganador', participants: 5, kind: 'cupanchito' },
+    { member_id: 'b', result: 'ganador', participants: 11, kind: 'comillas' }, { member_id: 'b', result: 'finalista', participants: 15, kind: 'cubo' }];
+  const s = L3.cupSummary(R);
+  if (s.total !== 3 || s.cubo !== 1 || s.comillas !== 1 || s.cupanchito !== 1 || s.max !== 15 || s.avg !== 10) throw new Error('resumen ' + JSON.stringify(s));
+  const r = L3.cupRanking(R).find(x => x.id === 'a');
+  if (r.panchos !== 1 || r.quotes !== 0 || r.won.map(x => x.n).join() !== '15,5') throw new Error('cupanchito separado de comillas');
+  console.log('copa por tipo ok');
+}

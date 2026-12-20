@@ -800,3 +800,17 @@ ul.bd li.me b{color:var(--a2)}
 ul.bd .pos{color:#5c5}ul.bd .neg{color:var(--a1)}
 ul.bd .bdn b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 ul.bd .bdn span{white-space:nowrap;flex:none}
+
+/* Copa: bloques con el tamaño de cada cubo y tres tipos distintos */
+.rk .bars{flex-wrap:wrap}
+.rk .bars i,.app[data-skin] .rk .bars i{height:auto;min-width:18px;flex:0 0 auto;padding:0 3px;font:700 10px/14px var(--mono,monospace);font-style:normal;color:#fff;text-align:center;background:var(--a1);border:0}
+.rk .bars i.comillas,.app[data-skin] .rk .bars i.comillas{background:var(--a3);color:#000}
+.rk .bars i.cupanchito,.app[data-skin] .rk .bars i.cupanchito{background:#3cb371;color:#000}
+.rk .bars i.f,.app[data-skin] .rk .bars i.f{background:transparent;color:var(--mute);box-shadow:inset 0 0 0 1px var(--mute)}
+.rk .bars i.f.comillas{box-shadow:inset 0 0 0 1px var(--a3);color:var(--a3)}
+.rk .bars i.f.cupanchito{box-shadow:inset 0 0 0 1px #3cb371;color:#3cb371}
+.key i.comillas{background:var(--a3)}.key i.cupanchito{background:#3cb371}
+.key small{flex-basis:100%}
+.cupsum{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.cupsum b{font:400 calc(22px*var(--dsz,1))/1 var(--disp);color:var(--a2)}
+.cupsum small{flex-basis:100%;color:var(--mute)}

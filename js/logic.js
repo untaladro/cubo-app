@@ -118,13 +118,25 @@ export function category(players, draftsPlayed) {
 export function cupRanking(results) {
   const by = new Map();
   for (const r of results) {
-    if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, finals: 0, fsize: 0, quotes: 0, sanctions: 0 });
+    if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, finals: 0, fsize: 0, quotes: 0, panchos: 0, sanctions: 0, won: [], lost: [] });
     const x = by.get(r.member_id);
-    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; if (r.kind && r.kind !== 'cubo') x.quotes++; }
-    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; }
+    const kind = r.kind === 'comillas' || r.kind === 'cupanchito' ? r.kind : 'cubo';
+    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; if (kind === 'comillas') x.quotes++; if (kind === 'cupanchito') x.panchos++; x.won.push({ n: r.participants || 0, kind }); }
+    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; x.lost.push({ n: r.participants || 0, kind }); }
     else x.sanctions++;
   }
+  const order = { cubo: 0, comillas: 1, cupanchito: 2 }, byKind = (a, b) => order[a.kind] - order[b.kind] || b.n - a.n;
+  for (const x of by.values()) { x.won.sort(byKind); x.lost.sort(byKind); }
   return [...by.values()].sort((a, b) => b.wins - a.wins || b.size - a.size || b.finals - a.finals || b.fsize - a.fsize);
+}
+
+// Cuántos cubos se jugaron (uno por ganador) y de qué tipo.
+export function cupSummary(results) {
+  const w = results.filter(r => r.result === 'ganador');
+  const k = t => w.filter(r => (r.kind === 'comillas' || r.kind === 'cupanchito' ? r.kind : 'cubo') === t).length;
+  const sizes = w.map(r => r.participants || 0).filter(Boolean);
+  return { total: w.length, cubo: k('cubo'), comillas: k('comillas'), cupanchito: k('cupanchito'),
+    avg: sizes.length ? Math.round(sizes.reduce((a, b) => a + b, 0) / sizes.length) : 0, max: sizes.length ? Math.max(...sizes) : 0 };
 }
 
 export function mmss(sec) {

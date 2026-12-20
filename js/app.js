@@ -698,7 +698,7 @@ function HistTab({ S, arg }) {
     return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
         <div class="hero">${adminPh ? html`<img class="hph" src=${adminPh.url} alt="Foto del admin" />` : html`<${Av} m=${S.mem.get(c.winner_id)} cls="av56" />`}
-          <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cubo "con comillas"' : 'cupanchito') : ''}</small></div></div>
+          <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cucomillas' : 'cupanchito') : ''}</small></div></div>
         ${drafts.length > 0 && html`<ul class="dlines">${drafts.map(d => html`<li>Draft ${d.n}${d.collection ? ' · ' + d.collection : ''}<b>♛ ${S.name(d.winner_id) || '—'}</b></li>`)}</ul>`}
         <div class="dplayers">${players.map(i => html`<span class=${i === S.me.id ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b></span>`)}</div>
         <${Fotos} S=${S} c=${c} title="Fotos" />
@@ -1145,15 +1145,19 @@ function CopaTab({ S }) {
   const fromApp = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => [
     { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
     ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])]);
-  const rank = L.cupRanking([...S.hist_results.filter(h => h.season === y), ...fromApp]).filter(r => r.wins || r.finals);
+  const all = [...S.hist_results.filter(h => h.season === y), ...fromApp];
+  const rank = L.cupRanking(all).filter(r => r.wins || r.finals), sum = L.cupSummary(all);
+  const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
+  const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
   return html`<${Bar} title=${'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
     <div class="body">
       ${admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
+      ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}${sum.avg ? ` · ${sum.avg} jugadores en promedio (máx. ${sum.max})` : ''}</small></div>`}
       <div class="rank">${rank.map((r, i) => html`<div class="rk"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><div class="nm"><span>${S.mem.get(r.id)?.nick}</span>
-        <div class="bars">${Array.from({ length: r.wins - r.quotes }, () => html`<i></i>`)}${Array.from({ length: r.quotes }, () => html`<i class="q"></i>`)}${Array.from({ length: r.finals }, () => html`<i class="f"></i>`)}</div></div><span class="w">${r.wins}</span></div>`)}</div>
+        <div class="bars">${r.won.map(x => blk(x))}${r.lost.map(x => blk(x, true))}</div></div><span class="w">${r.wins}</span></div>`)}</div>
       ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
-      <div class="key"><span><i></i>Cubo</span><span><i class="q"></i>Con comillas o cupanchito</span><span><i class="f"></i>Final</span></div>
+      <div class="key"><span><i></i>Cubo</span><span><i class="comillas"></i>Cucomillas</span><span><i class="cupanchito"></i>Cupanchito</span><span><i class="f"></i>Final</span><small>El número es de cuántos era el cubo.</small></div>
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
       ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
         return adm.length > 0 && html`<h3 class="sec">Admins del ${y}</h3><div class="pgrid">${adm.map(([c, p]) => html`<a class="ph admin" href=${'#historial/' + c.id}><img loading="lazy" src=${p.url} alt=${'Admin ' + (S.mem.get(c.winner_id)?.nick || '')} /><b>♛ ${S.mem.get(c.winner_id)?.nick || ''} · ${fmtDay(c.day)}</b></a>`)}</div>`; })()}

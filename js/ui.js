@@ -32,7 +32,10 @@ export function skySvg(light) {
     x += w + 1;
   }
   b += `<rect x="128" y="6" width="10" height="10" fill="#ffe9a8"/><rect x="0" y="58" width="160" height="2" fill="#000"/>`;
-  return `<svg viewBox="0 0 160 60" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true">${b}</svg>`;
+  // Cielo extra arriba: si la barra es alta, la ciudad no se agranda (sigue al ancho) y arriba hay cielo con estrellas.
+  let top = `<rect y="-60" width="160" height="61" fill="${bands[0]}"/>`;
+  if (!light) for (let i = 0, k = 11; i < 18; i++) { k = (k * 37 + 23) % 101; top += `<rect x="${(k * 13) % 158}" y="${-58 + (k * 7) % 62}" width="1" height="1" fill="#fff6e0" opacity=".7"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -60 160 120" preserveAspectRatio="xMidYMax slice" shape-rendering="crispEdges" aria-hidden="true">${top}${b}</svg>`;
 }
 
 export const crownSvg = `<svg viewBox="0 0 16 10" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 2h2v2h2V0h2v4h4V0h2v4h2V2h2v8H0z" fill="var(--a2)"/><path d="M0 8h16v2H0z" fill="var(--a1)"/><rect x="3" y="6" width="2" height="1" fill="#fff"/><rect x="11" y="6" width="2" height="1" fill="#fff"/><rect x="7" y="6" width="2" height="1" fill="var(--a3)"/></svg>`;

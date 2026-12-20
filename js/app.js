@@ -185,7 +185,7 @@ const Bar = ({ title, sub, chip }) => {
   const b = barS, S = b?.S;
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
-  <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
+  ${fondoDe(S) ? html`<span class="sky"><img src=${fondoDe(S)} alt="" /></span>` : html`<span class="sky city" style=${{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(skySvg(document.querySelector('.app')?.dataset.mode === 'light'))}")` }} />`}
   <div class="bart"><h2 class="fit" style=${{ '--n': Math.max(8, String(title).length) }}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
@@ -413,7 +413,7 @@ function NoCubo({ S }) {
   const last = S.closed[0], y = new Date().getFullYear();
   const top = L.cupRanking(cupRows(S, y)).filter(r => r.wins || r.finals).slice(0, 5);
   if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
-  return html`<${Bar} title=${feliz(S)} sub=${llenar(S, cartel(S).s)} S=${S} />
+  return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
       <${PendNote} S=${S} /><${Instalar} home />
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
@@ -718,11 +718,7 @@ function Gastos({ S, c, players: pl }) {
 
 // Lo que me deben o debo de cubos cerrados, y el acceso al registro.
 // Chiste interno: "Feliz viernes, Lucas. No hay nada programado".
-// El Admin o un mod lo pueden cambiar en Ajustes (settings 'cartel'); {dia} y {apodo} se completan solos.
-const CARTEL = { t: 'Feliz {dia} {apodo}', s: 'No hay nada programado' };
-const cartel = S => ({ ...CARTEL, ...(S.settings.cartel || {}) });
-const llenar = (S, x) => String(x || '').replace(/\{dia\}/gi, new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' })).replace(/\{apodo\}/gi, S.me.nick).trim();
-const feliz = S => llenar(S, cartel(S).t) || llenar(S, CARTEL.t);
+const feliz = S => 'Feliz ' + new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + S.me.nick;
 
 function Pasados({ S }) {
   const me = S.me.id;
@@ -1445,24 +1441,34 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
         <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
         <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
-      ${(isAdmin || isModOf(S)) && html`<h3 class="sec">Cartel de inicio</h3><${CartelEd} S=${S} />`}
       <button class="btn ghost" onClick=${logout}>Salir</button>
     </div>`;
 }
 
-// El cartel de arriba de iasejuega cuando no hay cubo. Solo Admin del cubo y mods.
-function CartelEd({ S }) {
-  const c = cartel(S), [t, setT] = useState(c.t), [sb, setSb] = useState(c.s);
-  const save = run(async v => { await api.upsert('settings', { key: 'cartel', value: v }); toast(v.t === CARTEL.t && v.s === CARTEL.s ? 'Cartel original' : 'Cartel guardado'); });
-  const T = t.trim().slice(0, 40), Sb = sb.trim().slice(0, 60);
-  return html`<form class="card form cartel" onSubmit=${run(async () => { if (!T) throw new Error('Poné un título'); await save({ t: T, s: Sb }); })}>
-    <label class="lbl" for="ct">Título</label><input id="ct" maxlength="40" value=${t} onInput=${e => setT(e.target.value)} />
-    <label class="lbl" for="cs">Abajo</label><input id="cs" maxlength="60" value=${sb} onInput=${e => setSb(e.target.value)} />
-    <p class="hint">{dia} pone el día de la semana y {apodo} el apodo de quien mira. Así se ve para vos:</p>
-    <div class="cprev"><b>${llenar(S, T) || '—'}</b><small>${llenar(S, Sb)}</small></div>
-    <div class="row2"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" onClick=${() => { setT(CARTEL.t); setSb(CARTEL.s); save(CARTEL); }}>Volver al original</button></div>
-  </form>`;
+// Fondo de la barra de arriba (tema Arcade): la ciudad o una imagen que suba el Admin o un mod.
+// settings 'banner' = { list: [urls], cur: url | null }. null es la ciudad.
+const fondos = S => ({ list: [], cur: null, ...(S?.settings?.banner || {}) });
+const fondoDe = S => { const f = fondos(S); return f.cur && f.list.includes(f.cur) ? f.cur : null; };
+function Fondos({ S, puede }) {
+  const f = fondos(S), cur = fondoDe(S), [busy, setBusy] = useState(false);
+  const guardar = v => api.upsert('settings', { key: 'banner', value: v });
+  const subir = run(async e => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    if (!file.type.startsWith('image/')) throw new Error('Tiene que ser una imagen');
+    setBusy(true);
+    try { const url = await api.uploadPhoto('fondos', await shrink(file, 1600)); await guardar({ list: [...f.list, url], cur: url }); toast('Fondo puesto'); }
+    finally { setBusy(false); }
+  });
+  const sacar = run(async u => { if (!confirm('¿Sacar este fondo?')) return; await guardar({ list: f.list.filter(x => x !== u), cur: cur === u ? null : cur }); });
+  return html`<p class="lbl">Fondo de arriba ${puede ? '' : '(lo eligen el Admin y los mods)'}</p>
+    <div class="fondos">
+      <button class=${'fo' + (!cur ? ' on' : '')} disabled=${!puede} aria-pressed=${!cur} aria-label="Ciudad" onClick=${run(() => guardar({ ...f, cur: null }))}><span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(false) }} /><small>Ciudad</small></button>
+      ${f.list.map((u, i) => html`<span class=${'fo' + (cur === u ? ' on' : '')}><button disabled=${!puede} aria-pressed=${cur === u} aria-label=${'Fondo ' + (i + 1)} onClick=${run(() => guardar({ ...f, cur: u }))}><img src=${u} alt="" /></button>${puede && html`<button class="fx" aria-label="Sacar fondo" onClick=${() => sacar(u)}>✕</button>`}</span>`)}
+      ${puede && html`<label class="fo fadd" for="fup">${busy ? '…' : '+ Imagen'}</label><input id="fup" type="file" accept="image/*" hidden disabled=${busy} onChange=${subir} />`}
+    </div>
+    ${puede && html`<p class="hint">Conviene una imagen apaisada (ancha). Se ve recortada a lo ancho, pegada abajo.</p>`}`;
 }
 
 // ---------- avisos en el celu (Web Push) ----------

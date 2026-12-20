@@ -1110,14 +1110,48 @@ function PartidaTab({ S, arg }) {
   return html`<${Live} S=${S} m=${m} c=${S.cubos.find(x => x.id === m.cubo_id)} />`;
 }
 
+// Toques del contador: se suman en el celu y se mandan en tandas. Sin señal quedan guardados
+// (aunque se recargue la página) y se reintentan solos; la pantalla muestra servidor + pendientes.
+const outbox = (() => {
+  const K = 'cubo-outbox';
+  let box = {}; try { box = JSON.parse(localStorage.getItem(K) || '{}'); } catch {}
+  let busy = false, timer = null;
+  const subs = new Set();
+  const save = () => { try { localStorage.setItem(K, JSON.stringify(box)); } catch {} subs.forEach(f => f()); };
+  const later = ms => { clearTimeout(timer); timer = setTimeout(flush, ms); };
+  async function flush() {
+    if (busy) return; busy = true;
+    let failed = false;
+    try {
+      for (const mid of Object.keys(box)) for (const k of Object.keys(box[mid] || {})) {
+        const d = box[mid][k]; if (!d) { delete box[mid][k]; continue; }
+        const live = await api.liveAddQuiet(mid, k, d);
+        box[mid][k] -= d; if (!box[mid][k]) delete box[mid][k]; if (!Object.keys(box[mid]).length) delete box[mid];
+        save(); if (live) api.echoLive(mid, live);
+      }
+    } catch (e) { failed = true; if (/permiso|no existe|ya no existe/i.test(e.message)) { box = {}; save(); } }
+    busy = false;
+    if (Object.keys(box).length) later(failed ? 4000 : 150);
+  }
+  addEventListener('online', () => later(0));
+  if (Object.keys(box).length) later(1500);
+  return {
+    add(mid, k, d) { box[mid] = box[mid] || {}; box[mid][k] = (box[mid][k] || 0) + d; save(); later(250); },
+    get: (mid, k) => box[mid]?.[k] || 0,
+    pending: mid => Object.values(box[mid] || {}).reduce((t, d) => t + Math.abs(d), 0),
+    sub(f) { subs.add(f); return () => subs.delete(f); },
+  };
+})();
+
 function Live({ S, m, c }) {
   const now = useNow(250);
   const me = S.me.id;
   const flip = m.p1 === me; // yo abajo
   const lv = m.live || {};
-  const [opt, setOpt] = useState({});
-  useEffect(() => setOpt({}), [m.updated_at]);
-  const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + (opt[k] || 0);
+  const [, bump] = useState(0);
+  useEffect(() => outbox.sub(() => bump(x => x + 1)), []);
+  const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + outbox.get(m.id, k);
+  const queued = outbox.pending(m.id);
   const [del, setDel] = useState({});
   const delT = useRef({});
   const [vista, setVistaS] = useState(pref.get('cubo-vista', 'celu'));
@@ -1133,7 +1167,7 @@ function Live({ S, m, c }) {
     setDel(x => ({ ...x, [k]: { d: (x[k] && Date.now() - x[k].t < 1600 ? x[k].d : 0) + d, t: Date.now() } }));
     clearTimeout(delT.current[k]); delT.current[k] = setTimeout(() => setDel(x => ({ ...x, [k]: null })), 1700);
     navigator.vibrate?.(8);
-    setOpt(o => ({ ...o, [k]: (o[k] || 0) + d })); play(d > 0 ? 'up' : 'down'); api.rpc('live_add', { p_match: m.id, p_key: k, p_delta: d }).catch(e => toast(e.message, true)); };
+    outbox.add(m.id, k, d); play(d > 0 ? 'up' : 'down'); };
   const chess = c?.clock_mode === 'chess';
   const base = (c?.clock_minutes || 20) * 60;
   const clock = lv.clock || { a: base, b: base, run: false, turn: 'a' };
@@ -1152,7 +1186,7 @@ function Live({ S, m, c }) {
   const rleft = draft ? (c.clock_minutes * 60 - (now - Date.parse(draft.round_started_at)) / 1000) : null;
   const games = [val('ga'), val('gb')];
   const giveGame = run(async s => { await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
-  const report = run(async () => { const [g1, g2] = games; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
+  const report = run(async () => { const [g1, g2] = games; if (!confirm(`¿Cargar el resultado ${g1}-${g2}?`)) return; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
 
   const mine = m.p1 === me || m.p2 === me;
   const low = m.p1 === me ? 'a' : 'b', high = low === 'a' ? 'b' : 'a';
@@ -1185,7 +1219,7 @@ function Live({ S, m, c }) {
         <button class="tool" onClick=${() => setVista(vista === 'mesa' ? 'celu' : 'mesa')} aria-label=${vista === 'mesa' ? 'Cambiar a cada uno con su celu' : 'Cambiar a un celu en la mesa'}><${Raw} h=${TOOL_IC[vista === 'mesa' ? 'mesa' : 'celu']} /><small>${vista === 'mesa' ? 'MESA' : 'MI CELU'}</small></button>
         <button class="tool ok" onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado"><b>${games[0]}-${games[1]}</b><small>CARGAR</small></button>
       </div>
-      <div class="syncrow"><span class=${'dot ' + (sync === false ? 'off' : '')}>${sync === false ? 'SIN SEÑAL' : 'EN VIVO'}</span>
+      <div class="syncrow"><span class=${'dot ' + (sync === false || queued > 3 ? 'off' : '')}>${queued > 3 ? `${queued} POR MANDAR` : sync === false ? 'SIN SEÑAL' : 'EN VIVO'}</span>
         <span class=${'ev ' + (evAlert ? 'alert' : '')} aria-live="polite">${evTxt ? `${ev.by === me ? 'Vos' : S.name(ev.by)}: ${evTxt}` : vista === 'mesa' ? 'Un celu en el medio' : 'Cada uno ve lo mismo en su celu'}</span></div>
       ${side(low, false)}
     </div>`;

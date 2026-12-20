@@ -103,6 +103,9 @@ export const api = {
     if (fn === 'close_season') { const { data: r } = await sb.from('seasons').select('*').match({ year: args.p_year }); mine('seasons', 'UPDATE', r); }
     return data;
   },
+  // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).
+  liveAddQuiet: (match, key, delta) => q(sb.rpc('live_add', { p_match: match, p_key: key, p_delta: delta })),
+  echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
   signWithPin: async (matchId, member, pin) => {
     const r = await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pass(member.nick, pin) }));

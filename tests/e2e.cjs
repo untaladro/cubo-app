@@ -122,6 +122,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.waitForFunction(() => /Vos: .*-1/.test(document.querySelector('.syncrow .ev')?.textContent || ''), null, { timeout: 4000 });
       if (!/EN VIVO/.test(await p.textContent('.syncrow .dot'))) throw new Error('falta EN VIVO');
       await shot('06b-celu');
+      // Sin señal: los toques se ven igual, quedan "por mandar" y se mandan solos al volver.
+      const lifeOf = () => p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')); const m = db.t.matches.find(x => x.live && (x.live.la ?? 20) + (x.live.lb ?? 20) < 40); return m ? m.live.la + m.live.lb : null; });
+      await p.waitForFunction(() => (localStorage.getItem('cubo-outbox') || '{}') === '{}', null, { timeout: 5000 });
+      const before = await lifeOf();
+      await p.evaluate(() => { window.__offline = true; });
+      for (let i = 0; i < 5; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
+      await p.waitForSelector('.syncrow .dot:has-text("POR MANDAR")', { timeout: 3000 });
+      if ((await lifeOf()) !== before) throw new Error('sin señal no debería llegar al servidor');
+      await p.evaluate(() => { window.__offline = false; dispatchEvent(new Event('online')); });
+      await p.waitForFunction(b => { const db = JSON.parse(localStorage.getItem('fake-db')); const m = db.t.matches.find(x => x.live && (x.live.la ?? 20) + (x.live.lb ?? 20) < 40); return m && m.live.la + m.live.lb === b - 5; }, before, { timeout: 5000 });
       await p.click('.ctl button[aria-label^="Cambiar a un celu"]'); await p.waitForSelector('.pside.top'); await shot('06c-mesa');
       await p.click('.ctl button[aria-label^="Cambiar a cada uno"]'); await p.waitForSelector('.pside.opp');
       await p.click('.ctl button[aria-label="Tirar d20"]'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');

@@ -96,6 +96,7 @@
   };
 
   function rpc(fn, a) {
+    if (window.__offline) return err('Failed to fetch');
     const M = db.t.members;
     if (fn === 'public_nicks') return res(M.filter(m => m.status !== 'inactive').map(m => ({ nick: m.nick, claimed: !!m.user_id, status: m.status, avatar_url: m.avatar_url, avatar: m.avatar })));
     if (fn === 'kick_member') {

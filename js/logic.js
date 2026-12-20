@@ -173,28 +173,33 @@ export function category(players, draftsPlayed) {
   return draftsPlayed >= 2 ? 'cubo' : 'comillas';
 }
 
+// Peso de un cubo para desempatar la Copa: más gente vale más; de 8 para arriba vale el doble;
+// un cubo de dos drafts vale más que un cucomillas (un draft), y el cupanchito (5) es lo que menos vale.
+export const cubeValue = (n, kind) => (n || 0) * (n >= 8 ? 2 : 1) * (kind === 'cubo' ? 1.5 : kind === 'comillas' ? 1 : 0.5);
+
 // Ranking de la copa. results: [{member_id, result, participants}]. Todo cubo ganado vale 1.
 export function cupRanking(results) {
   const by = new Map();
   for (const r of results) {
-    if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, finals: 0, fsize: 0, quotes: 0, panchos: 0, sanctions: 0, won: [], lost: [] });
+    if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, wv: 0, fv: 0, finals: 0, fsize: 0, quotes: 0, panchos: 0, sanctions: 0, won: [], lost: [] });
     const x = by.get(r.member_id);
     const kind = r.kind === 'comillas' || r.kind === 'cupanchito' ? r.kind : 'cubo';
-    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; if (kind === 'comillas') x.quotes++; if (kind === 'cupanchito') x.panchos++; x.won.push({ n: r.participants || 0, kind }); }
-    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; x.lost.push({ n: r.participants || 0, kind }); }
+    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; x.wv += cubeValue(r.participants, kind); if (kind === 'comillas') x.quotes++; if (kind === 'cupanchito') x.panchos++; x.won.push({ n: r.participants || 0, kind }); }
+    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; x.fv += cubeValue(r.participants, kind); x.lost.push({ n: r.participants || 0, kind }); }
     else x.sanctions++;
   }
   const order = { cubo: 0, comillas: 1, cupanchito: 2 }, byKind = (a, b) => order[a.kind] - order[b.kind] || b.n - a.n;
   for (const x of by.values()) { x.won.sort(byKind); x.lost.sort(byKind); }
-  // Desempate: cantidad de finales (veces segundo). Si sigue igual, lo define el dado (cupTie).
-  return [...by.values()].sort((a, b) => b.wins - a.wins || b.finals - a.finals || b.size - a.size);
+  // Desempate: finales (veces segundo), después el peso de los cubos ganados y, si sigue, el de las finales.
+  return [...by.values()].sort(cupCmp);
 }
 
-// Empatados en la punta de la Copa (mismos cubos ganados y mismas finales).
-export function cupTie(rank) {
-  if (rank.length < 2 || !rank[0].wins) return [];
-  const t = rank.filter(r => r.wins === rank[0].wins && r.finals === rank[0].finals);
-  return t.length > 1 ? t.map(r => r.id) : [];
+const cupCmp = (a, b) => b.wins - a.wins || b.finals - a.finals || b.wv - a.wv || b.fv - a.fv;
+
+// Campeones de la Copa: el primero, o varios si empatan en todo (título compartido; no hay dado).
+export function cupChampions(rank) {
+  if (!rank.length || !rank[0].wins) return [];
+  return rank.filter(r => cupCmp(r, rank[0]) === 0).map(r => r.id);
 }
 
 // Cuántos cubos se jugaron (uno por ganador) y de qué tipo.

@@ -16,9 +16,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
-  await p.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
-  await p.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
-  await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
+  await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
+  await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   const closeOverlay = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
   const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n')[0]); await shot('fail-' + name); throw e; } };
@@ -174,17 +174,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(1200); await shot('11-win');
       await closeOverlay(); await p.click('.barico a[aria-label="Copa anual"]'); await p.waitForTimeout(300); await shot('12-copa');
       if (!(await p.locator('.pgrid .ph.admin').count())) throw new Error('la Copa debería mostrar la foto del admin');
-      // Diciembre: un mod cierra la Copa del año (con dado si hay empate) y se vota el nombre de la edición siguiente.
+      // Diciembre: la Copa avisa que cierra sola y se vota el nombre de la edición siguiente.
       if (new Date(await p.evaluate(() => Date.now())).getMonth() === 11) {
-        const dice = await p.$('button:has-text("Tirar el dado")'); if (dice) await dice.click();
-        await p.click('button:has-text("Cerrar Copa 2026")'); await p.click('button:has-text("Sí, cerrar copa 2026")');
-        await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon');
+        await p.waitForSelector('.hint:has-text("cierra sola")', { timeout: 3000 });
+        if (await p.locator('button:has-text("Cerrar Copa"), button:has-text("Tirar el dado")').count()) throw new Error('la Copa ya no se cierra a mano');
         await p.selectOption('select[aria-label="Año"]', '2027');
         await p.fill('input[aria-label="Nombre propuesto"]', 'testcup'); await p.click('button:text-is("Proponer")');
         await p.waitForSelector('.vrow:has-text("TESTCUP")', { timeout: 3000 }); await p.click('.vrow button:has-text("Sí")');
         await p.waitForSelector('.vrow small:has-text("1/")', { timeout: 3000 }); await shot('12e-nombre');
         await p.selectOption('select[aria-label="Año"]', '2026');
       }
+      // Al pasar a enero la Copa del año anterior queda cerrada sola, con su campeón.
+      { const yy = new Date(await p.evaluate(() => Date.now())).getFullYear();
+        if (yy >= 2027) { await p.selectOption('select[aria-label="Año"]', '2026'); await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon'); await p.selectOption('select[aria-label="Año"]', String(yy)); } }
       // Liga eterna: antes de 2027 avisa cuándo arranca; desde 2027 muestra el ranking.
       await p.click('.cuptabs button:has-text("Liga eterna")'); await p.waitForTimeout(200);
       const y0 = new Date(await p.evaluate(() => Date.now())).getFullYear();
@@ -194,6 +196,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('a.crown:has-text("Registro")'); await p.waitForSelector('.hrow', { timeout: 3000 }); await shot('12c-lista');
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');
       await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForTimeout(300);
+      // Alias/CBU: una vez guardado queda fijo, con botón para cambiarlo.
+      if (!(await p.locator('.aliasok').count())) { await p.fill('#al', 'un.taladro'); await p.click('form:has(#al) button:text-is("Guardar")'); }
+      await p.waitForSelector('.aliasok:has-text("un.taladro")', { timeout: 3000 }); await shot('13e-alias');
+      await p.click('.aliasok button:text-is("Cambiar")'); await p.fill('#al', 'otro.taladro'); await p.click('form:has(#al) button:text-is("Guardar")');
+      await p.waitForSelector('.aliasok:has-text("otro.taladro")', { timeout: 3000 });
       await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
       for (const l of ['Pelo', 'Anteojos', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
       await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
@@ -230,9 +237,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (await p.locator('text=Revancha').count() || await p.locator('text=Proponer cubo').count()) throw new Error('sobran Revancha o Proponer cubo en Partida');
       await shot('14d-partida');
       await p.click('.free button:text-is("▶ Jugar")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
+      const p2 = await ctx.newPage(); await p2.goto('http://localhost:8765/#torneo'); await p2.waitForSelector('.tabs'); await p2.waitForTimeout(300); // otro celu
       await p.selectOption('select[aria-label="Jugador 2"]', { label: 'Manu' }); await p.click('.free button:text-is("▶ Jugar")');
       await p.waitForTimeout(700); await closeOverlay();
       await p.waitForSelector('.pside', { timeout: 4000 }); await p.click('.pside:not(.opp) .lb >> nth=0'); await p.waitForTimeout(300); await shot('15a-libre');
+      // El otro celu la ve por el canal en vivo (sin pasar por la base) con la vida ya restada.
+      await p2.waitForSelector('.frow a', { timeout: 3000 }); await p2.click('.frow a'); await p2.waitForSelector('.pside');
+      if (!(await p2.locator('.pside .n:text-is("19")').count())) throw new Error('el otro celu no recibió el cambio de vida');
+      await p2.click('.pside .lb >> nth=0'); await p.waitForTimeout(400);
+      const tot = async q => (await q.locator('.pside .n').allTextContents()).reduce((t, x) => t + parseInt(x), 0);
+      if (await tot(p) !== 38 || await tot(p2) !== 38) throw new Error('los dos celus deberían sumar 38 de vida');
+      await p2.close();
       await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
       await p.click('.frow a'); await p.waitForSelector('.pside', { timeout: 4000 });
       p.once('dialog', d => d.accept()); await p.click('button[aria-label="Terminar partida"]');

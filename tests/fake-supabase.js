@@ -158,7 +158,12 @@
   window.supabase = {
     createClient: () => ({
       auth, from, rpc,
-      channel: () => { const ch = { on(_e, f, cb) { handlers.push({ table: f.table, cb }); return ch; }, subscribe(st) { st && setTimeout(() => st('SUBSCRIBED'), 0); return ch; } }; return ch; },
+      // Broadcast entre pestañas del mismo navegador (para probar dos celus con la partida libre).
+      channel: name => { const bc = {}, port = new BroadcastChannel('fake-rt-' + name);
+        port.onmessage = e => (bc[e.data.event] || []).forEach(cb => cb({ payload: e.data.payload }));
+        const ch = { on(e, f, cb) { if (e === 'broadcast') (bc[f.event] = bc[f.event] || []).push(cb); else handlers.push({ table: f.table, cb }); return ch; },
+          send(msg) { port.postMessage({ event: msg.event, payload: JSON.parse(JSON.stringify(msg.payload)) }); return Promise.resolve('ok'); },
+          subscribe(st) { st && setTimeout(() => st('SUBSCRIBED'), 0); return ch; } }; return ch; },
       removeChannel() {},
       storage: { from: () => ({
         async upload(path, blob) { files[path] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); return { data: { path }, error: null }; },

@@ -1,6 +1,7 @@
 import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
 import { configured, sb, publicNicks, login, logout, loadAll, subscribe, onEcho, api } from './db.js';
 import * as L from './logic.js';
+import { libre } from './libre.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
 import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
@@ -130,7 +131,12 @@ function App() {
     return () => { live = false; unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); };
   }, [session?.user?.id]);
 
-  const S = useMemo(() => D && session ? derive(D, session.user.id) : null, [D, session]);
+  const [lv, setLv] = useState(0);
+  useEffect(() => libre.sub(() => setLv(x => x + 1)), []);
+  // Las partidas libres no vienen de la base: se suman las del celu (ver libre.js).
+  const S = useMemo(() => D && session ? derive({ ...D, matches: [...D.matches.filter(m => !m.is_free), ...libre.list()] }, session.user.id) : null, [D, session, lv]);
+  const meId = S?.me?.id, nameRef = useRef(null); nameRef.current = S?.name;
+  useEffect(() => { if (meId && S.me.status === 'active') libre.start(sb, meId, m => { toast(`${nameRef.current?.(m.by) || 'Alguien'} te armó una partida libre`); play('vs'); }); }, [meId]);
   const myStatus = S?.me?.status;
   const wasStatus = useRef(myStatus);
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
@@ -965,21 +971,19 @@ function FreeMatches({ S }) {
   const start = run(async e => {
     e.preventDefault();
     if (!p2) throw new Error('Elegí contra quién');
-    const [m] = await api.insert('matches', { is_free: true, p1: me, p2, label: 'Libre', seed: L.seedCode(), live: { ...LIVE0 } });
-    setP2(''); play('vs'); location.hash = 'partida/' + m.id;
+    const id = libre.create(me, p2);
+    setP2(''); play('vs'); location.hash = 'partida/' + id;
   });
-  const mod = S.adminId === me || isModOf(S);
-  const drop = run(async m => { await api.remove('matches', { id: m.id }); toast('Partida terminada'); });
-  const canDrop = m => mod || [m.p1, m.p2, m.created_by].includes(me);
+  const drop = m => { libre.end(m.id); toast('Partida terminada'); };
   return html`<section class="dsec free" aria-labelledby="free-h">
     <h3 class="sec" id="free-h">⚔ Partida libre</h3>
     ${live.map(m => html`<div class="frow"><a class="aslink" href=${'#partida/' + m.id}><b>${S.name(m.p1)} vs ${S.name(m.p2)}</b><small>en juego ▶</small></a>
-      ${canDrop(m) && html`<button class="del" aria-label="Terminar partida" onClick=${() => drop(m)}>✕</button>`}</div>`)}
+      ${html`<button class="del" aria-label="Terminar partida" onClick=${() => drop(m)}>✕</button>`}</div>`)}
     <form class="freeq" onSubmit=${start}>
       <select aria-label="Jugador 2" value=${p2} onChange=${e => setP2(e.target.value)}><option value="">Contra…</option>${people.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
       <button class="btn" type="submit">▶ Jugar</button>
     </form>
-    <p class="hint">Contador de vidas, veneno y dados. No suma para nada y no queda registro: al terminar se borra.</p>
+    <p class="hint">Contador de vidas y veneno compartido: cada uno lo ve en su celu, aunque jueguen a distancia. No suma para nada y no se guarda en ningún lado.</p>
   </section>`;
 }
 
@@ -1163,11 +1167,11 @@ function Live({ S, m, c }) {
   useEffect(() => { if (ev?.t) { setEvSeen(Date.now()); if (ev.by !== me) play('tick'); } }, [ev?.t]);
   const add = (k, d) => {
     evPend.current[k] = (evPend.current[k] || 0) + d; clearTimeout(evT.current);
-    evT.current = setTimeout(() => { const ch = evPend.current; evPend.current = {}; if (Object.values(ch).some(Boolean)) api.rpc('live_set', { p_match: m.id, p_key: 'ev', p_value: { by: me, ch, t: Date.now() } }).catch(() => {}); }, 1200);
+    evT.current = setTimeout(() => { const ch = evPend.current; evPend.current = {}; if (!Object.values(ch).some(Boolean)) return; if (m.is_free) libre.set(m.id, 'ev', { by: me, ch, t: Date.now() }); else api.rpc('live_set', { p_match: m.id, p_key: 'ev', p_value: { by: me, ch, t: Date.now() } }).catch(() => {}); }, 1200);
     setDel(x => ({ ...x, [k]: { d: (x[k] && Date.now() - x[k].t < 1600 ? x[k].d : 0) + d, t: Date.now() } }));
     clearTimeout(delT.current[k]); delT.current[k] = setTimeout(() => setDel(x => ({ ...x, [k]: null })), 1700);
     navigator.vibrate?.(8);
-    outbox.add(m.id, k, d); play(d > 0 ? 'up' : 'down'); };
+    if (m.is_free) libre.add(m.id, k, d); else outbox.add(m.id, k, d); play(d > 0 ? 'up' : 'down'); };
   const chess = c?.clock_mode === 'chess';
   const base = (c?.clock_minutes || 20) * 60;
   const clock = lv.clock || { a: base, b: base, run: false, turn: 'a' };
@@ -1185,8 +1189,8 @@ function Live({ S, m, c }) {
   const draft = S.drafts.find(d => d.id === m.draft_id);
   const rleft = draft ? (c.clock_minutes * 60 - (now - Date.parse(draft.round_started_at)) / 1000) : null;
   const games = [val('ga'), val('gb')];
-  const giveGame = run(async s => { await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
-  const endFree = run(async () => { if (!confirm('¿Terminar la partida? Las libres no guardan resultado.')) return; await api.remove('matches', { id: m.id }); play('win'); toast('Partida terminada'); location.hash = 'torneo'; });
+  const giveGame = run(async s => { if (m.is_free) { libre.add(m.id, s === 'a' ? 'ga' : 'gb', 1); for (const k of ['la', 'lb']) libre.set(m.id, k, 20); for (const k of ['pa', 'pb']) libre.set(m.id, k, 0); play('ding'); return; } await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
+  const endFree = run(async () => { if (!confirm('¿Terminar la partida? Las libres no se guardan.')) return; libre.end(m.id); play('win'); toast('Partida terminada'); location.hash = 'torneo'; });
   const report = run(async () => { const [g1, g2] = games; if (!confirm(`¿Cargar el resultado ${g1}-${g2}?`)) return; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
 
   const mine = m.p1 === me || m.p2 === me;
@@ -1280,11 +1284,12 @@ const cupRows = (S, y) => [...S.hist_results.filter(h => h.season === y),
 function CopaTab({ S }) {
   const nowY = new Date().getFullYear(), dec = new Date().getMonth() === 11;
   // En diciembre ya aparece el año que viene, para votar el nombre de la edición.
-  const years = [...new Set([nowY, ...(dec ? [nowY + 1] : []), ...S.seasons.map(s => s.year)])].sort((a, b) => b - a);
+  const years = [...new Set([nowY, ...(dec ? [nowY + 1] : []), ...S.seasons.map(s => s.year), ...S.hist_results.map(h => h.season), ...S.closed.map(c => +(c.day || c.closed_at || '').slice(0, 4)).filter(Boolean)])].sort((a, b) => b - a);
   const [y, setY] = useState(nowY), [liga, setLiga] = useState(location.hash.includes('liga'));
   const season = S.seasons.find(s => s.year === y);
   const all = cupRows(S, y);
   const rank = L.cupRanking(all).filter(r => r.wins || r.finals), sum = L.cupSummary(all);
+  const champs = y < nowY ? L.cupChampions(rank) : []; // cierra sola al pasar a enero
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
@@ -1292,7 +1297,8 @@ function CopaTab({ S }) {
     <div class="body">
       <div class="seg2 cuptabs"><button aria-pressed=${!liga} onClick=${() => setLiga(false)}><b>🏆 Copa</b></button><button aria-pressed=${liga} onClick=${() => setLiga(true)}><b>📈 Liga eterna</b></button></div>
       ${liga ? html`<${Liga} S=${S} />` : html`
-      ${season?.champion_id && html`<div class="hero champ"><${Av} m=${S.mem.get(season.champion_id)} cls="av56" /><div><p class="t">🏆 Campeón ${y}</p><p>${S.mem.get(season.champion_id)?.nick}</p></div></div>`}
+      ${champs.length > 0 && html`<div class="hero champ">${champs.map(id => html`<${Av} m=${S.mem.get(id)} cls="av56" />`)}<div><p class="t">🏆 ${champs.length > 1 ? 'Campeones' : 'Campeón'} ${y}</p><p>${champs.map(id => S.name(id)).join(' y ')}</p>${champs.length > 1 && html`<small class="mute">Empate en todo: título compartido</small>`}</div></div>`}
+      ${y === nowY && rank.length > 0 && html`<p class="hint">La Copa ${y} cierra sola el 31/12 a las 23:59. Gana quien más cubos ganó; si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales.</p>`}
       ${y === nowY && admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
       ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}${sum.avg ? ` · ${sum.avg} jugadores en promedio (máx. ${sum.max})` : ''}</small></div>`}
       <div class="rank">${rank.map((r, i) => html`<div class="rk"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><div class="nm"><span>${S.mem.get(r.id)?.nick}</span>
@@ -1325,24 +1331,17 @@ function Liga({ S }) {
     <p class="hint">"vos 3-1": cómo te fue contra esa persona en la liga.</p>${how}`;
 }
 
-// Cierre del año, nombre de la edición (propuesto y votado) y premio.
+// Nombre de la edición (propuesto y votado) y premio.
 function CopaAdmin({ S, y, season, rank }) {
   const me = S.me.id, boss = S.adminId === me || isModOf(S), nowY = new Date().getFullYear();
   const names = (S.season_names || []).filter(n => n.year === y);
   const votes = S.season_name_votes || [];
   const activos = S.members.filter(m => m.status === 'active').length, need = Math.ceil(activos / 2);
-  const [nm, setNm] = useState(''), [dado, setDado] = useState(null), [prize, setPrize] = useState(null);
-  const tie = L.cupTie(rank), champ = tie.length ? dado : rank[0]?.id;
-  const canClose = boss && !season?.champion_id && rank.length > 0 && (y < nowY || (y === nowY && new Date().getMonth() === 11));
+  const [nm, setNm] = useState(''), [prize, setPrize] = useState(null);
   const propose = run(async e => { e.preventDefault(); const n = nm.trim().toUpperCase(); if (n.length < 2) throw new Error('Poné un nombre'); await api.insert('season_names', { year: y, name: n }); setNm(''); toast('Propuesto: ' + n); });
   const vote = run(async (n, yes) => { await api.upsert('season_name_votes', { name_id: n.id, member_id: me, yes }, 'name_id,member_id'); play('coin'); });
-  const close = run(async () => { await api.rpc('close_season', { p_year: y, p_champion: champ }); play('win'); toast(`🏆 ${S.name(champ)} campeón ${y}`); });
   const savePrize = run(async e => { e.preventDefault(); await api.upsert('seasons', { year: y, prize: prize.trim() || null }, 'year'); setPrize(null); toast('Premio guardado'); });
   return html`
-    ${canClose && html`<div class="card"><p class="lbl">Cerrar la Copa ${y}</p>
-      ${tie.length > 0 && !dado ? html`<p>Empate en cubos ganados y finales: ${tie.map(id => S.name(id)).join(', ')}.</p><button class="btn" onClick=${() => { setDado(L.shuffle(tie)[0]); play('ding'); }}>🎲 Tirar el dado</button>`
-        : html`${dado && html`<p class="ready go">🎲 Salió ${S.name(dado)}</p>`}<${Confirm2} label=${`Cerrar Copa ${y}: campeón ${S.name(champ)}`} onYes=${close} />`}
-      <p class="hint">Desempate: más cubos ganados, después más finales (veces segundo), y si sigue igual, dado.</p></div>`}
     ${y >= nowY && !season?.name && html`<section class="dsec"><h3 class="sec">Nombre de la edición ${y}</h3>
       <p class="hint">Cualquiera propone y todos votan. Queda cuando nadie vota en contra y votó a favor al menos la mitad de los activos (${need}).</p>
       ${names.map(n => { const vs = votes.filter(v => v.name_id === n.id), si = vs.filter(v => v.yes).length, no = vs.filter(v => !v.yes).length, mine = vs.find(v => v.member_id === me);
@@ -1388,7 +1387,7 @@ function GenteTab({ S }) {
 // ---------- AJUSTES ----------
 function AjustesTab({ S, mode, setMode }) {
   const me = S.me;
-  const [alias, setAlias] = useState(me.pay_alias || '');
+  const [alias, setAlias] = useState(me.pay_alias || ''), [aliasEd, setAliasEd] = useState(!me.pay_alias);
   const [snd, setSnd] = useState(sound.on);
   const [edit, setEdit] = useState(false);
   const isAdmin = S.adminId === me.id;
@@ -1402,8 +1401,11 @@ function AjustesTab({ S, mode, setMode }) {
       </div>
       <h3 class="sec">Para los gastos</h3>
       <div class="card form">
-        <label class="lbl" for="al">Mi alias o CBU</label>
-        <div class="row2"><input id="al" value=${alias} placeholder="ej: taladro.mp" onInput=${e => setAlias(e.target.value)} /><button class="btn ghost" onClick=${run(async () => { await api.update('members', { id: me.id }, { pay_alias: alias.trim() || null }); toast('Guardado'); })}>Guardar</button></div>
+        <label class="lbl" for=${aliasEd ? 'al' : undefined}>Mi alias o CBU</label>
+        ${aliasEd ? html`<form class="row2" onSubmit=${run(async () => { const v = alias.trim(); if (!v) throw new Error('Poné tu alias o CBU'); await api.update('members', { id: me.id }, { pay_alias: v }); setAlias(v); setAliasEd(false); toast('Alias guardado'); })}>
+            <input id="al" value=${alias} placeholder="ej: taladro.mp" autocomplete="off" onInput=${e => setAlias(e.target.value)} /><button class="btn" type="submit">Guardar</button></form>
+            ${me.pay_alias && html`<button class="link small" onClick=${() => { setAlias(me.pay_alias); setAliasEd(false); }}>Cancelar</button>`}`
+          : html`<div class="aliasok"><span><small>✓ Guardado</small><b>${me.pay_alias}</b></span><button class="btn ghost small" onClick=${() => setAliasEd(true)}>Cambiar</button></div>`}
         <p class="hint">Aparece cuando alguien te tiene que pasar plata en un cubo.</p>
       </div>
       <h3 class="sec">Pantalla y sonido</h3>

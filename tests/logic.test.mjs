@@ -146,3 +146,12 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (lg.rows[2].id !== 'z' || lg.vs('x', 'y').join() !== '1,1') throw new Error('liga ' + JSON.stringify(lg.rows));
   console.log('glicko-2 ok');
 }
+
+// Copa: desempate sin dado. Igual en cubos y finales: gana quien ganó el cubo más pesado.
+{ const { cupRanking, cupChampions, cubeValue } = await import('../js/logic.js');
+  assert.ok(cubeValue(17, 'cubo') > cubeValue(8, 'cubo') && cubeValue(8, 'comillas') > cubeValue(7, 'cubo') && cubeValue(7, 'cubo') > cubeValue(7, 'comillas') && cubeValue(7, 'comillas') > cubeValue(5, 'cupanchito'));
+  const R = [{ member_id: 'a', result: 'ganador', participants: 9, kind: 'comillas' }, { member_id: 'b', result: 'ganador', participants: 9, kind: 'cubo' }];
+  assert.deepEqual(cupChampions(cupRanking(R)), ['b']);
+  const T = [{ member_id: 'a', result: 'ganador', participants: 6, kind: 'cubo' }, { member_id: 'b', result: 'ganador', participants: 6, kind: 'cubo' }];
+  assert.equal(cupChampions(cupRanking(T)).length, 2);
+  console.log('copa sin dado ok'); }

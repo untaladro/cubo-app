@@ -220,7 +220,3 @@ select as_user(5); insert into season_names (year, name) values (2027, 'OTRA');
 select as_user(5); select close_season(2026, me());
 select as_user(1); select close_season(2026, (select id from members where nick='Raka')); select m.nick from seasons s join members m on m.id=s.champion_id where s.year=2026;
 select close_season(2026, me());
-\echo '60) Libres efímeras: al armar una nueva se borra la libre de hace 3 días (cuenta 0)'
-reset role; insert into matches (is_free, p1, p2, created_at) select true, (select id from members where nick='Chori'), (select id from members where nick='Raka'), now() - interval '3 days';
-set role authenticated; select as_user(5); insert into matches (is_free, p1, p2) select true, me(), (select id from members where nick='Raka');
-reset role; select count(*) as viejas from matches where is_free and created_at < now() - interval '1 day';

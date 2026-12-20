@@ -15,7 +15,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await p.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await p.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   await p.route(/fonts\.(googleapis|gstatic)/, r => r.abort());

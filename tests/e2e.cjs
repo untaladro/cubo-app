@@ -196,6 +196,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('a.crown:has-text("Registro")'); await p.waitForSelector('.hrow', { timeout: 3000 }); await shot('12c-lista');
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');
       await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForTimeout(300);
+      // Avisos: se elige qué avisa y el horario de silencio (activar el celu no se puede probar sin navegador real).
+      await p.waitForSelector('.avisos'); await p.click('.avisos label.sw:has-text("Nombre de la Copa") input');
+      await p.selectOption('select[aria-label="Silencio desde"]', '23'); await p.waitForTimeout(300);
+      { const pr = await p.evaluate(() => window.__fakeDb().t.aviso_prefs?.[0]); if (!pr || !pr.off.includes('copa') || pr.quiet_from !== 23) throw new Error('no se guardaron las preferencias de avisos: ' + JSON.stringify(pr)); }
+      await p.locator('.avisos').scrollIntoViewIfNeeded(); await shot('13f-avisos');
       // Alias/CBU: una vez guardado queda fijo, con botón para cambiarlo.
       if (!(await p.locator('.aliasok').count())) { await p.fill('#al', 'un.taladro'); await p.click('form:has(#al) button:text-is("Guardar")'); }
       await p.waitForSelector('.aliasok:has-text("un.taladro")', { timeout: 3000 }); await shot('13e-alias');

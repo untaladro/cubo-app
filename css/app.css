@@ -904,3 +904,9 @@ a.mybal::after{margin-left:0}
 .hero.champ{flex-wrap:wrap}
 .newver{position:fixed;left:50%;transform:translateX(-50%);top:calc(8px + env(safe-area-inset-top));z-index:60;max-width:calc(100% - 24px);padding:10px 14px;font:700 16px/1.2 var(--body);width:max-content;color:#000;background:var(--a2);border:var(--bw) solid #000;border-radius:var(--r);box-shadow:3px 3px 0 #000;cursor:pointer}
 .pendnote{display:block;margin-bottom:12px;padding:10px 12px;background:var(--a3);color:#000;border:var(--bw) solid #000;border-radius:var(--r);text-decoration:none;font-weight:700}
+.avisos .avk{display:grid;gap:6px}
+.avisos .sw{display:flex;align-items:center;gap:10px;padding:6px 0;cursor:pointer}
+.avisos .sw input{width:22px;height:22px;accent-color:var(--a2);flex:none}
+.avisos .quiet label{display:flex;align-items:center;gap:6px}
+.avisos .iosguide ol{margin:6px 0 6px 18px;padding:0;display:grid;gap:6px}
+.avisos .ico{display:inline-block;padding:0 4px;border:1px solid currentColor;border-radius:4px}

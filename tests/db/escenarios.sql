@@ -236,3 +236,17 @@ reset role; delete from cubos where status in ('open', 'confirmed', 'playing');
 insert into cubos (title, is_test) values ('olvidado', true); update cubos set created_at = now() - interval '2 days' where title = 'olvidado';
 set role authenticated; select as_user(1); insert into cubos (title) values ('nuevo real');
 reset role; select string_agg(title, ',' order by title) as activos from cubos where status in ('open', 'confirmed', 'playing');
+\echo '65) Avisos: Raka suscribe su celu; Taladro propone cubo real -> a Raka le queda un aviso "cubo" (a Taladro no)'
+reset role; delete from cubos where status in ('open', 'confirmed', 'playing'); set role authenticated;
+select as_user(4); select push_sub('https://push.example/raka', 'k', 'a', 'test');
+select as_user(1); insert into cubos (title) values ('con aviso');
+reset role; select string_agg(nick_de(member_id) || ':' || kind, ',') from avisos where sent_at is null;
+\echo '66) Nadie lee avisos ni suscripciones ajenas (cuenta 0 y 0)'
+set role authenticated; select as_user(1); select (select count(*) from push_subs) as subs_ajenas;
+select count(*) from avisos;
+\echo '67) Tomar avisos respeta lo apagado: Raka apaga "cubo"; tomar devuelve 0 para él y lo descarta'
+select as_user(4); insert into aviso_prefs (off, quiet_from, quiet_to) values ('{cubo}', 0, 0);
+reset role; select count(*) as tomados from avisos_tomar(); select count(*) as pendientes from avisos where sent_at is null;
+\echo '68) Un aviso nunca frena la app: con la tabla de avisos rota, proponer cubo igual funciona'
+alter table avisos rename to avisos_x; delete from cubos where status in ('open', 'confirmed', 'playing'); set role authenticated; select as_user(1); insert into cubos (title) values ('sin avisos') returning title;
+reset role; alter table avisos_x rename to avisos;

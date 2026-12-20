@@ -20,7 +20,7 @@
     db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Ash', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const keys = { decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'] };
+  const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'] };
   const handlers = [], files = {};
   const emit = (table, eventType, nw, old) => !window.__noLive && setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
@@ -148,12 +148,15 @@
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
       const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
+    if (['push_sub', 'push_unsub', 'avisar_libre'].includes(fn)) return res(null);
+    if (fn === 'avisar_prueba') return res(false);
     return err('rpc desconocida ' + fn);
   }
 
   // Función "entrar": PIN verificado en el "servidor", con bloqueo tras 5 errores.
   const slug = n => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'x';
-  const functions = { async invoke(name, { body }) {
+  const functions = { async invoke(name, { body } = {}) {
+    if (name === 'avisos') return { data: { publicKey: 'BAAA' }, error: null };
     if (window.__offline) return { data: null, error: new Error('Failed to fetch') };
     const mail = slug(body.nick) + '@miembros.cubo.example.com', tries = db.tries = db.tries || {};
     const t = (tries[mail] || []).filter(x => Date.now() - x < 15 * 60e3);

@@ -28,9 +28,9 @@ export async function login(nick, pin) {
 export const logout = () => sb.auth.signOut();
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
@@ -51,7 +51,7 @@ export async function loadTable(t) {
 // onStatus recibe true/false según el canal esté conectado.
 export function subscribe(onChange, onStatus = () => {}) {
   const ch = sb.channel('db');
-  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks'].includes(t)))
+  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
   ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));

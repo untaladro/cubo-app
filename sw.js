@@ -12,3 +12,21 @@ self.addEventListener('fetch', e => {
     return r;
   }).catch(() => caches.match(e.request, { ignoreSearch: true }).then(r => r || caches.match('./index.html'))));
 });
+
+// Avisos (Web Push): se muestran aunque la app esté cerrada; al tocarlos abren la pantalla que corresponde.
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch { d = { title: 'Cubo', body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Cubo', {
+    body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '' },
+    icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const target = new URL('./' + (e.notification.data && e.notification.data.url || ''), self.registration.scope).href;
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(ws => {
+    const w = ws.find(x => x.url.startsWith(self.registration.scope));
+    if (w) { w.navigate(target).catch(() => {}); return w.focus(); }
+    return self.clients.openWindow(target);
+  }));
+});

@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { configured, sb, publicNicks, login, logout, loadAll, subscribe, onEcho, api } from './db.js';
+import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscribe, onEcho, api } from './db.js';
 import * as L from './logic.js';
 import { libre } from './libre.js';
 import { rollDie, flipCoin } from './dice3d.js';
@@ -27,7 +27,7 @@ const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '
 const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-const KEYS = { date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
+const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
 const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
 const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
@@ -993,7 +993,7 @@ function FreeMatches({ S }) {
   const start = run(async e => {
     e.preventDefault();
     if (!p2) throw new Error('Elegí contra quién');
-    const id = libre.create(me, p2);
+    const id = libre.create(me, p2); api.rpc('avisar_libre', { p_to: p2 }).catch(() => {});
     setP2(''); play('vs'); location.hash = 'partida/' + id;
   });
   const drop = m => { libre.end(m.id); toast('Partida terminada'); };
@@ -1430,6 +1430,8 @@ function AjustesTab({ S, mode, setMode }) {
           : html`<div class="aliasok"><span><small>✓ Guardado</small><b>${me.pay_alias}</b></span><button class="btn ghost small" onClick=${() => setAliasEd(true)}>Cambiar</button></div>`}
         <p class="hint">Aparece cuando alguien te tiene que pasar plata en un cubo.</p>
       </div>
+      <h3 class="sec">Avisos en el celu</h3>
+      <${Avisos} S=${S} />
       <h3 class="sec">Pantalla y sonido</h3>
       <div class="card form">
         <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
@@ -1439,6 +1441,66 @@ function AjustesTab({ S, mode, setMode }) {
       </div>
       <button class="btn ghost" onClick=${logout}>Salir</button>
     </div>`;
+}
+
+// ---------- avisos en el celu (Web Push) ----------
+const AV_KINDS = [['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
+  ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'],
+  ['copa', 'Nombre de la Copa'], ['aprobar', 'Alguien espera aprobación']];
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const b64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)); };
+const HORAS = Array.from({ length: 24 }, (_, h) => h);
+
+function Avisos({ S }) {
+  const me = S.me.id;
+  const prefs = (S.aviso_prefs || []).find(p => p.member_id === me) || { off: [], quiet_from: 0, quiet_to: 9 };
+  const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const [ep, setEp] = useState(undefined), [n, setN] = useState(null);
+  const count = () => loadTable('push_subs').then(r => setN(r.filter(x => x.member_id === me).length)).catch(() => {});
+  useEffect(() => {
+    count();
+    if (!can) { setEp(null); return; }
+    navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => setEp(x?.endpoint || null)).catch(() => setEp(null));
+  }, []);
+  const activar = run(async () => {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Los avisos están bloqueados: habilitalos para esta app en los ajustes del celu' : 'Sin permiso no se pueden mandar avisos');
+    const reg = await navigator.serviceWorker.ready;
+    const { data, error } = await sb.functions.invoke('avisos', { method: 'GET' });
+    if (error || !data?.publicKey) throw new Error('Sin conexión: probá de nuevo');
+    const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe().catch(() => {});
+    const x = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) })).toJSON();
+    await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
+    setEp(x.endpoint); count(); toast('Avisos activados en este celu'); play('coin');
+  });
+  const apagar = run(async () => {
+    const reg = await navigator.serviceWorker.ready, x = await reg.pushManager.getSubscription();
+    if (x) { await api.rpc('push_unsub', { p_endpoint: x.endpoint }); await x.unsubscribe().catch(() => {}); }
+    setEp(null); count(); toast('Avisos apagados en este celu');
+  });
+  const probar = run(async () => { toast(await api.rpc('avisar_prueba') ? 'Mandado: tiene que llegar en unos segundos' : 'Primero activá los avisos en este celu'); });
+  const save = run(async p => { await api.upsert('aviso_prefs', { member_id: me, off: prefs.off, quiet_from: prefs.quiet_from, quiet_to: prefs.quiet_to, ...p }, 'member_id'); });
+  const toggle = k => save({ off: prefs.off.includes(k) ? prefs.off.filter(x => x !== k) : [...prefs.off, k] });
+  const kinds = AV_KINDS.filter(([k]) => k !== 'aprobar' || S.me.status === 'active');
+  return html`<div class="card form avisos">
+    ${!can && !isIOS() ? html`<p>Este navegador no puede recibir avisos. Probá con Chrome.</p>`
+      : isIOS() && !standalone() ? html`<div class="iosguide"><p><b>En iPhone, primero agregá la app a la pantalla de inicio:</b></p>
+          <ol><li>Tocá <b>Compartir</b> <span class="ico">⬆</span> abajo en Safari.</li><li>Elegí <b>"Agregar a inicio"</b> y después <b>Agregar</b>.</li><li>Abrí la app desde el ícono nuevo, entrá a Ajustes y tocá <b>Activar avisos</b>.</li></ol>
+          <p class="hint">Hace falta iOS 16.4 o más nuevo.</p></div>`
+      : ep === undefined ? html`<p class="mute">Revisando…</p>`
+      : ep ? html`<div class="aliasok"><span><small>✓ Activados</small><b>En este celu</b></span><button class="btn ghost small" onClick=${probar}>Probar</button></div>
+          <button class="link small" onClick=${apagar}>Apagar en este celu</button>`
+      : html`<button class="btn" onClick=${activar}>🔔 Activar avisos en este celu</button>
+          ${typeof Notification !== 'undefined' && Notification.permission === 'denied' && html`<p class="hint">Están bloqueados: habilitalos en los ajustes del celu para esta app y volvé a tocar.</p>`}`}
+    ${n > 0 && html`<p class="hint">Tenés avisos activados en ${n} ${n === 1 ? 'celu' : 'celus'}.</p>`}
+    <p class="lbl">Qué te avisa</p>
+    <div class="avk">${kinds.map(([k, l]) => html`<label class="sw"><input type="checkbox" checked=${!prefs.off.includes(k)} onChange=${() => toggle(k)} /><span>${l}</span></label>`)}</div>
+    <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>
+    <div class="row2 quiet"><label>De <select aria-label="Silencio desde" value=${prefs.quiet_from} onChange=${e => save({ quiet_from: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label>
+      <label>a <select aria-label="Silencio hasta" value=${prefs.quiet_to} onChange=${e => save({ quiet_to: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label></div>
+    <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p>
+  </div>`;
 }
 
 // ---------- overlays: VS y victoria ----------

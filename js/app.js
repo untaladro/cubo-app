@@ -34,7 +34,16 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 function useSync() { const [ok, setOk] = useState(syncState.ok); useEffect(() => { syncState.subs.add(setOk); return () => syncState.subs.delete(setOk); }, []); return ok; }
 const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
-const run = fn => async (...a) => { try { await fn(...a); } catch (e) { console.error(e); toast(e.message || String(e), true); } };
+// Acciones de botones: errores como aviso, y un segundo toque mientras la primera se guarda se ignora
+// (evita sedes, gastos o cubos duplicados por doble toque).
+const inFlight = new Set();
+const run = fn => async (...a) => {
+  const key = fn.toString() + '|' + a.map(x => x && typeof x === 'object' ? (x.id ?? (x.preventDefault ? 'ev' : JSON.stringify(x))) : String(x)).join('|');
+  a.forEach(x => x?.preventDefault && x.type === 'submit' && x.preventDefault()); // nunca dejar que el form recargue la página
+  if (inFlight.has(key)) return;
+  inFlight.add(key);
+  try { await fn(...a); } catch (e) { console.error(e); toast(e.message || String(e), true); } finally { inFlight.delete(key); }
+};
 
 // ---------- datos derivados ----------
 function derive(D, userId) {
@@ -227,8 +236,11 @@ function Pending({ me }) {
 // ---------- AVATAR ----------
 // Achica la imagen para que suba rápido (lado mayor 640 px), sin pixelarla ni recortarla.
 async function shrink(file, max = 640) {
-  const img = await createImageBitmap(file), k = Math.min(1, max / Math.max(img.width, img.height));
-  if (k === 1 && file.size < 400e3) return file;
+  let img;
+  try { img = await createImageBitmap(file); }
+  catch { throw new Error('No pude abrir esa foto' + (/heic|heif/i.test(file.type + file.name) ? ' (formato HEIC del iPhone): en Ajustes > Cámara > Formatos elegí "Más compatible", o mandá una captura' : '')); }
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  if (k === 1 && file.size < 400e3 && /^image\/(jpeg|png|webp|gif)$/.test(file.type)) return file;
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
   const png = file.type === 'image/png' || file.type === 'image/gif';
@@ -441,7 +453,7 @@ function CuboView({ S, c }) {
   const [rmDate, setRmDate] = useState(null);
   const delDate = run(async d => { await api.remove('cubo_dates', { id: d.id }); setRmDate(null); toast(`Se quitó el ${fmtDay(d.day)}`); });
   const pastDay = c.day && c.day < today();
-  const addDate = run(async e => { e.preventDefault(); if (!nd.day) return;
+  const addDate = run(async e => { e.preventDefault(); if (!nd.day) throw new Error('Elegí el día');
     if (nd.day < today()) throw new Error('Esa fecha ya pasó');
     if (dates.some(d => d.day === nd.day)) throw new Error(`El ${fmtDay(nd.day)} ya está propuesto`);
     await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
@@ -553,7 +565,7 @@ function Asado({ S, c }) {
   const me = S.me.id;
   const items = (S.shop_items || []).filter(x => x.cubo_id === c.id).sort((a, b) => (a.created_at || '').localeCompare(b.created_at || ''));
   const [it, setIt] = useState(''), [q, setQ] = useState('');
-  const add = run(async e => { e.preventDefault(); if (!it.trim()) return; await api.insert('shop_items', { cubo_id: c.id, item: it.trim().slice(0, 60), qty: q.trim().slice(0, 20) || null }); setIt(''); setQ(''); play('up'); });
+  const add = run(async e => { e.preventDefault(); if (!it.trim()) throw new Error('¿Qué hay que llevar?'); await api.insert('shop_items', { cubo_id: c.id, item: it.trim().slice(0, 60), qty: q.trim().slice(0, 20) || null }); setIt(''); setQ(''); play('up'); });
   const typical = run(async () => { await api.insert('shop_items', L.asadoList(Math.max(S.players.length, 5)).map(([item, qty]) => ({ cubo_id: c.id, item, qty: qty || null }))); play('coin'); });
   const upd = (x, patch) => run(() => api.update('shop_items', { id: x.id }, patch))();
   const done = items.filter(x => x.done).length;
@@ -682,7 +694,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
   const propose = run(async vid => { await api.upsert('cubo_venues', { cubo_id: c.id, venue_id: vid, state: S.venues.find(v => v.id === vid)?.owner_id === me ? 'available' : 'proposed' }); setAdd(false); });
   const [rmV, setRmV] = useState(null);
   const delV = run(async v => { await api.remove('cubo_venues', { cubo_id: c.id, venue_id: v.id }); setRmV(null); toast(`Se quitó ${v.name}`); });
-  const newVenue = run(async e => { e.preventDefault(); if (!name.trim()) return;
+  const newVenue = run(async e => { e.preventDefault(); if (!name.trim()) throw new Error('Poné el nombre de la sede (ej: Casa de Chori)');
     const same = S.venues.find(v => v.name.trim().toLowerCase() === name.trim().toLowerCase());
     if (same) { if (cv.some(x => x.venue_id === same.id)) throw new Error(`${same.name} ya está propuesta`); await propose(same.id); setName(''); setOwner(''); return; }
     const [v] = await api.insert('venues', { name: name.trim(), owner_id: owner || null }); await propose(v.id); setName(''); setOwner(''); });
@@ -698,8 +710,8 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
     ${add ? html`<div class="card form">
         <p class="lbl">Sedes guardadas</p>
         <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>
-        <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" value=${name} onInput=${e => setName(e.target.value)} />
-          <select aria-label="Dueño" value=${owner} onChange=${e => setOwner(e.target.value)}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+        <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" maxlength="60" value=${name} onInput=${e => setName(e.target.value)} />
+          <select aria-label="Dueño" value=${owner} onChange=${e => { const o = e.target.value; const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
           <button class="btn" type="submit">Proponer</button></form></div>`
       : html`<button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>`}`;
 }
@@ -778,8 +790,9 @@ function CloseCubo({ S, c, label, onClose }) {
 function PhotoUp({ S, c, kind = 'dia', label = '📷 Subir fotos' }) {
   const [busy, setBusy] = useState(0);
   const up = run(async e => {
-    const files = [...(e.target.files || [])].filter(f => f.type.startsWith('image/')); e.target.value = '';
-    if (!files.length) return;
+    const all = [...(e.target.files || [])]; e.target.value = '';
+    const files = all.filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic|heif|avif)$/i.test(f.name));
+    if (!files.length) { if (all.length) throw new Error('Eso no parece una foto'); return; }
     setBusy(files.length);
     try { for (const f of files) { const url = await api.uploadPhoto(c.id, await shrink(f, 1600)); await api.insert('cubo_photos', { cubo_id: c.id, url, kind }); setBusy(b => b - 1); } }
     finally { setBusy(0); }

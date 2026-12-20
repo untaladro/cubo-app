@@ -327,3 +327,58 @@ export function breakdown(expenses, settlements, players) {
     net: (r.paid - r.share + r.sent - r.received) / 100 }));
   return { rows: out, outsiders: out.filter(r => !players.includes(r.id)).map(r => r.id) };
 }
+
+// ---------- Liga eterna: Glicko-2 (Mark Glickman, http://www.glicko.net/glicko/glicko2.pdf) ----------
+// Cada jugador: r (puntaje, arranca 1500), rd (incertidumbre, arranca 350), vol (volatilidad).
+// Un "período" = un día de cubo: todas sus partidas se procesan juntas.
+const G2 = { tau: 0.5, scale: 173.7178, eps: 1e-6 };
+export function glickoPeriod(players, games) {
+  // players: Map id -> {r, rd, vol}; games: [{a, b, s}] con s = 1 si ganó a, 0 si ganó b, 0.5 empate.
+  const toMu = p => ({ mu: (p.r - 1500) / G2.scale, phi: p.rd / G2.scale, vol: p.vol });
+  const g = phi => 1 / Math.sqrt(1 + 3 * phi * phi / (Math.PI * Math.PI));
+  const E = (mu, muj, phij) => 1 / (1 + Math.exp(-g(phij) * (mu - muj)));
+  const out = new Map();
+  for (const [id, p] of players) {
+    const me = toMu(p);
+    const mine = games.flatMap(x => x.a === id ? [[x.b, x.s]] : x.b === id ? [[x.a, 1 - x.s]] : []);
+    if (!mine.length) { out.set(id, { ...p, rd: Math.min(350, Math.sqrt(me.phi ** 2 + me.vol ** 2) * G2.scale) }); continue; }
+    let vInv = 0, dSum = 0;
+    for (const [oid, s] of mine) {
+      const o = toMu(players.get(oid)), e = E(me.mu, o.mu, o.phi), gg = g(o.phi);
+      vInv += gg * gg * e * (1 - e); dSum += gg * (s - e);
+    }
+    const v = 1 / vInv, delta = v * dSum;
+    // Nueva volatilidad (algoritmo de Illinois, paso 5 del paper).
+    const a = Math.log(me.vol ** 2), f = x => Math.exp(x) * (delta ** 2 - me.phi ** 2 - v - Math.exp(x)) / (2 * (me.phi ** 2 + v + Math.exp(x)) ** 2) - (x - a) / (G2.tau ** 2);
+    let A = a, B;
+    if (delta ** 2 > me.phi ** 2 + v) B = Math.log(delta ** 2 - me.phi ** 2 - v);
+    else { let k = 1; while (f(a - k * G2.tau) < 0) k++; B = a - k * G2.tau; }
+    let fA = f(A), fB = f(B);
+    while (Math.abs(B - A) > G2.eps) { const C = A + (A - B) * fA / (fB - fA), fC = f(C); if (fC * fB <= 0) { A = B; fA = fB; } else fA /= 2; B = C; fB = fC; }
+    const vol = Math.exp(A / 2), phiStar = Math.sqrt(me.phi ** 2 + vol ** 2);
+    const phi = 1 / Math.sqrt(1 / phiStar ** 2 + 1 / v), mu = me.mu + phi ** 2 * dSum;
+    out.set(id, { r: mu * G2.scale + 1500, rd: phi * G2.scale, vol });
+  }
+  return out;
+}
+
+// Liga a partir de partidas firmadas de cubos: [{day, p1, p2, g1, g2}]. Devuelve ranking + cara a cara.
+export function league(matches) {
+  const days = [...new Set(matches.map(m => m.day))].sort();
+  let P = new Map();
+  const stats = new Map(), h2h = new Map();
+  const st = id => { if (!stats.has(id)) stats.set(id, { w: 0, l: 0 }); return stats.get(id); };
+  for (const d of days) {
+    const ms = matches.filter(m => m.day === d && m.p2 && m.g1 != null && m.g1 !== m.g2);
+    for (const m of ms) for (const id of [m.p1, m.p2]) if (!P.has(id)) P.set(id, { r: 1500, rd: 350, vol: 0.06 });
+    P = glickoPeriod(P, ms.map(m => ({ a: m.p1, b: m.p2, s: m.g1 > m.g2 ? 1 : 0 })));
+    for (const m of ms) {
+      const w = m.g1 > m.g2 ? m.p1 : m.p2, l = w === m.p1 ? m.p2 : m.p1;
+      st(w).w++; st(l).l++;
+      const k = w + '|' + l; h2h.set(k, (h2h.get(k) || 0) + 1);
+    }
+  }
+  const rows = [...P].map(([id, p]) => ({ id, r: Math.round(p.r), rd: Math.round(p.rd), safe: Math.round(p.r - 2 * p.rd), ...stats.get(id) }))
+    .sort((a, b) => b.safe - a.safe || b.r - a.r);
+  return { rows, vs: (a, b) => [h2h.get(a + '|' + b) || 0, h2h.get(b + '|' + a) || 0] };
+}

@@ -175,6 +175,11 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
         await p.waitForSelector('.vrow small:has-text("1/")', { timeout: 3000 }); await shot('12e-nombre');
         await p.selectOption('select[aria-label="Año"]', '2026');
       }
+      // Liga eterna: antes de 2027 avisa cuándo arranca; desde 2027 muestra el ranking.
+      await p.click('.cuptabs button:has-text("Liga eterna")'); await p.waitForTimeout(200);
+      const y0 = new Date(await p.evaluate(() => Date.now())).getFullYear();
+      if (y0 < 2027 ? !(await p.locator('text=Arranca el 1/1/2027').count()) : (await p.locator('.liga .st').count()) < 4) throw new Error('liga eterna mal');
+      await shot('12f-liga'); await p.click('.cuptabs button:has-text("Copa")');
       await p.click('.pgrid .ph.admin'); await p.waitForSelector('.hero img.hph'); await shot('12b-registro');
       await p.click('a.crown:has-text("Registro")'); await p.waitForSelector('.hrow', { timeout: 3000 }); await shot('12c-lista');
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300); await shot('13-gente');

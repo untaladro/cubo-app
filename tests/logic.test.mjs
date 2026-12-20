@@ -135,3 +135,14 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   if (L4.topTie(t1, sw).length !== 2 || L4.topTie(t2, sw).length !== 2) throw new Error('empate en la punta sin aviso');
   console.log('eliminación directa ok');
 }
+{
+  const L5 = await import('../js/logic.js');
+  // Ejemplo numérico del paper de Glickman: 1500/200 gana a 1400/30, pierde con 1550/100 y 1700/300 -> 1464.06 / 151.52 / 0.05999.
+  const P = new Map([['me', { r: 1500, rd: 200, vol: 0.06 }], ['a', { r: 1400, rd: 30, vol: 0.06 }], ['b', { r: 1550, rd: 100, vol: 0.06 }], ['c', { r: 1700, rd: 300, vol: 0.06 }]]);
+  const solo = new Map([...P].map(([k, v]) => [k, v]));
+  const out = L5.glickoPeriod(solo, [{ a: 'me', b: 'a', s: 1 }, { a: 'me', b: 'b', s: 0 }, { a: 'me', b: 'c', s: 0 }]).get('me');
+  if (Math.abs(out.r - 1464.06) > 0.05 || Math.abs(out.rd - 151.52) > 0.05 || Math.abs(out.vol - 0.05999) > 0.0001) throw new Error('glicko2 ' + JSON.stringify(out));
+  const lg = L5.league([{ day: '2027-01-10', p1: 'x', p2: 'y', g1: 2, g2: 0 }, { day: '2027-01-10', p1: 'x', p2: 'z', g1: 2, g2: 1 }, { day: '2027-02-01', p1: 'y', p2: 'x', g1: 2, g2: 1 }]);
+  if (lg.rows[2].id !== 'z' || lg.vs('x', 'y').join() !== '1,1') throw new Error('liga ' + JSON.stringify(lg.rows));
+  console.log('glicko-2 ok');
+}

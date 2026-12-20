@@ -1241,7 +1241,7 @@ function CopaTab({ S }) {
   const nowY = new Date().getFullYear(), dec = new Date().getMonth() === 11;
   // En diciembre ya aparece el año que viene, para votar el nombre de la edición.
   const years = [...new Set([nowY, ...(dec ? [nowY + 1] : []), ...S.seasons.map(s => s.year)])].sort((a, b) => b - a);
-  const [y, setY] = useState(nowY);
+  const [y, setY] = useState(nowY), [liga, setLiga] = useState(location.hash.includes('liga'));
   const season = S.seasons.find(s => s.year === y);
   const fromApp = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => [
     { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
@@ -1251,8 +1251,10 @@ function CopaTab({ S }) {
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
-  return html`<${Bar} title=${'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
+  return html`<${Bar} title=${liga ? 'Liga eterna' : 'Cucopa ' + y} sub=${season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${html`<select class="crown" aria-label="Año" value=${y} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
     <div class="body">
+      <div class="seg2 cuptabs"><button aria-pressed=${!liga} onClick=${() => setLiga(false)}><b>🏆 Copa</b></button><button aria-pressed=${liga} onClick=${() => setLiga(true)}><b>📈 Liga eterna</b></button></div>
+      ${liga ? html`<${Liga} S=${S} />` : html`
       ${season?.champion_id && html`<div class="hero champ"><${Av} m=${S.mem.get(season.champion_id)} cls="av56" /><div><p class="t">🏆 Campeón ${y}</p><p>${S.mem.get(season.champion_id)?.nick}</p></div></div>`}
       ${y === nowY && admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
       ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}${sum.avg ? ` · ${sum.avg} jugadores en promedio (máx. ${sum.max})` : ''}</small></div>`}
@@ -1264,7 +1266,26 @@ function CopaTab({ S }) {
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
       ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
         return adm.length > 0 && html`<h3 class="sec">Admins del ${y}</h3><div class="pgrid">${adm.map(([c, p]) => html`<a class="ph admin" href=${'#historial/' + c.id}><img loading="lazy" src=${p.url} alt=${'Admin ' + (S.mem.get(c.winner_id)?.nick || '')} /><b>♛ ${S.mem.get(c.winner_id)?.nick || ''} · ${fmtDay(c.day)}</b></a>`)}</div>`; })()}
+      `}
     </div>`;
+}
+
+// Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
+const LIGA_DESDE = '2027-01-01';
+function Liga({ S }) {
+  const me = S.me.id;
+  const cubos = new Map(S.cubos.filter(c => !c.is_test && c.day && c.day >= LIGA_DESDE).map(c => [c.id, c]));
+  const ms = S.matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day }));
+  const { rows, vs } = L.league(ms);
+  const how = html`<details class="more how"><summary>¿Cómo funciona?</summary>
+    <p>Usa <b>Glicko-2</b> (de Mark Glickman), una mejora del Elo: además del puntaje guarda cuánta confianza hay en él. Todos arrancan en 1500.</p>
+    <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan.</p>
+    <p>Quien jugó poco o hace mucho que no viene tiene un "±" grande: sus partidas lo mueven más rápido. El orden usa el puntaje prudente (puntaje − 2 × incertidumbre), así nadie queda arriba con dos partidas de suerte.</p>
+    <p>Fuente: <a href="http://www.glicko.net/glicko/glicko2.pdf" target="_blank" rel="noopener">glicko.net/glicko/glicko2.pdf</a></p></details>`;
+  if (!rows.length) return html`<div class="card"><p><b>Arranca el 1/1/2027.</b> Desde ahí, cada partida firmada de un cubo mueve el puntaje de los dos.</p></div>${how}`;
+  return html`<div class="stand liga">${rows.map((r, i) => { const [a, b] = vs(me, r.id);
+      return html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}<small>${r.w}-${r.l}${r.id !== me && a + b ? ` · vos ${a}-${b}` : ''}</small></span><span class="mute">±${2 * r.rd}</span><b>${r.r}</b></div>`; })}</div>
+    <p class="hint">"vos 3-1": cómo te fue contra esa persona en la liga.</p>${how}`;
 }
 
 // Cierre del año, nombre de la edición (propuesto y votado) y premio.

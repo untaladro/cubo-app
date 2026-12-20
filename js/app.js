@@ -386,8 +386,7 @@ function NoCubo({ S }) {
   return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
-      <p class="ready">PUSH START</p>
-      <button class="btn" onClick=${() => { setForm(true); play('coin'); }}>Proponer cubo</button>
+      <button class="start" onClick=${() => { setForm(true); play('coin'); }}><span class="ready">PUSH START</span><small>Proponer cubo</small></button>
       <a class="btn ghost aslink" href="#torneo">⚔ Jugar una partida libre</a>
       <${Pasados} S=${S} />
     </div>`;

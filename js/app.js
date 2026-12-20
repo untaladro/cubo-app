@@ -184,7 +184,7 @@ const Bar = ({ title, sub, chip }) => {
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
   <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
-  <div class="bart"><h2 class=${String(title).length > 14 ? "long" : ""}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
+  <div class="bart"><h2 class=${String(title).length > 20 ? "xlong" : String(title).length > 14 ? "long" : ""}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
     <a href="#gente" class=${b.cur === 'gente' ? 'on' : ''} aria-label=${'Gente' + (b.pend ? `, ${b.pend} para aprobar` : '')}><${Icon} k="people" />${b.pend > 0 && html`<b class="dot">${b.pend}</b>`}</a>
@@ -413,7 +413,7 @@ function NoCubo({ S }) {
   if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
   return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
-      <${PendNote} S=${S} />
+      <${PendNote} S=${S} /><${Instalar} home />
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <button class="start attract" onClick=${() => { setForm(true); play('coin'); }} aria-label="Push start: proponer cubo">
         <span class="marq" aria-hidden="true"><i>★</i> CUBO ${y} <i>★</i></span>
@@ -546,7 +546,7 @@ function CuboView({ S, c, arg }) {
 
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
-    <div class="body"><${PendNote} S=${S} />
+    <div class="body"><${PendNote} S=${S} /><${Instalar} home />
       ${jumps([['cfg', '⚙ Ajustes', ''], ['#torneo', 'Cubo', c.status === 'playing' ? 'en juego' : ''], ...(S.cubo_photos ? [['fotos-' + c.id, 'Fotos', String(S.cubo_photos.filter(p => p.cubo_id === c.id).length || '')]] : []), jAsado, jGastos])}
       <div class="daycard">
         <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>
@@ -1430,6 +1430,7 @@ function AjustesTab({ S, mode, setMode }) {
           : html`<div class="aliasok"><span><small>✓ Guardado</small><b>${me.pay_alias}</b></span><button class="btn ghost small" onClick=${() => setAliasEd(true)}>Cambiar</button></div>`}
         <p class="hint">Aparece cuando alguien te tiene que pasar plata en un cubo.</p>
       </div>
+      <${Instalar} />
       <h3 class="sec">Avisos en el celu</h3>
       <${Avisos} S=${S} />
       <h3 class="sec">Pantalla y sonido</h3>
@@ -1451,6 +1452,27 @@ const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.p
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const b64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)); };
 const HORAS = Array.from({ length: 24 }, (_, h) => h);
+
+// Instalar la app: en Android/Chrome usa el aviso de instalación del navegador; en iPhone muestra la guía.
+function useInstall() {
+  const [, bump] = useState(0);
+  useEffect(() => { const f = () => bump(x => x + 1); addEventListener('cubo-instalable', f); return () => removeEventListener('cubo-instalable', f); }, []);
+  if (standalone()) return null;
+  if (window.__bip) return { kind: 'prompt', go: async () => { const e = window.__bip; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === 'accepted') { window.__bip = null; toast('¡Listo! Abrila desde el ícono'); } } };
+  if (isIOS()) return { kind: 'ios' };
+  return null;
+}
+const IosSteps = () => html`<ol class="iossteps"><li>Tocá <b>Compartir</b> <span class="ico">⬆</span> abajo en Safari.</li><li>Elegí <b>"Agregar a inicio"</b> y después <b>Agregar</b>.</li><li>Abrí la app desde el ícono nuevo.</li></ol>`;
+function Instalar({ home }) {
+  const ins = useInstall(), [open, setOpen] = useState(false), [hid, setHid] = useState(pref.get('cubo-noinstall', '') === '1');
+  if (!ins || (home && hid)) return null;
+  const btn = ins.kind === 'prompt' ? html`<button class="btn" onClick=${run(ins.go)}>📲 Instalar la app</button>` : html`<button class="btn" onClick=${() => setOpen(!open)}>📲 Instalar la app</button>`;
+  return html`<div class=${'card install' + (home ? ' home' : '')}>
+    ${home && html`<button class="del" aria-label="No mostrar más" onClick=${() => { pref.set('cubo-noinstall', '1'); setHid(true); }}>✕</button>`}
+    <p><b>Tenela como app en el celu:</b> ícono propio, pantalla completa y avisos.</p>
+    ${btn}${open && html`<${IosSteps} />`}
+  </div>`;
+}
 
 function Avisos({ S }) {
   const me = S.me.id;

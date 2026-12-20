@@ -910,3 +910,17 @@ a.mybal::after{margin-left:0}
 .avisos .quiet label{display:flex;align-items:center;gap:6px}
 .avisos .iosguide ol{margin:6px 0 6px 18px;padding:0;display:grid;gap:6px}
 .avisos .ico{display:inline-block;padding:0 4px;border:1px solid currentColor;border-radius:4px}
+/* Barra de arriba con la misma altura en todas las pestañas (que la pantalla no salte al cambiar):
+   título en una línea (los largos con letra más chica) y subtítulo de hasta dos líneas. */
+.bart{display:flex;flex-direction:column;min-height:calc(var(--bart-h, 78px));max-height:calc(var(--bart-h, 78px));overflow:hidden}
+.bart h2,.bart h2.long,.bart h2.xlong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.15}
+.app .bar .bart h2.long{font-size:.8em}
+.app .bar .bart h2.xlong{font-size:.7em}
+.barsub small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.app[data-skin=arcade] .barsub small{display:-webkit-box}
+.install{position:relative;margin-bottom:12px}
+.install p{margin:0 0 10px;padding-right:28px}
+.install .del{position:absolute;top:6px;right:6px}
+.install .iossteps{margin:10px 0 0 18px;padding:0;display:grid;gap:6px}
+.install .ico{display:inline-block;padding:0 4px;border:1px solid currentColor;border-radius:4px}
+.install .iossteps,.avisos .iosguide ol{margin-left:0;padding-left:24px}

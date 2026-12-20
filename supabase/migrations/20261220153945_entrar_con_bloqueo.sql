@@ -101,5 +101,5 @@ insert into member_pins (user_id, legacy)
   select u.id, u.encrypted_password from auth.users u
   where u.encrypted_password is not null and u.encrypted_password <> ''
   on conflict (user_id) do nothing;
-update auth.users set encrypted_password = crypt(encode(gen_random_bytes(24), 'hex'), gen_salt('bf'))
+update auth.users set encrypted_password = extensions.crypt(encode(extensions.gen_random_bytes(24), 'hex'), extensions.gen_salt('bf'))
   where id in (select user_id from member_pins where legacy is not null);

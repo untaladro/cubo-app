@@ -413,7 +413,7 @@ function NoCubo({ S }) {
   const last = S.closed[0], y = new Date().getFullYear();
   const top = L.cupRanking(cupRows(S, y)).filter(r => r.wins || r.finals).slice(0, 5);
   if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
-  return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
+  return html`<${Bar} title=${feliz(S)} sub=${llenar(S, cartel(S).s)} S=${S} />
     <div class="body">
       <${PendNote} S=${S} /><${Instalar} home />
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
@@ -718,7 +718,11 @@ function Gastos({ S, c, players: pl }) {
 
 // Lo que me deben o debo de cubos cerrados, y el acceso al registro.
 // Chiste interno: "Feliz viernes, Lucas. No hay nada programado".
-const feliz = S => 'Feliz ' + new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + S.me.nick;
+// El Admin o un mod lo pueden cambiar en Ajustes (settings 'cartel'); {dia} y {apodo} se completan solos.
+const CARTEL = { t: 'Feliz {dia} {apodo}', s: 'No hay nada programado' };
+const cartel = S => ({ ...CARTEL, ...(S.settings.cartel || {}) });
+const llenar = (S, x) => String(x || '').replace(/\{dia\}/gi, new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' })).replace(/\{apodo\}/gi, S.me.nick).trim();
+const feliz = S => llenar(S, cartel(S).t) || llenar(S, CARTEL.t);
 
 function Pasados({ S }) {
   const me = S.me.id;
@@ -1442,8 +1446,23 @@ function AjustesTab({ S, mode, setMode }) {
         <p class="lbl">Tema del grupo ${isAdmin ? '' : '(lo elige el Admin del cubo)'}</p>
         <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!isAdmin} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
       </div>
+      ${(isAdmin || isModOf(S)) && html`<h3 class="sec">Cartel de inicio</h3><${CartelEd} S=${S} />`}
       <button class="btn ghost" onClick=${logout}>Salir</button>
     </div>`;
+}
+
+// El cartel de arriba de iasejuega cuando no hay cubo. Solo Admin del cubo y mods.
+function CartelEd({ S }) {
+  const c = cartel(S), [t, setT] = useState(c.t), [sb, setSb] = useState(c.s);
+  const save = run(async v => { await api.upsert('settings', { key: 'cartel', value: v }); toast(v.t === CARTEL.t && v.s === CARTEL.s ? 'Cartel original' : 'Cartel guardado'); });
+  const T = t.trim().slice(0, 40), Sb = sb.trim().slice(0, 60);
+  return html`<form class="card form cartel" onSubmit=${run(async () => { if (!T) throw new Error('Poné un título'); await save({ t: T, s: Sb }); })}>
+    <label class="lbl" for="ct">Título</label><input id="ct" maxlength="40" value=${t} onInput=${e => setT(e.target.value)} />
+    <label class="lbl" for="cs">Abajo</label><input id="cs" maxlength="60" value=${sb} onInput=${e => setSb(e.target.value)} />
+    <p class="hint">{dia} pone el día de la semana y {apodo} el apodo de quien mira. Así se ve para vos:</p>
+    <div class="cprev"><b>${llenar(S, T) || '—'}</b><small>${llenar(S, Sb)}</small></div>
+    <div class="row2"><button class="btn" type="submit">Guardar</button><button class="btn ghost" type="button" onClick=${() => { setT(CARTEL.t); setSb(CARTEL.s); save(CARTEL); }}>Volver al original</button></div>
+  </form>`;
 }
 
 // ---------- avisos en el celu (Web Push) ----------

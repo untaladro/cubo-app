@@ -163,7 +163,7 @@ const Bar = ({ title, sub, chip }) => {
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
   <span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(document.querySelector('.app')?.dataset.mode === 'light') }} />
-  <div class="bart"><h2>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
+  <div class="bart"><h2 class=${String(title).length > 14 ? "long" : ""}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
     <a href="#gente" class=${b.cur === 'gente' ? 'on' : ''} aria-label=${'Gente' + (b.pend ? `, ${b.pend} para aprobar` : '')}><${Icon} k="people" />${b.pend > 0 && html`<b class="dot">${b.pend}</b>`}</a>
@@ -383,7 +383,7 @@ function NoCubo({ S }) {
   const [form, setForm] = useState(false);
   const last = S.closed[0];
   if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
-  return html`<${Bar} title="Sin cubo armado" sub="Proponé fechas y arrancamos" S=${S} />
+  return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <p class="ready">PUSH START</p>
@@ -673,6 +673,9 @@ function Gastos({ S, c, players: pl }) {
 }
 
 // Lo que me deben o debo de cubos cerrados, y el acceso al registro.
+// Chiste interno: "Feliz viernes, Lucas. No hay nada programado".
+const feliz = S => 'Feliz ' + new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + S.me.nick;
+
 function Pasados({ S }) {
   const me = S.me.id;
   let mine = 0; for (const r of S.owed.values()) mine += r.balance.get(me) || 0;
@@ -782,7 +785,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
 // ---------- TORNEO ----------
 function TorneoTab({ S }) {
   const c = S.cubo;
-  if (!c) return html`<${Bar} title="Cubo" sub="No hay cubo armado" /><div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><a class="btn ghost aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
+  if (!c) return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" /><div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><a class="btn ghost aslink" href="#cubo">Proponer cubo</a><${Tools} /></div>`;
   if (c.status === 'open' && !c.is_test) {
     const falta = [!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', S.players.length < 5 && `${5 - S.players.length} anotados más (hay ${S.players.length})`].filter(Boolean);
     return html`<${Bar} title="Cubo" sub="Todavía no está confirmado" />

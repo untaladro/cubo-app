@@ -817,3 +817,4 @@ ul.bd .bdn span{white-space:nowrap;flex:none}
 /* Deudas de cubos anteriores */
 .olddebts summary{font-weight:700}
 .olddebts .xfers{margin-top:8px}
+.bart h2.long{white-space:normal;overflow:visible;font-size:.78em;line-height:1.15}

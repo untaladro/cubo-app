@@ -264,6 +264,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('15b-deudas-viejas');
       await p.click('.olddebts .xf.me:has-text("14/3") .xpay'); await p.click('.olddebts button:text-is("Sí, pagado")'); await p.waitForTimeout(300);
       if ((await p.locator('.olddebts .xf:has-text("14/3")').count()) !== 1) throw new Error('la deuda vieja pagada no se fue');
+      // Versión nueva publicada: al volver a la pestaña aparece el cartel para actualizar.
+      await p.route('**/js/app.js', r => r.request().method() === 'HEAD' ? r.fulfill({ status: 200, headers: { etag: '"nueva"' }, body: '' }) : r.continue());
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await p.waitForSelector('.newver', { timeout: 4000 }); await shot('15c-version-nueva'); await p.unroute('**/js/app.js');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
   } catch {}

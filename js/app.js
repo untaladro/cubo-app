@@ -33,6 +33,20 @@ const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
 // Estado del canal de tiempo real, para el indicador "EN VIVO".
 const syncState = { ok: null, was: null, subs: new Set() };
+// Aviso de versión nueva: compara la firma (ETag) de los archivos de la app con la que había al abrir.
+// Se revisa al volver a la pestaña y cada 15 minutos; si cambió, aparece el cartel para recargar.
+const APP_FILES = ['js/app.js', 'js/db.js', 'js/logic.js', 'js/libre.js', 'css/app.css', 'index.html'];
+const sig = () => Promise.all(APP_FILES.map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? (r.headers.get('etag') || r.headers.get('last-modified') || '') : '').catch(() => null)))
+  .then(xs => xs.includes(null) ? null : xs.join('|'));
+function useNewVersion() {
+  const [nv, setNv] = useState(false), base = useRef(null);
+  useEffect(() => {
+    const check = async () => { if (document.visibilityState !== 'visible') return; const s = await sig(); if (!s) return; if (base.current == null) base.current = s; else if (s !== base.current) setNv(true); };
+    check(); const id = setInterval(check, 15 * 60e3); document.addEventListener('visibilitychange', check);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', check); };
+  }, []);
+  return nv;
+}
 function useSync() { const [ok, setOk] = useState(syncState.ok); useEffect(() => { syncState.subs.add(setOk); return () => syncState.subs.delete(setOk); }, []); return ok; }
 const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
 // Acciones de botones: errores como aviso, y un segundo toque mientras la primera se guarda se ignora
@@ -141,7 +155,8 @@ function App() {
   const wasStatus = useRef(myStatus);
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
   const skin = S?.settings?.theme || 'arcade';
-  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
+  const newVer = useNewVersion();
+  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
 
   if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p></div>`);
   if (!session) return shell(html`<${Login} />`);

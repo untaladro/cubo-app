@@ -142,11 +142,6 @@
       for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id);
       db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
     }
-    if (fn === 'close_season') {
-      const old = db.t.seasons.find(x => x.year === a.p_year); if (old?.champion_id) return err('Esa Copa ya está cerrada');
-      const row = { ...(old || { year: a.p_year }), champion_id: a.p_champion, closed_at: now() };
-      db.t.seasons = [...db.t.seasons.filter(x => x.year !== a.p_year), row]; save(); emit('seasons', 'UPDATE', row, old || {}); return res(null);
-    }
     if (fn === 'next_round') {
       const d = db.t.drafts.find(x => x.id === a.p_draft); if (!d) return err('No existe ese draft');
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);

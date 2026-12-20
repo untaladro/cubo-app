@@ -100,7 +100,6 @@ export const api = {
     if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
-    if (fn === 'close_season') { const { data: r } = await sb.from('seasons').select('*').match({ year: args.p_year }); mine('seasons', 'UPDATE', r); }
     return data;
   },
   // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).

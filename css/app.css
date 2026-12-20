@@ -988,3 +988,11 @@ a.mybal::after{margin-left:0}
 /* La ✕ de los fondos no hereda el reseteo del botón de la miniatura. */
 .fondos .fo>button.fx{all:revert;position:absolute;top:3px;right:3px;width:28px;height:28px;padding:0;background:#000;color:#fff;border:2px solid #fff;font:700 14px/24px sans-serif;cursor:pointer;z-index:2}
 .app .bar .bart h2.fit,.app[data-skin=arcade] .bar .bart h2.fit{font-size:clamp(16px,max(calc(var(--w) / (var(--n) * .6)),min(calc(var(--w) * 1.8 / (var(--n) * .6)),22px)),28px)}
+/* Fecha y hora con formato argentino: texto visible, selector nativo transparente encima. */
+.fh{position:relative;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:44px;padding:0 12px;border:var(--bw) solid var(--line);background:var(--card2,var(--card));color:var(--ink);font:inherit;min-width:0}
+.fh.vacio .fhv{color:var(--mute)}
+.fh .fhv{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fh .fhi{flex:none;font-size:.9em}
+.fh>input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;padding:0;border:0;cursor:pointer;min-height:0}
+.tinline .fh{display:inline-flex;min-width:110px}
+.fh .fhi{filter:grayscale(1);opacity:.75}

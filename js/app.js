@@ -459,8 +459,8 @@ function NewCubo({ S, onDone }) {
   return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas con su horario" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
     <form class="body form" onSubmit=${save}>
       <p class="lbl">Fechas posibles y hora de arranque</p>
-      ${dates.map((d, i) => html`<div class="dtrow"><input type="date" min=${today()} aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
-        <input type="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
+      ${dates.map((d, i) => html`<div class="dtrow"><${Fh} t="date" min=${today()} aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
+        <${Fh} t="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
       <label class="lbl" for="co">Colección</label><select id="co" onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option selected=${x === col}>${x}</option>`)}</select>
@@ -544,7 +544,7 @@ function CuboView({ S, c, arg }) {
         ${c.is_test ? html`<${Confirm2} label="Borrar cubo de prueba (con todo lo que tenga)" onYes=${delCubo} />` : html`<${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`}`
         : html`<p class="hint">Volver a armado, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
     </div></details>`;
-  const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><input type="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
+  const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
@@ -596,7 +596,7 @@ function CuboView({ S, c, arg }) {
                 ? html`<span class="rmq">${vs.length ? `¿Quitarla? Se pierden ${vs.length} ${vs.length === 1 ? 'voto' : 'votos'}` : '¿Quitarla?'} <button class="link" onClick=${() => delDate(d)}>Sí</button> <button class="link" onClick=${() => setRmDate(null)}>No</button></span>`
                 : html`<button class="link rm" aria-label=${'Quitar la fecha ' + fmtDay(d.day)} onClick=${() => setRmDate(d.id)}>Quitar</button>`)}</div></div>`; })}
           <details class="more" open=${dates.length === 0}><summary>Proponer otra fecha</summary>
-            <form class="dtrow" onSubmit=${addDate}><input type="date" min=${today()} aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><input type="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
+            <form class="dtrow" onSubmit=${addDate}><${Fh} t="date" min=${today()} aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><${Fh} t="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
 
       <h3 class="sec" id="sec-sede">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
@@ -1477,6 +1477,17 @@ function Fondos({ S, puede }) {
     ${puede && html`<p class="hint">Conviene una imagen apaisada (ancha). Se ve recortada a lo ancho, pegada abajo.</p>`}`;
 }
 
+// Fecha y hora siempre a la argentina (26/12/2026, 16:00), aunque el celu esté en inglés:
+// se muestra el texto formateado y el selector nativo queda invisible encima, al tocar se abre.
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const fmtFh = (t, v) => { if (!v) return t === 'date' ? 'dd/mm/aaaa' : '--:--';
+  if (t === 'time') return v.slice(0, 5);
+  const [y, m, d] = v.split('-'); return `${DIAS[new Date(+y, m - 1, +d).getDay()]} ${d}/${m}/${y}`; };
+function Fh({ t, value, ...p }) {
+  return html`<span class=${'fh' + (value ? '' : ' vacio')}><span class="fhv" aria-hidden="true">${fmtFh(t, value)}</span><span class="fhi" aria-hidden="true">${t === 'date' ? '📅' : '🕓'}</span>
+    <input type=${t} value=${value} ...${p} onClick=${e => { try { e.currentTarget.showPicker?.(); } catch {} }} /></span>`;
+}
+
 // ---------- avisos en el celu (Web Push) ----------
 const AV_KINDS = [['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
   ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'],
@@ -1511,8 +1522,9 @@ function Avisos({ S }) {
   const me = S.me.id;
   const prefs = (S.aviso_prefs || []).find(p => p.member_id === me) || { off: [], quiet_from: 0, quiet_to: 9 };
   const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const [ep, setEp] = useState(undefined), [n, setN] = useState(null);
-  const count = () => loadTable('push_subs').then(r => setN(r.filter(x => x.member_id === me).length)).catch(() => {});
+  const [ep, setEp] = useState(undefined), [mias, setMias] = useState([]);
+  const count = () => loadTable('push_subs').then(r => setMias(r.filter(x => x.member_id === me).map(x => x.endpoint))).catch(() => {});
+  const n = mias.length, otros = mias.filter(x => x !== ep);
   useEffect(() => {
     count();
     if (!can) { setEp(null); return; }
@@ -1524,7 +1536,7 @@ function Avisos({ S }) {
     const reg = await navigator.serviceWorker.ready;
     const { data, error } = await sb.functions.invoke('avisos', { method: 'GET' });
     if (error || !data?.publicKey) throw new Error('Sin conexión: probá de nuevo');
-    const old = await reg.pushManager.getSubscription(); if (old) await old.unsubscribe().catch(() => {});
+    const old = await reg.pushManager.getSubscription(); if (old) { await api.rpc('push_unsub', { p_endpoint: old.endpoint }).catch(() => {}); await old.unsubscribe().catch(() => {}); }
     const x = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) })).toJSON();
     await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
     setEp(x.endpoint); count(); toast('Avisos activados en este celu'); play('coin');
@@ -1534,6 +1546,8 @@ function Avisos({ S }) {
     if (x) { await api.rpc('push_unsub', { p_endpoint: x.endpoint }); await x.unsubscribe().catch(() => {}); }
     setEp(null); count(); toast('Avisos apagados en este celu');
   });
+  // Suscripciones viejas (de antes de reactivar o de otro navegador) que siguen anotadas.
+  const soloEste = run(async () => { for (const x of otros) await api.rpc('push_unsub', { p_endpoint: x }); count(); toast('Listo: avisos solo en este celu'); });
   const probar = run(async () => { toast(await api.rpc('avisar_prueba') ? 'Mandado: tiene que llegar en unos segundos' : 'Primero activá los avisos en este celu'); });
   const save = run(async p => { await api.upsert('aviso_prefs', { member_id: me, off: prefs.off, quiet_from: prefs.quiet_from, quiet_to: prefs.quiet_to, ...p }, 'member_id'); });
   const toggle = k => save({ off: prefs.off.includes(k) ? prefs.off.filter(x => x !== k) : [...prefs.off, k] });
@@ -1548,7 +1562,8 @@ function Avisos({ S }) {
           <button class="link small" onClick=${apagar}>Apagar en este celu</button>`
       : html`<button class="btn" onClick=${activar}>🔔 Activar avisos en este celu</button>
           ${typeof Notification !== 'undefined' && Notification.permission === 'denied' && html`<p class="hint">Están bloqueados: habilitalos en los ajustes del celu para esta app y volvé a tocar.</p>`}`}
-    ${n > 0 && html`<p class="hint">Tenés avisos activados en ${n} ${n === 1 ? 'celu' : 'celus'}.</p>`}
+    ${n > 0 && html`<p class="hint">Tenés avisos activados en ${n} ${n === 1 ? 'celu' : 'celus'}${ep && otros.length ? ` (este y ${otros.length} más)` : ''}.</p>`}
+    ${ep && otros.length > 0 && html`<button class="link small" onClick=${soloEste}>¿Tenés un solo celu? Dejar solo este</button>`}
     <details class="avdet"><summary><span>Qué te avisa</span><small>${kinds.filter(([k]) => !prefs.off.includes(k)).length} de ${kinds.length} · 🌙 ${prefs.quiet_from === prefs.quiet_to ? 'no' : `${prefs.quiet_from}–${prefs.quiet_to} h`}</small></summary>
     <div class="avk">${kinds.map(([k, l]) => html`<label class="sw"><input type="checkbox" checked=${!prefs.off.includes(k)} onChange=${() => toggle(k)} /><span>${l}</span></label>`)}</div>
     <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>

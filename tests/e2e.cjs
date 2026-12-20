@@ -12,6 +12,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
   if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
+  if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
@@ -40,15 +41,19 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
       await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
       await p.click('summary:has-text("Proponer otra fecha")');
-      const later = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 4); return d.toISOString().slice(0, 10); });
-      const past = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return d.toISOString().slice(0, 10); });
+      // Dentro del año en curso (si no, la Copa del año no muestra el cubo); en fecha local, no UTC.
+      const later = await p.evaluate(() => { const d = new Date(), y = d.getFullYear(); d.setDate(d.getDate() + 4); if (d.getFullYear() > y) d.setFullYear(y, 11, 31); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
+      const past = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
       await p.fill('input[aria-label="Nueva fecha"]', past); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(200);
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('dejó proponer una fecha pasada');
       await p.fill('input[aria-label="Nueva fecha"]', later); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(250);
       if ((await p.locator('.card.vote').count()) !== 2) throw new Error('no apareció la fecha nueva');
-      await p.click('.card.vote >> nth=0 >> button.rm'); await shot('04a-quitar-fecha'); await p.click('.card.vote >> nth=0 >> .rmq button:text-is("Sí")'); await p.waitForTimeout(250);
+      const keep = later.slice(8).replace(/^0/, '') + '/' + later.slice(5, 7).replace(/^0/, '');
+      const other = p.locator(`.card.vote:not(:has-text(" ${keep} "))`);
+      await other.locator('button.rm').click(); await shot('04a-quitar-fecha'); await other.locator('.rmq button:text-is("Sí")').click(); await p.waitForTimeout(250);
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('no se quitó la fecha');
       await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
+      if (!(await p.textContent('.dchosen b')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.dchosen b'));
       await p.click('button:has-text("+ Proponer sede")'); await p.fill('#vn', 'Casa de Chori');
       await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);

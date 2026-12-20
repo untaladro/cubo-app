@@ -469,8 +469,9 @@ function CuboView({ S, c }) {
       <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
       <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
       <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
-      ${day && html`<button class="btn ghost" onClick=${() => setCubo({ status: 'open' })}>Volver a armado (reabrir inscripción)</button>`}
-      <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />
+      ${boss ? html`${day && html`<${Confirm2} label="Volver a armado (reabrir inscripción)" onYes=${() => setCubo({ status: 'open' })} />`}
+        <${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`
+        : html`<p class="hint">Volver a armado o cancelar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
     </div></details>`;
   const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><input type="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
@@ -639,7 +640,9 @@ function HistTab({ S, arg }) {
     if (c.status !== 'closed') return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${c.status === 'cancelled' ? 'Cancelado' : 'En curso'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
         ${c.status === 'cancelled' && html`<p class="hint">Este cubo se canceló. Si fue sin querer, se puede reactivar${S.cubo ? ' cuando no haya otro cubo armándose' : ''}.</p>
-          ${!S.cubo && html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />`}`}
+          ${!S.cubo && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id
+            ? html`<${Confirm2} label="Reactivar este cubo" onYes=${revive} />`
+            : html`<p class="hint">Lo puede reactivar ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`)}`}
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
     return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />

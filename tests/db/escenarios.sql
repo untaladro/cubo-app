@@ -94,3 +94,20 @@ insert into cubo_dates (cubo_id, day) select id, current_date + 12 from cubos wh
 update cubo_venues set state = 'available'; update cubos set venue_id = (select id from venues where name='Casa test') where title='p2';
 insert into cubo_photos (cubo_id, url, kind) select id, 'https://x/z.jpg', 'admin' from cubos where title='p2';
 update cubos set status = 'closed' where title='p2'; select count(*) as fechas_que_quedan from cubo_dates where cubo_id = (select id from cubos where title='p2');
+\echo '29a) Entra Chori (miembro común) y Taladro lo aprueba'
+reset role; insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000005','chori'); set role authenticated;
+select as_user(5); select nick from claim_member('Chori'); select as_user(1); update members set status='active' where nick='Chori';
+\echo '29) Chori (ni creador, ni Admin, ni mod) no puede cancelar, reactivar ni volver a armado'
+select as_user(1); insert into cubos (title) values ('p4');
+insert into cubo_dates (cubo_id, day) select id, current_date + 5 from cubos where title='p4';
+insert into cubo_venues (cubo_id, venue_id, state) select c.id, v.id, 'available' from cubos c, venues v where c.title='p4' and v.name='Casa test';
+update cubos set day = current_date + 5, venue_id = (select id from venues where name='Casa test') where title='p4';
+update cubos set status = 'confirmed' where title='p4';
+select as_user(5); update cubos set status = 'open' where title='p4';
+update cubos set status = 'cancelled' where title='p4'; select status from cubos where title='p4';
+\echo '30) Pero si Chori (dueño de la sede) avisa que la sede no está, el cubo vuelve solo a armado'
+update cubo_venues set state = 'unavailable' where cubo_id = (select id from cubos where title='p4'); select status, venue_id is null as sin_sede from cubos where title='p4';
+\echo '31) Taladro (creador) cancela; Chori no lo puede reactivar; Taladro sí'
+select as_user(1); update cubos set status = 'cancelled' where title='p4';
+select as_user(5); update cubos set status = 'open' where title='p4'; select status from cubos where title='p4';
+select as_user(1); update cubos set status = 'open' where title='p4'; select status from cubos where title='p4';

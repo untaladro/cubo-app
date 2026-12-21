@@ -11,9 +11,9 @@ import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, p
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
 // Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
-const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label }) => {
+const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita }) => {
   const T = onClick ? 'button' : 'div';
-  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick} aria-label=${label}>
+  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
     <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">READY</span>`}</span>
@@ -693,13 +693,13 @@ function Mesa8({ S, c, dia, onJoin }) {
     if (!dia) return S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'ANOTADO';
     if (listos.has(m.id)) return 'READY!';
     if (!abierto) return S.alias.has(m.id) ? m.nick : 'ANOTADO';
-    return m.id === me ? 'TOCÁ ACÁ' : 'ESPERANDO';
+    return m.id === me ? "I'M READY?" : 'ESPERANDO';
   };
   const armadoToggle = !dia && !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
-    ${abierto && sinDraft && inList && !listos.has(me) && html`<button type="button" class="imready" onClick=${() => marcar(me)}>▶ I'M READY ◀<small>¿Ya estás en la mesa? Tocá acá o tu panel</small></button>`}
+    ${abierto && sinDraft && inList && !listos.has(me) && html`<p class="imready" aria-live="polite">▶ TOCÁ TU PANEL: I'M READY ◀</p>`}
     <div class="plgrid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
-      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} stats=${S.statTxt(m.id)} onClick=${toca(m.id)}
+      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.statTxt(m.id)} onClick=${toca(m.id)}
           label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
         : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? 'PRESS START' : 'INSERT COIN'} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
     ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<button type="button" class=${listos.has(i) ? 'listo' : ''} onClick=${toca(i)} disabled=${!toca(i)}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b>${dia && listos.has(i) && html`<small>READY</small>`}</button>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}

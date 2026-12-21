@@ -1198,13 +1198,13 @@ button.pl:disabled{cursor:default}
 .app[data-skin=arcade] .alsor button{border:2px solid #000;box-shadow:2px 2px 0 #000}
 @media (prefers-reduced-motion:reduce){.plok,.mesa8.todos .pl.listo .plp{animation:none}}
 
-/* Invitación al READY: titila desde dos horas antes del arranque. */
-.imready{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:10px 8px;font:400 calc(16px*var(--dsz)) var(--disp);color:#000;background:#5fd35a;border:3px solid #000;border-radius:var(--r);box-shadow:4px 4px 0 #000;cursor:pointer;animation:imready 1s steps(1) infinite}
-.imready small{font:400 .55em/1.2 var(--body);color:#000}
-.app[data-skin=arcade] .imready{font-size:14px}
-.app[data-skin=arcade] .imready small{font:400 17px/1.1 var(--body)}
-@keyframes imready{50%{background:#ffd23f}}
-.imready:active{transform:translate(3px,3px);box-shadow:none}
-@media (prefers-reduced-motion:reduce){.imready{animation:none}}
+/* Invitación al READY (desde dos horas antes): titila tu panel y una línea arriba; se marca tocando el panel. */
+.imready{margin:0;text-align:center;font:400 calc(13px*var(--dsz)) var(--disp);color:#5fd35a;text-shadow:2px 2px 0 #000;animation:imready 1s steps(1) infinite}
+.app[data-skin=arcade] .imready{font:400 11px/1.4 "Press Start 2P",monospace}
+@keyframes imready{50%{color:#ffd23f}}
+.plgrid .pl.invita .plp{animation:invita .8s steps(1) infinite}
+.pl.invita .plps{color:#5fd35a!important;animation:imready 1s steps(1) infinite}
+@keyframes invita{0%{border-color:#5fd35a;box-shadow:0 0 0 2px #000,0 0 16px #5fd35a}50%{border-color:#ffd23f;box-shadow:0 0 0 2px #000,0 0 6px #ffd23f}}
+@media (prefers-reduced-motion:reduce){.imready,.plgrid .pl.invita .plp,.pl.invita .plps{animation:none}}
 /* Barra: el subtítulo nunca se mete abajo de la chapita. */
 .bar .barsub{gap:8px}

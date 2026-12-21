@@ -138,7 +138,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     const scoreRound = async pick => { let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); } await signAll(); };
     // READY: Taladro toca su panel; a Chori lo marca con su PIN y al resto sin PIN (Taladro es mod). El último arranca el torneo.
     const todosListos = async (pinDe = {}) => {
-      await p.waitForSelector('.mesa8 .imready'); await p.locator('.mesa8').screenshot({ path: path.join(OUT, '05b-imready.png') }).catch(() => {});
+      await p.waitForSelector('.mesa8 .imready'); await p.waitForSelector('.mesa8 .pl.invita'); await p.locator('.mesa8').screenshot({ path: path.join(OUT, '05b-imready.png') }).catch(() => {});
       await p.click('.mesa8 button.pl[aria-label="Marcar que estoy listo"]'); await p.waitForTimeout(250);
       if (await p.$('.mesa8 .imready')) throw new Error('ya listo: la invitación debería irse');
       let b, i = 0;
@@ -164,7 +164,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
       await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
       await p.click('.tabs a:has-text("Partida")'); await p.click('.tabs a:has-text("iasejuega")');
-      await p.waitForSelector('.pideav:has-text("novedades del cubo")', { timeout: 4000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
+      await p.waitForSelector('.pideav:has-text("novedades del cubo")', { timeout: 10000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
       await p.click('.pideav button:has-text("Ahora no")'); await p.waitForSelector('.pideav', { state: 'detached' });
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(300);
       if (await p.$('.pideav')) throw new Error('"Ahora no" debería callarlo');

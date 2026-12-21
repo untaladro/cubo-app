@@ -59,7 +59,7 @@ function useNewVersion() {
   return nv;
 }
 function useSync() { const [ok, setOk] = useState(syncState.ok); useEffect(() => { syncState.subs.add(setOk); return () => syncState.subs.delete(setOk); }, []); return ok; }
-const toast = (msg, bad) => toastFn({ msg, bad, t: Date.now() });
+const toast = (msg, bad) => { if (bad) play('error'); toastFn({ msg, bad, t: Date.now() }); };
 // Acciones de botones: errores como aviso, y un segundo toque mientras la primera se guarda se ignora
 // (evita sedes, gastos o cubos duplicados por doble toque).
 // Releer todo de la base (después de acciones que borran mucho de una).
@@ -175,10 +175,11 @@ function App() {
   const fichaGrupo = S?.settings?.theme === 'ia' ? S?.settings?.tema_ia : null;
   const grupo = useMemo(() => !sinTema && fichaGrupo ? TE.validar(fichaGrupo).ficha : null, [fichaGrupo]);
   const tema = prueba || grupo;
-  temaIA = tema; setSonidosTema(tema?.sonidos);
+  temaIA = tema;
   useEffect(() => TE.aplicar(tema), [tema]);
   const skin = tema ? tema.base : S?.settings?.theme && S.settings.theme !== 'ia' ? S.settings.theme : 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
+  setSonidosTema(TE.sonidosDe(tema, sec));
   const newVer = useNewVersion();
   const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
 

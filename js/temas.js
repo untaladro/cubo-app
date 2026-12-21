@@ -49,7 +49,9 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const FUENTE = /^[A-Za-z0-9][A-Za-z0-9 ]{1,39}$/, NOMBRE = /^[a-z0-9_-]{1,30}$/, URL_OK = /^(https:\/\/|data:image\/|temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(png|webp|jpg|svg)$)/;
 const TRAZO = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,2000}$/;
 export const ICONOS = ['cal', 'sword', 'cube', 'cup', 'people', 'gear', 'home', 'cards', 'money', 'grill'];
-export const SONIDOS = ['coin', 'ding', 'up', 'down', 'tick', 'vs', 'win', 'ko', 'full'];
+export const SONIDOS = ['coin', 'ding', 'up', 'down', 'tick', 'vs', 'win', 'ko', 'full', 'error'];
+const AUDIO_OK = /^(https:\/\/|data:audio\/|temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(mp3|m4a|ogg|wav)$)/;
+const FUENTE_OK = /^temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(ttf|otf|woff2?)$/;
 const TONOS = ['square', 'sine', 'triangle', 'sawtooth'];
 
 // ---------- la hoja de estilo libre ----------
@@ -84,7 +86,7 @@ export function limpiarEstilo(css, raiz = '.app.app[data-tema="ia"]', imagenes =
   const c = sinComentarios(css);
   for (const [re, m] of PROHIBIDO) if (re.test(c)) return { error: m };
   const fuera = [];
-  const res = (c.match(/url\(([^)]*)\)/gi) || []).every(u => { const v = u.slice(4, -1).trim().replace(/^["']|["']$/g, ''); if (/^img:/.test(v)) return true; if (/^(https:\/\/|data:(image|font)\/)/.test(v) || URL_OK.test(v)) return true; fuera.push(v.slice(0, 40)); return false; });
+  const res = (c.match(/url\(([^)]*)\)/gi) || []).every(u => { const v = u.slice(4, -1).trim().replace(/^["']|["']$/g, ''); if (/^img:/.test(v)) return true; if (/^(https:\/\/|data:(image|font)\/)/.test(v) || URL_OK.test(v) || FUENTE_OK.test(v)) return true; fuera.push(v.slice(0, 40)); return false; });
   if (!res) return { error: 'url() solo acepta https, data:image o img:nombre (' + fuera[0] + ')' };
   const conImg = s => s.replace(/url\(\s*["']?img:([a-z0-9_-]+)["']?\s*\)/g, (_, k) => imagenes[k] ? `url("${imagenes[k]}")` : 'none');
   try {
@@ -131,13 +133,16 @@ export function validar(entrada) {
     if (!SECCIONES[k]) { avisos.push(`Pestaña "${k}" no existe, la ignoro`); continue; }
     if (limpiaTxt(v) && v.length <= 14) out.pestanas[k] = v; else errores.push(`Pestaña "${k}": hasta 14 letras`);
   }
-  // Sonidos: un link a un audio, una melodía de tonos, o "nada" para silenciarlo.
-  if (f.sonidos !== undefined) for (const [k, v] of Object.entries(f.sonidos || {})) {
-    if (!SONIDOS.includes(k)) { avisos.push(`Sonido "${k}" no existe (son: ${SONIDOS.join(', ')}), lo ignoro`); continue; }
-    if (v === 'nada' || (typeof v === 'string' && /^(https:\/\/|data:audio\/)/.test(v))) out.sonidos[k] = v;
-    else if (Array.isArray(v) && v.length <= 24 && v.every(t => t && TONOS.includes(t.tipo || 'square') && +t.f >= 20 && +t.f <= 8000 && +t.d > 0 && +t.d <= 3 && (t.en || 0) >= 0 && (t.en || 0) <= 5 && (t.vol ?? .06) <= .3)) out.sonidos[k] = v.map(t => ({ f: +t.f, d: +t.d, en: +(t.en || 0), tipo: t.tipo || 'square', vol: +(t.vol ?? .06), hasta: t.hasta ? +t.hasta : undefined, ruido: !!t.ruido }));
-    else errores.push(`Sonido "${k}": link https, "nada", o lista de tonos {f, d, en, tipo, vol, hasta}`);
-  }
+  // Sonidos: un link a un audio, una melodía de tonos, o "nada" para silenciarlo. Generales y por sección.
+  const sonidos = (m, donde) => { const o = {};
+    for (const [k, v] of Object.entries(m || {})) {
+      if (!SONIDOS.includes(k)) { avisos.push(`${donde}: sonido "${k}" no existe (son: ${SONIDOS.join(', ')}), lo ignoro`); continue; }
+      if (v === 'nada' || (typeof v === 'string' && AUDIO_OK.test(v))) o[k] = v;
+      else if (Array.isArray(v) && v.length <= 24 && v.every(t => t && TONOS.includes(t.tipo || 'square') && +t.f >= 20 && +t.f <= 8000 && +t.d > 0 && +t.d <= 3 && (t.en || 0) >= 0 && (t.en || 0) <= 5 && (t.vol ?? .06) <= .3)) o[k] = v.map(t => ({ f: +t.f, d: +t.d, en: +(t.en || 0), tipo: t.tipo || 'square', vol: +(t.vol ?? .06), hasta: t.hasta ? +t.hasta : undefined, ruido: !!t.ruido }));
+      else errores.push(`${donde}: sonido "${k}": link https, "nada", o lista de tonos {f, d, en, tipo, vol, hasta}`);
+    }
+    return o; };
+  out.sonidos = sonidos(f.sonidos, 'sonidos');
   if (f.estilo !== undefined) { const e = limpiarEstilo(f.estilo); if (e.error) errores.push('estilo: ' + e.error); else out.estilo = f.estilo; }
   const tam = f.tamano_texto ?? f.tamano;
   if (tam !== undefined) { const n = +tam; if (n >= 14 && n <= 24) out.tamano = n; else errores.push('"tamano_texto" va de 14 a 24'); }
@@ -160,6 +165,7 @@ export function validar(entrada) {
     else for (const [s, v] of Object.entries(f.secciones)) {
       if (!SECCIONES[s]) { avisos.push(`Sección "${s}" no existe (son: ${Object.keys(SECCIONES).join(', ')}), la ignoro`); continue; }
       out.secciones[s] = { oscuro: paleta(v?.oscuro, `${s}.oscuro`), claro: v?.claro ? paleta(v.claro, `${s}.claro`) : null, estilo: '' };
+      if (v?.sonidos) out.secciones[s].sonidos = sonidos(v.sonidos, s + '.sonidos');
       if (v?.estilo !== undefined) { const e = limpiarEstilo(v.estilo); if (e.error) errores.push(`${s}.estilo: ` + e.error); else out.secciones[s].estilo = v.estilo; }
     }
   }
@@ -228,3 +234,4 @@ export const iconoDe = (f, k) => { const v = f?.iconos?.[k]; if (!v) return null
 export const paraGuardar = f => { const { problemas, pendientes, ...g } = f; if (g.tamano) { g.tamano_texto = g.tamano; delete g.tamano; } for (const k of pendientes || []) g.imagenes = { ...g.imagenes, [k]: 'subir' }; return g; };
 export const pestanaDe = (f, k, d) => f?.pestanas?.[k] || d;
 export const sonidoDe = (f, k) => f?.sonidos?.[k];
+export const sonidosDe = (f, sec) => f ? { ...f.sonidos, ...(f.secciones?.[sec]?.sonidos || {}) } : null;

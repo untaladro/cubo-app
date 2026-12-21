@@ -13,7 +13,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const p = await ctx.newPage();
   if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
   // TEMA=starcraft corre todo con esa ficha de ejemplo puesta (para ver cada pantalla con el tema).
-  if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); }
+  if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>.probando{display:none!important}</style>'))); }
   if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
@@ -25,7 +25,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   // Desplegables propios (no <select>): abrir por su nombre y tocar la opción exacta.
   const elegir = async (label, txt) => { await p.click(`.desp-b[aria-label="${label}"]`); await p.click(`.desp-l button:has(b:text-is("${txt}"))`); };
   const closeOverlay = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
-  const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n').slice(0, process.env.TEMA ? 12 : 1).join(' | ')); await shot('fail-' + name); throw e; } };
+  const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n').slice(0, process.env.TEMA ? 30 : 1).join(' | ')); await shot('fail-' + name); throw e; } };
 
   try {
     await step('login', async () => {
@@ -170,6 +170,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
     };
     await step('cartel-avisos', async () => {
+      if (process.env.TEMA) return; // con un tema en prueba, en su lugar va la franja "Probando"
       // Anotado al cubo y sin avisos: aparece el cartel; "Ahora no" lo calla (y sigue callado al volver).
       // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
       await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
@@ -377,7 +378,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.setInputFiles('#ti-extra', { name: 'x.png', mimeType: 'image/png', buffer: PNG });
       await p.waitForFunction(() => !document.querySelector('#tficha').value.includes('"subir"'), null, { timeout: 4000 });
       await p.click('button:text-is("Probar en este aparato")'); await p.waitForSelector('.app[data-tema="ia"] .probando');
-      if (!(await p.textContent('.tabs')).includes('Colmena')) throw new Error('la prueba del tema no cambió las pestañas');
+      if (!(await p.textContent('.tabs')).includes('Zerg')) throw new Error('la prueba del tema no cambió las pestañas');
       if (await p.evaluate(() => window.__fakeDb().t.settings.some(x => x.key === 'tema_ia'))) throw new Error('probar no tiene que tocar la base');
       await shot('16b-probando');
       await p.click('.probando button:text-is("Quitar")'); await p.waitForSelector('.app:not([data-tema])');

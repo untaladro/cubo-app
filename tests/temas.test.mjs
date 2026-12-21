@@ -25,7 +25,7 @@ const sels = [];
 (function rec(t) { for (const m of t.matchAll(/([^{}]+)\{((?:[^{}]|\{[^{}]*\})*)\}/g)) { const pre = m[1].trim(); if (/^@(media|supports)/.test(pre)) rec(m[2]); else if (!/^@/.test(pre)) sels.push(...pre.split(',')); } })(css);
 for (const x of sels) assert.ok(x.trim().startsWith('.app.app[data-tema="ia"]'), 'selector suelto: ' + x);
 assert.ok(css.includes('.app.app[data-tema="ia"][data-sec=partida] .ctl'));
-assert.ok(css.includes('.app.app[data-tema="ia"][data-sec=iasejuega]{background'), '.app de la sección = la raíz');
+assert.ok(css.includes('.app.app[data-tema="ia"][data-sec=iasejuega]{--emblema'), '.app de la sección = la raíz');
 // Lo que el filtro no deja pasar
 const E = T.limpiarEstilo;
 for (const malo of ['@import url(https://x.com/a.css);', '.a{background:url(http://x.com/a.png)}', '.a{background:url(javascript:alert(1))}',

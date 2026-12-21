@@ -1223,3 +1223,4 @@ button.pl:disabled{cursor:default}
 .timg{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.85em;min-width:0}
 .timg img,.timg .falta{width:64px;height:64px;object-fit:contain;display:grid;place-items:center;border:1px dashed var(--line);border-radius:var(--r);color:var(--mute)}
 .timg b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.app:has(.probando) .body{padding-bottom:64px}

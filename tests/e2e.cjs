@@ -77,7 +77,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(200);
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
       // Confirmado: la grilla de 8 sigue, ahora con el READY del día del cubo.
-      await p.waitForSelector('.mesa8 .plgrid'); if (!/READY/.test(await p.textContent('.hud'))) throw new Error('el día del cubo debería contar los READY');
+      await p.waitForSelector('.mesa8 .plgrid'); if (!/READY/.test(await p.textContent('.hud'))) throw new Error('el día del cubo (sin hora) debería contar los READY');
       await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04k-mesa-dia.png') }); await p.evaluate(() => scrollTo(0, 0)); await shot('04k0-dia-arriba');
       await p.click('button:has-text("Cargar lista típica")'); await p.waitForTimeout(200);
       await p.click('.shop li >> nth=0 >> button:has-text("Lo llevo")');
@@ -138,7 +138,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     const scoreRound = async pick => { let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); } await signAll(); };
     // READY: Taladro toca su panel; a Chori lo marca con su PIN y al resto sin PIN (Taladro es mod). El último arranca el torneo.
     const todosListos = async (pinDe = {}) => {
+      await p.waitForSelector('.mesa8 .imready'); await p.locator('.mesa8').screenshot({ path: path.join(OUT, '05b-imready.png') }).catch(() => {});
       await p.click('.mesa8 button.pl[aria-label="Marcar que estoy listo"]'); await p.waitForTimeout(250);
+      if (await p.$('.mesa8 .imready')) throw new Error('ya listo: la invitación debería irse');
       let b, i = 0;
       while ((b = await p.$('.mesa8 button.pl[aria-label^="Marcar listo a "]')) && i++ < 20) {
         const who = (await b.getAttribute('aria-label')).replace('Marcar listo a ', '').replace(' con su PIN', '');

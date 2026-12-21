@@ -1197,3 +1197,14 @@ button.pl:disabled{cursor:default}
 .alsor button small{font:400 7px "Press Start 2P",monospace;color:#5fd35a}
 .app[data-skin=arcade] .alsor button{border:2px solid #000;box-shadow:2px 2px 0 #000}
 @media (prefers-reduced-motion:reduce){.plok,.mesa8.todos .pl.listo .plp{animation:none}}
+
+/* Invitación al READY: titila desde dos horas antes del arranque. */
+.imready{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:10px 8px;font:400 calc(16px*var(--dsz)) var(--disp);color:#000;background:#5fd35a;border:3px solid #000;border-radius:var(--r);box-shadow:4px 4px 0 #000;cursor:pointer;animation:imready 1s steps(1) infinite}
+.imready small{font:400 .55em/1.2 var(--body);color:#000}
+.app[data-skin=arcade] .imready{font-size:14px}
+.app[data-skin=arcade] .imready small{font:400 17px/1.1 var(--body)}
+@keyframes imready{50%{background:#ffd23f}}
+.imready:active{transform:translate(3px,3px);box-shadow:none}
+@media (prefers-reduced-motion:reduce){.imready{animation:none}}
+/* Barra: el subtítulo nunca se mete abajo de la chapita. */
+.bar .barsub{gap:8px}

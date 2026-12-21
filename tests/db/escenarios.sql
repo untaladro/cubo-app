@@ -302,3 +302,12 @@ reset role; select string_agg((select nick from members where id = member_id), '
 \echo '80) Listo: con el cubo en juego ya no se marca'
 set session_replication_role = replica; update cubos set status = 'playing' where title = 'listos'; set session_replication_role = origin; set role authenticated; select as_user(4); select marcar_listo((select id from cubos where title='listos'));
 reset role;
+\echo '81) Listo: dos horas antes: con el arranque en 1 h 30 ya se marca; con el arranque en 3 h todavía no'
+reset role; set session_replication_role = replica;
+update cubos set status = 'confirmed', start_time = to_char(now() at time zone 'America/Argentina/Buenos_Aires' + interval '90 minutes', 'HH24:MI') where title = 'listos';
+set session_replication_role = origin;
+select listo_abierto((select id from cubos where title='listos')) as en_hora_y_media;
+set session_replication_role = replica;
+update cubos set start_time = to_char(now() at time zone 'America/Argentina/Buenos_Aires' + interval '3 hours', 'HH24:MI') where title = 'listos';
+set session_replication_role = origin;
+select listo_abierto((select id from cubos where title='listos')) or (now() at time zone 'America/Argentina/Buenos_Aires')::time > '21:00' as en_tres_horas_salvo_de_noche;

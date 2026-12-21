@@ -148,9 +148,9 @@
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
       const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
-    // "I'm ready": misma regla que la base (el día del cubo, desde 1 h antes; prueba siempre).
+    // "I'm ready": misma regla que la base (el día del cubo, desde 2 h antes; prueba siempre).
     const abierto = c => { if (c.is_test) return true; const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-      if (c.day !== hoy) return false; if (!/^\d{1,2}:\d{2}/.test(c.start_time || '')) return true; const [h, mi] = c.start_time.split(':').map(Number); return d.getHours() * 60 + d.getMinutes() >= h * 60 + mi - 60; };
+      if (c.day !== hoy) return false; if (!/^\d{1,2}:\d{2}/.test(c.start_time || '')) return true; const [h, mi] = c.start_time.split(':').map(Number); return d.getHours() * 60 + d.getMinutes() >= h * 60 + mi - 120; };
     const jefe = c => { const me = M.find(x => x.id === meId()); return c.created_by === me?.id || (db.t.settings.find(x => x.key === 'mods')?.value || []).includes(me?.nick) || db.t.settings.find(x => x.key === 'admin_nick')?.value === me?.nick; };
     if (fn === 'marcar_listo') {
       const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c) return err('No existe ese cubo');

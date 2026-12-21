@@ -4,6 +4,7 @@ import * as L from './logic.js';
 import { libre } from './libre.js';
 import * as DD from './daditos.js';
 import * as FI from './fichas.js';
+import * as TE from './temas.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
 import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
@@ -16,7 +17,7 @@ const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label,
   return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
-    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">READY</span>`}</span>
+    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
   </${T}>`;
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
@@ -28,6 +29,10 @@ const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
+// Tema hecho con IA: la ficha de prueba de este aparato (luego, la del grupo).
+let temaIA = null;
+const leerTemaIA = () => { try { const t = localStorage.getItem('cubo-tema-prueba'); return t ? TE.validar(t).ficha : null; } catch { return null; } };
+const txt = k => TE.textoDe(temaIA, k);
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
 const COLLECTIONS = ['Cuoriginal', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
@@ -160,9 +165,14 @@ function App() {
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
   const [tour, setTour] = useState(() => pref.get('cubo-tour', '') !== 'visto');
   useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
-  const skin = S?.settings?.theme || 'arcade';
+  const [tema, setTema] = useState(leerTemaIA);
+  useEffect(() => { const f = () => setTema(leerTemaIA()); addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
+  temaIA = tema;
+  useEffect(() => TE.aplicar(tema), [tema]);
+  const skin = tema ? tema.base : S?.settings?.theme || 'arcade';
+  const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   const newVer = useNewVersion();
-  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
+  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
 
   if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p><${Lento} /></div>`);
   if (!session) return shell(html`<${Login} />`);
@@ -691,9 +701,9 @@ function Mesa8({ S, c, dia, onJoin }) {
   };
   const sub = (m, i) => {
     if (!dia) return S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'ANOTADO';
-    if (listos.has(m.id)) return 'READY!';
+    if (listos.has(m.id)) return txt('ready');
     if (!abierto) return S.alias.has(m.id) ? m.nick : 'ANOTADO';
-    return m.id === me ? "I'M READY?" : 'ESPERANDO';
+    return m.id === me ? txt('listo') : txt('esperando');
   };
   const armadoToggle = !dia && !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
@@ -2083,7 +2093,7 @@ function Overlays({ S }) {
       <div class="vsd l"><div class="vsav"><${Av} m=${a} /></div><p class="vsn">${S.name(a?.id)}</p></div>
       <div class="vsmark"><span>VS</span></div>
       <div class="vsd r"><div class="vsav"><${Av} m=${b} /></div><p class="vsn">${S.name(b?.id)}</p></div>
-      <p class="vsf">¡FIGHT!</p>
+      <p class="vsf">${txt('pelea')}</p>
       <p class="vsseed">Sorteo #${vsM.seed || '----'} · tocá para seguir</p></div>`;
   }
   return null;

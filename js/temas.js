@@ -111,7 +111,7 @@ export function validar(entrada) {
     try { f = JSON.parse(t); } catch { return { ficha: null, errores: ['No es una ficha: copiá solo el bloque que empieza con { y termina con }'], avisos }; }
   }
   if (!f || typeof f !== 'object' || Array.isArray(f)) return { ficha: null, errores: ['La ficha tiene que ser un objeto { … }'], avisos };
-  const out = { formato: 1, nombre: '', base: 'arcade', fuentes: {}, oscuro: {}, claro: null, secciones: {}, textos: {}, imagenes: {}, iconos: {}, pestanas: {}, sonidos: {}, estilo: '' };
+  const out = { formato: 1, nombre: '', base: 'arcade', fuentes: {}, oscuro: {}, claro: null, secciones: {}, textos: {}, imagenes: {}, iconos: {}, pestanas: {}, sonidos: {}, estilo: '', pendientes: [] };
   if (typeof f.nombre !== 'string' || !f.nombre.trim() || f.nombre.length > 40 || /[<>{}]/.test(f.nombre)) errores.push('Falta "nombre" (hasta 40 letras)'); else out.nombre = f.nombre.trim();
   if (f.base !== undefined) { if (BASES.includes(f.base)) out.base = f.base; else errores.push(`"base" tiene que ser ${BASES.join(', ')}`); }
   for (const k of ['titulos', 'texto']) { const v = f.fuentes?.[k]; if (v === undefined) continue; if (typeof v === 'string' && FUENTE.test(v)) out.fuentes[k] = v; else errores.push(`Fuente "${v}": tiene que ser el nombre de una fuente de Google Fonts`); }
@@ -119,12 +119,13 @@ export function validar(entrada) {
   // Imágenes (logos, fondos, retratos): links https o subidas a la app. En el estilo se usan como img:nombre o var(--img-nombre).
   if (f.imagenes !== undefined) for (const [k, v] of Object.entries(f.imagenes || {})) {
     if (!NOMBRE.test(k)) { errores.push(`Imagen "${k}": el nombre va en minúsculas, sin espacios`); continue; }
-    if (typeof v === 'string' && URL_OK.test(v) && !/["'()\\\s]/.test(v)) out.imagenes[k] = v; else errores.push(`Imagen "${k}": tiene que ser un link https (o data:image)`);
+    if (v === 'subir') { out.pendientes.push(k); avisos.push(`Falta subir la imagen "${k}"`); }
+    else if (typeof v === 'string' && URL_OK.test(v) && !/["'()\\\s]/.test(v)) out.imagenes[k] = v; else errores.push(`Imagen "${k}": tiene que ser un link https (o data:image)`);
   }
   // Íconos de la barra y botones: un trazo SVG (24×24) o una imagen (img:nombre).
   if (f.iconos !== undefined) for (const [k, v] of Object.entries(f.iconos || {})) {
     if (!ICONOS.includes(k)) { avisos.push(`Ícono "${k}" no existe (son: ${ICONOS.join(', ')}), lo ignoro`); continue; }
-    if (typeof v === 'string' && (TRAZO.test(v) || (/^img:[a-z0-9_-]+$/.test(v) && out.imagenes[v.slice(4)]))) out.iconos[k] = v; else errores.push(`Ícono "${k}": tiene que ser un trazo SVG (atributo d) o img:nombre de una imagen de la ficha`);
+    if (typeof v === 'string' && (TRAZO.test(v) || (/^img:[a-z0-9_-]+$/.test(v) && (out.imagenes[v.slice(4)] || out.pendientes.includes(v.slice(4)))))) out.iconos[k] = v; else errores.push(`Ícono "${k}": tiene que ser un trazo SVG (atributo d) o img:nombre de una imagen de la ficha`);
   }
   if (f.pestanas !== undefined) for (const [k, v] of Object.entries(f.pestanas || {})) {
     if (!SECCIONES[k]) { avisos.push(`Pestaña "${k}" no existe, la ignoro`); continue; }
@@ -138,7 +139,8 @@ export function validar(entrada) {
     else errores.push(`Sonido "${k}": link https, "nada", o lista de tonos {f, d, en, tipo, vol, hasta}`);
   }
   if (f.estilo !== undefined) { const e = limpiarEstilo(f.estilo); if (e.error) errores.push('estilo: ' + e.error); else out.estilo = f.estilo; }
-  if (f.tamano_texto !== undefined) { const n = +f.tamano_texto; if (n >= 14 && n <= 24) out.tamano = n; else errores.push('"tamano_texto" va de 14 a 24'); }
+  const tam = f.tamano_texto ?? f.tamano;
+  if (tam !== undefined) { const n = +tam; if (n >= 14 && n <= 24) out.tamano = n; else errores.push('"tamano_texto" va de 14 a 24'); }
   const paleta = (p, donde) => {
     const o = {};
     if (p === undefined || p === null) return o;
@@ -221,6 +223,8 @@ export function aplicar(f, sel = 'ia') {
 export const textoDe = (f, k) => f?.textos?.[k] || TEXTOS[k];
 
 // Ícono del tema (o null para usar el de siempre), por sección si la sección trae los suyos.
-export const iconoDe = (f, k) => { const v = f?.iconos?.[k]; if (!v) return null; return v.startsWith('img:') ? { img: f.imagenes[v.slice(4)] } : { d: v }; };
+export const iconoDe = (f, k) => { const v = f?.iconos?.[k]; if (!v) return null; if (!v.startsWith('img:')) return { d: v }; const u = f.imagenes[v.slice(4)]; return u ? { img: u } : null; };
+// La ficha lista para guardar o volver a editar (sin los datos que agrega la validación).
+export const paraGuardar = f => { const { problemas, pendientes, ...g } = f; if (g.tamano) { g.tamano_texto = g.tamano; delete g.tamano; } for (const k of pendientes || []) g.imagenes = { ...g.imagenes, [k]: 'subir' }; return g; };
 export const pestanaDe = (f, k, d) => f?.pestanas?.[k] || d;
 export const sonidoDe = (f, k) => f?.sonidos?.[k];

@@ -361,6 +361,35 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.waitForSelector('.newver', { timeout: 4000 }); await shot('15c-version-nueva'); await p.unroute('**/js/app.js');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
+    await step('tema-ia', async () => {
+      if (process.env.TEMA) return;
+      // Crear tema con tu IA: copiar el pedido, pegar la ficha, subir una imagen, probar, usar para el grupo y apagarlo con ?sintema.
+      await p.setViewportSize({ width: 390, height: 844 });
+      await p.goto('http://localhost:8765/#ajustes'); await p.click('a[href="#ajustes/tema"]'); await p.waitForSelector('#tidea');
+      await p.fill('#tidea', 'StarCraft, una raza por pestaña');
+      await p.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copiado = t; }; });
+      await p.click('button:text-is("Copiar el pedido")');
+      await p.waitForFunction(() => window.__copiado?.includes('una raza por pestaña') && window.__copiado.includes('Catálogo de piezas'), null, { timeout: 4000 });
+      await p.fill('#tficha', '{"nombre":"x","oscuro":{"fondo":"rojo"}}'); await p.waitForSelector('.temaest .bad');
+      const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js'));
+      await p.fill('#tficha', '```json\n' + JSON.stringify({ ...EJEMPLOS.starcraft, imagenes: { ...EJEMPLOS.starcraft.imagenes, extra: 'subir' } }) + '\n```');
+      await p.waitForSelector('.temaest .ok'); await p.waitForSelector('.timg .falta'); await shot('16-tema-ia');
+      await p.setInputFiles('#ti-extra', { name: 'x.png', mimeType: 'image/png', buffer: PNG });
+      await p.waitForFunction(() => !document.querySelector('#tficha').value.includes('"subir"'), null, { timeout: 4000 });
+      await p.click('button:text-is("Probar en este aparato")'); await p.waitForSelector('.app[data-tema="ia"] .probando');
+      if (!(await p.textContent('.tabs')).includes('Colmena')) throw new Error('la prueba del tema no cambió las pestañas');
+      if (await p.evaluate(() => window.__fakeDb().t.settings.some(x => x.key === 'tema_ia'))) throw new Error('probar no tiene que tocar la base');
+      await shot('16b-probando');
+      await p.click('.probando button:text-is("Quitar")'); await p.waitForSelector('.app:not([data-tema])');
+      await p.goto('http://localhost:8765/#ajustes/tema'); await p.waitForSelector('.temaest .ok');
+      await p.click('button:text-is("Usar para todo el grupo")'); await p.click('button:text-is("Sí, usar para todo el grupo")');
+      await p.waitForSelector('.app[data-tema="ia"]', { timeout: 4000 });
+      if (await p.evaluate(() => window.__fakeDb().t.settings.find(x => x.key === 'theme').value) !== 'ia') throw new Error('no quedó el tema del grupo');
+      await p.goto('http://localhost:8765/#ajustes'); await p.waitForSelector('.seg3 button[aria-pressed=true]:has-text("StarCraft")'); await shot('16c-tema-grupo');
+      await p.goto('http://localhost:8765/?sintema#cubo'); await p.waitForSelector('.tabs'); await p.waitForTimeout(300);
+      if (await p.$('.app[data-tema]')) throw new Error('?sintema no apagó el tema');
+      await p.goto('http://localhost:8765/#ajustes/tema'); await p.click('button:text-is("Volver el grupo a Arcade")'); await p.waitForSelector('.app:not([data-tema])', { timeout: 4000 });
+    });
   } catch {}
   console.log(errs.length ? errs.join('\n') : 'ok');
   await b.close();

@@ -169,11 +169,15 @@ function App() {
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
   const [tour, setTour] = useState(() => pref.get('cubo-tour', '') !== 'visto');
   useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
-  const [tema, setTema] = useState(leerTemaIA);
-  useEffect(() => { const f = () => setTema(leerTemaIA()); addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
+  // Tema: la prueba de este aparato (si hay) o el tema hecho con IA que eligió el grupo.
+  const [prueba, setPrueba] = useState(leerTemaIA);
+  useEffect(() => { const f = () => setPrueba(leerTemaIA()); addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
+  const fichaGrupo = S?.settings?.theme === 'ia' ? S?.settings?.tema_ia : null;
+  const grupo = useMemo(() => !sinTema && fichaGrupo ? TE.validar(fichaGrupo).ficha : null, [fichaGrupo]);
+  const tema = prueba || grupo;
   temaIA = tema; setSonidosTema(tema?.sonidos);
   useEffect(() => TE.aplicar(tema), [tema]);
-  const skin = tema ? tema.base : S?.settings?.theme || 'arcade';
+  const skin = tema ? tema.base : S?.settings?.theme && S.settings.theme !== 'ia' ? S.settings.theme : 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   const newVer = useNewVersion();
   const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
@@ -186,14 +190,15 @@ function App() {
 
   const [tab, arg] = route.split('/');
   const pend = S.members.filter(m => m.status === 'pending').length;
-  const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesTab, historial: HistTab, daditos: DaditosTab };
+  const VIEWS = { cubo: CuboTab, torneo: TorneoTab, partida: PartidaTab, pool: PoolTab, cartas: PoolTab, copa: CopaTab, gente: GenteTab, ajustes: AjustesRuta, historial: HistTab, daditos: DaditosTab };
   const view = VIEWS[tab] || CuboTab;
   const cur = { cartas: 'pool', partida: 'torneo', historial: 'cubo', daditos: 'torneo' }[tab] || (VIEWS[tab] ? tab : 'cubo');
   barS = { S, pend, cur };
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
-    ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} S=${S} />`}
+    ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : prueba ? !(tab === 'ajustes' && arg === 'tema') && html`<div class="probando" role="status"><span>🎨 Probando <b>${prueba.nombre}</b></span><a href="#ajustes/tema">Editar</a><button onClick=${() => probarTema(null)}>Quitar</button></div>`
+      : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} S=${S} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}</a>`)}</nav>`);
 }
@@ -1863,11 +1868,89 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
         <p class="lbl">Tema del grupo ${isAdmin || isModOf(S) ? '' : '(lo eligen el Admin y los mods)'}</p>
-        <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        <div class="seg3" style=${S.settings.tema_ia ? 'grid-template-columns:repeat(2,1fr)' : ''}>${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa'], ...(S.settings.tema_ia ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        <a class="btn ghost aslink" href="#ajustes/tema">🎨 Crear tema con tu IA</a>
         ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
       <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>
       <button class="btn ghost" onClick=${logout}>Salir</button>
+    </div>`;
+}
+
+const AjustesRuta = p => p.arg === 'tema' ? html`<${TemaIA} S=${p.S} />` : html`<${AjustesTab} ...${p} />`;
+const probarTema = f => { try { if (f) localStorage.setItem('cubo-tema-prueba', JSON.stringify(TE.paraGuardar(f))); else localStorage.removeItem('cubo-tema-prueba'); } catch {} dispatchEvent(new Event('cubo-tema')); };
+
+// ---------- Crear tema con tu IA ----------
+// 1) Se copia un pedido para la IA de cada uno. 2) Se pega la ficha que devuelve. 3) Se prueba en este aparato.
+// 4) El Admin o un mod la pone para todo el grupo (settings: tema_ia = ficha, theme = 'ia').
+function TemaIA({ S }) {
+  const jefe = S.adminId === S.me.id || isModOf(S);
+  const [idea, setIdea] = useState(() => pref.get('cubo-tema-idea', ''));
+  const [txt, setTxtS] = useState(() => pref.get('cubo-tema-borrador', '') || (S.settings.tema_ia ? JSON.stringify(S.settings.tema_ia, null, 1) : ''));
+  const setTxt = v => { setTxtS(v); pref.set('cubo-tema-borrador', v); };
+  const [subiendo, setSubiendo] = useState(null);
+  const r = useMemo(() => txt.trim() ? TE.validar(txt) : null, [txt]);
+  const f = r?.ficha;
+  const copiar = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
+  const pedir = run(async () => {
+    pref.set('cubo-tema-idea', idea);
+    const { pedido } = await import('./temas-pedido.js'), p = pedido(idea);
+    if (await copiar(p)) toast('Pedido copiado: pegalo en tu IA');
+    else if (navigator.share) await navigator.share({ text: p });
+    else throw new Error('No pude copiar: probá desde otro navegador');
+  });
+  const devolver = run(async () => { const t = 'La app del Cubo marcó esto en la ficha. Corregilo y devolvé la ficha entera:\n' + [...r.errores, ...r.avisos].map(x => '- ' + x).join('\n'); if (await copiar(t)) toast('Copiado: pegáselo a tu IA'); });
+  const editar = g => setTxt(JSON.stringify(TE.paraGuardar(g), null, 1));
+  const subir = k => run(async e => {
+    const file = e.target.files?.[0]; e.target.value = ''; if (!file) return;
+    if (!file.type.startsWith('image/')) throw new Error('Tiene que ser una imagen');
+    setSubiendo(k);
+    try { const url = await api.uploadPhoto('fondos', await shrink(file, 1600)); const g = TE.paraGuardar(f); g.imagenes = { ...g.imagenes, [k]: url }; editar(g); toast('Imagen subida'); }
+    finally { setSubiendo(null); }
+  });
+  const usar = run(async () => {
+    if (f.pendientes.length) throw new Error('Faltan subir imágenes: ' + f.pendientes.join(', '));
+    await api.upsert('settings', { key: 'tema_ia', value: TE.paraGuardar(f) });
+    await api.upsert('settings', { key: 'theme', value: 'ia' });
+    probarTema(null); toast('Tema puesto para todo el grupo');
+  });
+  const imgs = f ? [...Object.keys(f.imagenes), ...f.pendientes] : [];
+  return html`<${Bar} title="Tema con tu IA" sub="Armalo con Claude, Gemini o la que uses" />
+    <div class="body temaia">
+      <a class="link" href="#ajustes">‹ Volver a Ajustes</a>
+      <h3 class="sec">1 · Pedíselo a tu IA</h3>
+      <div class="card form">
+        <label class="lbl" for="tidea">¿Cómo querés que sea?</label>
+        <textarea id="tidea" rows="3" placeholder="ej: StarCraft, una raza por pestaña; o: Mundial 86, con los colores de la selección" value=${idea} onInput=${e => setIdea(e.target.value)} />
+        <button class="btn" onClick=${pedir}>Copiar el pedido</button>
+        <p class="hint">Pegalo en tu IA. Te va a devolver una ficha (un bloque de texto que empieza con { ). Copiala entera.</p>
+      </div>
+      <h3 class="sec">2 · Pegá la ficha</h3>
+      <div class="card form">
+        <textarea id="tficha" rows="7" class="mono" aria-label="Ficha del tema" placeholder='{ "formato": 1, "nombre": … }' value=${txt} onInput=${e => setTxt(e.target.value)} />
+        ${r && html`<div class="temaest">
+          ${r.errores.length ? html`<p class="bad">✗ ${r.errores.length === 1 ? 'Hay un problema' : `Hay ${r.errores.length} problemas`}:</p><ul>${r.errores.map(x => html`<li>${x}</li>`)}</ul>`
+            : html`<p class="ok">✓ Ficha "${f.nombre}" lista</p>`}
+          ${r.avisos.length > 0 && html`<ul class="avisos">${r.avisos.map(x => html`<li>${x}</li>`)}</ul>`}
+          <div class="row2">
+            ${f?.problemas.length > 0 && html`<button class="btn ghost small" onClick=${() => editar(TE.corregir(f))}>Arreglar contraste</button>`}
+            ${(r.errores.length > 0 || r.avisos.length > 0) && html`<button class="btn ghost small" onClick=${devolver}>Copiar avisos para tu IA</button>`}
+          </div>
+        </div>`}
+      </div>
+      ${f && imgs.length > 0 && html`<h3 class="sec">Imágenes</h3>
+        <div class="card form temaimgs">${imgs.map(k => html`<div class="timg">
+          ${f.imagenes[k] ? html`<img src=${f.imagenes[k]} alt="" />` : html`<span class="falta">?</span>`}
+          <b>${k}</b>
+          <label class="btn ghost small" for=${'ti-' + k}>${subiendo === k ? '…' : f.imagenes[k] ? 'Cambiar' : 'Subir'}</label>
+          <input id=${'ti-' + k} type="file" accept="image/*" hidden disabled=${!!subiendo} onChange=${subir(k)} /></div>`)}</div>`}
+      ${f && html`<h3 class="sec">3 · Probalo</h3>
+        <div class="card form">
+          <button class="btn" onClick=${() => { probarTema(f); toast('Probando en este aparato: recorré las pestañas'); location.hash = 'cubo'; }}>Probar en este aparato</button>
+          <p class="hint">Solo lo ves vos. Recorré las pestañas; abajo queda una franja para volver acá o quitarlo. Si algo queda roto, abrí la app con ?sintema al final del link.</p>
+          ${jefe ? html`<${Confirm2} label="Usar para todo el grupo" onYes=${usar} />` : html`<p class="hint">Para ponerlo para todo el grupo, pasale la ficha al Admin o a un mod.</p>`}
+        </div>`}
+      ${jefe && S.settings.theme === 'ia' && html`<button class="link" onClick=${run(async () => { await api.upsert('settings', { key: 'theme', value: 'arcade' }); toast('Volvió Arcade para el grupo'); })}>Volver el grupo a Arcade</button>`}
     </div>`;
 }
 

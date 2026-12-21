@@ -25,6 +25,7 @@ export const CATALOGO = [
     ['.bar small, .barsub', 'Subtítulo debajo del título.'],
     ['.barico a', 'Botones cuadrados de arriba a la derecha (Copa, Gente, Ajustes). a.on = la pantalla abierta.'],
     ['.ticker', 'Cinta debajo de la barra con el Admin y el puntero de la Copa.'],
+    ['.tk-sup', 'Contador de anotados al cubo (b = "5/8", b.full con la mesa llena). Escondido salvo que el tema lo muestre (display:flex).'],
     ['.crown', 'Etiqueta de corona / destacada.'],
     ['.tabs', 'Barra de pestañas de abajo (iasejuega, Partida, Cubo). Se puede mover arriba con order u otro diseño.'],
     ['.tabs a', 'Cada pestaña (ícono svg + nombre). a.on = la elegida.'],

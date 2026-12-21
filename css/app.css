@@ -371,6 +371,9 @@ input,select,textarea{background:var(--panel);color:var(--ink);border:var(--bw) 
 .app[data-skin=arcade] .pad button{border-color:var(--c-ol)}
 .pad button:active,.pad button.hit{transform:translate(3px,3px);box-shadow:none}
 .newnick{margin-top:10px}
+.ticker .tk-sup{display:none} /* suministro (anotados/8): lo muestran los temas que quieran, como StarCraft */
+.parece{margin-top:10px;border-color:var(--a2)}
+.parece p{margin:0 0 10px}
 .overlay{position:fixed!important;inset:0;z-index:50;max-width:560px;margin:0 auto;cursor:pointer}
 .dice{position:fixed}
 .kobox{position:absolute;inset:auto 8px 30%;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:3}

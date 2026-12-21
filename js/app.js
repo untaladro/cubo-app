@@ -221,6 +221,7 @@ const Bar = ({ title, sub, chip }) => {
     <a href="#ajustes" class=${b.cur === 'ajustes' ? 'on' : ''} aria-label="Ajustes"><${Icon} k="gear" /></a></nav>`}
   ${S && html`<a class="ticker" href="#copa">
     ${admin && html`<span class="tk-ad" title="Admin del cubo"><small>♛ ADMIN</small><${Av} m=${admin} /><b>${admin.nick}</b></span>`}
+    ${S.cubo && html`<span class="tk-sup" title="Anotados al cubo"><small>SUMINISTRO</small><b class=${S.players.length >= 8 ? 'full' : ''}>${S.players.length}/8</b></span>`}
     <span class="tk-cp" title=${'Copa ' + S.cup.year}><${Raw} h=${trophySvg} cls="tk-cup" /><small>${S.cup.name}</small><b>${lead ? `1° ${S.mem.get(lead.id)?.nick} (${lead.wins})` : 'arranca'}</b></span>
     <i aria-hidden="true">›</i></a>`}
 </header>`;
@@ -231,6 +232,7 @@ function Login() {
   const [nicks, setNicks] = useState(null);
   const [pick, setPick] = useState(null);
   const [newNick, setNewNick] = useState('');
+  const [parece, setParece] = useState(null); // { n: apodo nuevo, ex: ficha del que se parece }
   const [pin, setPinS] = useState(''), pinR = useRef('');
   const setPin = v => { pinR.current = v; setPinS(v); }; // el teclado puede apretar más rápido de lo que se dibuja
   const [first, setFirst] = useState(null);
@@ -285,10 +287,17 @@ function Login() {
       <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase());
         const sim = !ex && L.nickClash(n, (nicks || []).map(x => x.nick)); if (sim) { setErr(`"${n}" se parece demasiado a ${sim}. Elegí otro apodo.`); play('down'); return; }
         if (!L.normNick(n) || !/\p{L}/u.test(n)) { setErr('El apodo tiene que tener letras.'); return; }
+        const par = !ex && L.nickParecido(n, (nicks || []).map(x => x.nick));
+        if (par) { setParece({ n, ex: nicks.find(x => x.nick === par) }); play('ding'); return; }
         setPick(ex || { nick: n, claimed: false }); }}>
         <label class="lbl" for="nn">¿No estás en la lista?</label>
-        <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => setNewNick(e.target.value)} /><button class="btn" type="submit">Soy nuevo</button></div>
+        <div class="row2"><input id="nn" maxlength="20" placeholder="Tu apodo" value=${newNick} onInput=${e => { setNewNick(e.target.value); setParece(null); }} /><button class="btn" type="submit">Soy nuevo</button></div>
       </form>
+      ${parece && html`<div class="parece card" role="alert" ref=${el => el && !el.dataset.visto && (el.dataset.visto = 1, el.scrollIntoView({ block: 'end', behavior: 'smooth' }))}>
+        <p>¿Sos <b>${parece.ex.nick}</b>? Si ya estás en la lista, tocá tu nombre.</p>
+        <div class="row2"><button class="btn" onClick=${() => { setPick(parece.ex); setParece(null); play('coin'); }}>Sí, soy ${parece.ex.nick}</button>
+        <button class="btn ghost" onClick=${() => { setPick({ nick: parece.n, claimed: false }); setParece(null); play('coin'); }}>No, soy otra persona</button></div>
+      </div>`}
     </div>`;
 }
 

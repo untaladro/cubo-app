@@ -236,6 +236,21 @@ export function nickClash(nick, nicks, own) {
   return nicks.find(x => x && x.toLowerCase() !== String(own || '').toLowerCase() && normNick(x) === n) || null;
 }
 
+// Apodo parecido por una letra (de más, de menos o cambiada) o por letras que suenan igual (y/i, k/q/c,
+// z/s, v/b): no se bloquea, se pregunta "¿Sos X?". Sólo con apodos de 4 letras o más (los cortos chocan con todo).
+const sonido = s => normNick(s).replace(/y/g, 'i').replace(/[kq]/g, 'c').replace(/z/g, 's').replace(/v/g, 'b').replace(/(.)\1+/g, '$1');
+function unaLetra(a, b) {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+export function nickParecido(nick, nicks) {
+  const n = sonido(nick); if (n.length < 4) return null;
+  return nicks.find(x => { const m = sonido(x); return x && m.length >= 4 && normNick(x) !== normNick(nick) && unaLetra(n, m); }) || null;
+}
+
 // ---------- Gastos ----------
 // Saldo de cada uno (positivo: le deben; negativo: debe) y las transferencias mínimas para saldar.
 // expenses: [{payer_id, amount, split|null}], settlements: [{from_id, to_id, amount}], players: ids anotados.

@@ -42,7 +42,8 @@ export const EJEMPLOS = {
       terran: 'temas/starcraft/terran.webp', protoss: 'temas/starcraft/protoss.webp', zerg: 'temas/starcraft/zerg.webp',
       'fondo-terran': 'temas/starcraft/fondo-terran.webp', 'fondo-protoss': 'temas/starcraft/fondo-protoss.webp', 'fondo-zerg': 'temas/starcraft/fondo-zerg.webp',
       minerales: 'temas/starcraft/minerales.webp', gas: 'temas/starcraft/gas.webp',
-      raynor: 'temas/starcraft/raynor.webp', artanis: 'temas/starcraft/artanis.webp', kerrigan: 'temas/starcraft/kerrigan.webp' },
+      raynor: 'temas/starcraft/raynor.webp', artanis: 'temas/starcraft/artanis.webp', kerrigan: 'temas/starcraft/kerrigan.webp',
+      'sup-terran': 'temas/starcraft/suministro-terran.webp', 'sup-protoss': 'temas/starcraft/suministro-protoss.webp', 'sup-zerg': 'temas/starcraft/suministro-zerg.webp' },
     iconos: { cal: 'img:terran', sword: 'img:protoss', cube: 'img:zerg' },
     // Voces del juego: errores = "Not enough minerals" de cada raza, avisos, mesa completa, VS, victoria y derrota.
     sonidos: {
@@ -80,6 +81,10 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .tk-ad::before,.tk-cp::before{content:"";flex:none;width:18px;height:18px;margin-right:4px;background:var(--img-minerales) center/contain no-repeat}
 .tk-cp::before{background-image:var(--img-gas)}
 .tk-cp .tk-cup{display:none}
+.tk-sup{display:flex;align-items:center;gap:4px;flex:none}
+.tk-sup::before{content:"";flex:none;width:18px;height:18px;background:var(--suministro,var(--img-sup-terran)) center/contain no-repeat;image-rendering:pixelated}
+.tk-sup b{font-family:var(--disp);color:#3ef03e;text-shadow:0 1px 0 #000}
+.tk-sup b.full{color:#ff2e2e}
 .tabs a{font-family:"StarCraft",var(--disp);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);text-shadow:0 1px 2px #000,0 0 6px #000,0 0 10px #000}
 .tabs a svg{width:30px;height:30px;opacity:.8;filter:grayscale(.6) drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000)}
 .tabs a.on{color:var(--a2);text-shadow:0 0 8px var(--a2);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--a2) 28%,transparent),transparent 70%)}
@@ -107,7 +112,7 @@ ${consola('terran')}
       iasejuega: { oscuro: { acento: '#2f8fe0', destacado: '#9fd8ff', info: '#f2b233', linea: '#5b7894' },
         sonidos: { ding: 'temas/starcraft/sonidos/t-reportando.mp3', error: 'temas/starcraft/sonidos/t-minerales.mp3', full: 'temas/starcraft/sonidos/scv-listo.mp3', coin: 'temas/starcraft/sonidos/t-listos.mp3' },
         estilo: `
-.app{--emblema:var(--img-terran);--fondo:var(--img-fondo-terran);--retrato:var(--img-raynor)}
+.app{--emblema:var(--img-terran);--fondo:var(--img-fondo-terran);--retrato:var(--img-raynor);--suministro:var(--img-sup-terran)}
 ${consola('terran')}
 .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:repeating-linear-gradient(-45deg,var(--a3) 0 8px,#111 8px 16px);opacity:.85}
 .bar{position:relative}
@@ -119,7 +124,7 @@ ${consola('terran')}
         sonidos: { ding: 'temas/starcraft/sonidos/p-investigacion.mp3', error: 'temas/starcraft/sonidos/p-minerales.mp3', full: 'temas/starcraft/sonidos/p-purga.mp3',
           vs: 'temas/starcraft/sonidos/nuclear.mp3', win: 'temas/starcraft/sonidos/p-poder.mp3', ko: 'temas/starcraft/sonidos/p-pilones.mp3' },
         estilo: `
-.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--retrato:var(--img-artanis)}
+.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--retrato:var(--img-artanis);--suministro:var(--img-sup-protoss)}
 ${consola('protoss')}
 .ctl{background:linear-gradient(#1a2650,#060a18);border-block:2px solid var(--line)}
 .tool{border-radius:12px 2px 12px 2px;border:1px solid var(--line);background:linear-gradient(#24357a,#101a36);box-shadow:0 0 8px rgba(98,240,255,.3)}
@@ -141,7 +146,7 @@ ${consola('protoss')}
       cubo: { oscuro: { fondo: '#0e0510', panel: '#22102a', texto: '#f3e6f2', apagado: '#b996b8', acento: '#9b2fae', destacado: '#ff9a3c', info: '#c6ff3d', linea: '#6a2462', tarjeta: '#22102a', tarjeta2: '#3a1640', ok: '#c6ff3d' },
         sonidos: { ding: 'temas/starcraft/sonidos/z-evolucion.mp3', error: 'temas/starcraft/sonidos/z-minerales.mp3', full: 'temas/starcraft/sonidos/z-overlords.mp3' },
         estilo: `
-.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--retrato:var(--img-kerrigan)}
+.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--retrato:var(--img-kerrigan);--suministro:var(--img-sup-zerg)}
 ${consola('zerg')}
 .cubeinfo,.p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px}
 .card,.cubeinfo,.p9{animation:latido 3.2s ease-in-out infinite}

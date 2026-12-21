@@ -30,6 +30,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   try {
     await step('login', async () => {
       await p.goto('http://localhost:8765/'); await p.waitForTimeout(800); await shot('01-login');
+      // Apodo nuevo parecido a uno que ya está: pregunta "¿Sos Chori?" (no bloquea)
+      await p.fill('#nn', 'Chory'); await p.click('button:text-is("Soy nuevo")');
+      await p.waitForSelector('.parece:has-text("¿Sos Chori?")'); await p.waitForTimeout(600); await shot('01a-parece');
+      await p.click('.parece button:text-is("Sí, soy Chori")'); await p.waitForSelector('.bar h2:text-is("Chori")'); await p.click('button.crown:text-is("Volver")');
+      await p.fill('#nn', 'Chory'); await p.click('button:text-is("Soy nuevo")'); await p.click('.parece button:text-is("No, soy otra persona")');
+      await p.waitForSelector('.bar h2:text-is("Chory")'); await p.click('button.crown:text-is("Volver")'); await p.fill('#nn', '');
       await p.click('.pl:has-text("Taladro")');
       for (const d of '1234') await p.click(`.pad button:text-is("${d}")`);
       // La segunda vez, con el teclado de la compu (y un error borrado con Retroceso).

@@ -34,6 +34,12 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
     if (!nickClash(fake, seeds)) throw new Error('no detectó imitación: ' + fake);
   for (const ok of ['Taladrito', 'Rakita', 'voysinbilletera', 'Nacho']) if (nickClash(ok, seeds)) throw new Error('falso positivo: ' + ok);
   if (nickClash('Taladro', seeds, 'Taladro')) throw new Error('el propio apodo no debería chocar');
+  // Parecidos por una letra: se pregunta, no se bloquea
+  const { nickParecido } = await import('../js/logic.js');
+  for (const [n, a] of [['Chory', 'Chori'], ['Chri', 'Chori'], ['Choris', 'Chori'], ['Taladr', 'Taladro'], ['Julyto', 'Julito'], ['Lugga', 'Luggah'], ['Porta', 'Porter'], ['Ashe', 'Gashe'], ['Mati', 'Maxi']])
+    if (n === 'Porta' ? nickParecido(n, seeds) : nickParecido(n, seeds) !== a) throw new Error('parecido mal: ' + n + ' → ' + nickParecido(n, seeds));
+  for (const ok of ['Taladrito', 'Rakita', 'Nacho', 'voysinbilletera', 'Fede', 'Lr2', 'Chori', 'Pedro']) if (nickParecido(ok, seeds)) throw new Error('falso parecido: ' + ok + ' → ' + nickParecido(ok, seeds));
+  for (const a of seeds) { const otro = nickParecido(a, seeds.filter(x => x !== a)); if (otro) throw new Error(`los apodos del grupo se parecen: ${a} ~ ${otro}`); }
   console.log('apodos ok');
 }
 

@@ -1073,3 +1073,7 @@ a.mybal::after{margin-left:0}
 @media (prefers-reduced-motion:reduce){.ddj.turno,.ddover .dado.on{animation:none}}
 .ddtxt{margin:0;color:var(--mute);font-size:15px}
 .app[data-mode=light] .ddover{background:#fff3cf}.app[data-mode=light] .ddover .ddrev{color:var(--ink)}.app[data-mode=light] .ddmal{color:#c4161c}
+.ddinv .ddinvl{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;max-height:240px;overflow:auto}
+.ddinvp{display:flex;align-items:center;gap:6px;padding:4px;border-radius:8px;cursor:pointer}
+.ddinvp input{width:20px;height:20px;flex:none}.ddinvp .av{width:28px;height:28px;flex:none}.ddinvp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddinv>.btn.small{width:auto;align-self:flex-start}

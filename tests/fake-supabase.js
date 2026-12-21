@@ -148,6 +148,7 @@
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
       const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
+    if (fn === 'avisar_daditos') { (db.invitados = db.invitados || []).push(a); save(); return res(a.p_to.length); }
     if (['push_sub', 'push_unsub', 'avisar_libre'].includes(fn)) return res(null);
     if (fn === 'avisar_prueba') return res(false);
     return err('rpc desconocida ' + fn);

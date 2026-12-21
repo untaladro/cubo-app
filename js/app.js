@@ -1067,9 +1067,29 @@ function DaditosTab({ S, arg }) {
   </div>`;
 }
 
+// Invitar por notificación a los que no están en la mesa (a quien no tenga avisos activados no le llega).
+function Invitar({ S, id, ya }) {
+  const [abierto, setAbierto] = useState(false), [sel, setSel] = useState(new Set());
+  const gente = S.members.filter(x => x.status === 'active' && !ya.includes(x.id)).sort((a, b) => a.nick.localeCompare(b.nick));
+  const mandar = run(async () => {
+    const n = await api.rpc('avisar_daditos', { p_to: [...sel], p_mesa: id });
+    toast(n ? `Invitación mandada a ${n === 1 ? '1 persona' : n + ' personas'}` : 'Nadie de esos tiene los avisos activados (o ya los invitaste hace un ratito)');
+    play('coin'); setAbierto(false); setSel(new Set());
+  });
+  if (!abierto) return html`<button class="btn ghost" onClick=${() => setAbierto(true)}>📣 Invitar por notificación</button>`;
+  if (!gente.length) return html`<p class="ddtxt ddcenter">No hay nadie más con cuenta activa para invitar.</p>`;
+  const todos = sel.size === gente.length;
+  return html`<div class="card ddinv"><b>¿A quién invitás?</b>
+    <button class="btn ghost small" onClick=${() => setSel(todos ? new Set() : new Set(gente.map(x => x.id)))}>${todos ? 'Ninguno' : 'Todos'}</button>
+    <div class="ddinvl">${gente.map(x => html`<label class="ddinvp"><input type="checkbox" checked=${sel.has(x.id)} onChange=${() => { const n = new Set(sel); n.has(x.id) ? n.delete(x.id) : n.add(x.id); setSel(n); }} /><${Av} m=${x} /><span>${x.nick}</span></label>`)}</div>
+    <div class="row2"><button class="btn" disabled=${!sel.size} onClick=${mandar}>Mandar${sel.size ? ' (' + sel.size + ')' : ''}</button><button class="btn ghost" onClick=${() => setAbierto(false)}>Cancelar</button></div></div>`;
+}
+
 function Mesa({ S, id }) {
   const me = S.me.id, m = DD.dd.m;
   const [ver, setVer] = useState(false), [sel, setSel] = useState(null), now = useNow(500);
+  const [desde] = useState(Date.now());
+  useEffect(() => { if (!m.mesa(id)) m.hola(); }, [id]);
   const d = m.mesa(id);
   const [visto, setVisto] = useState(d?.ultima?.ronda ?? 0);
   const i = d ? d.jugadores.indexOf(me) : -1, juega = d && activa(d);
@@ -1078,7 +1098,8 @@ function Mesa({ S, id }) {
   const miTurno = d?.estado === 'jugando' && d.turno === i;
   const prevTurno = useRef(false);
   useEffect(() => { if (miTurno && !prevTurno.current) { play('vs'); navigator.vibrate?.(60); } prevTurno.current = miTurno; }, [miTurno]);
-  if (!d) return html`<${Bar} title="Daditos" sub="Esa mesa ya no está" /><div class="body"><a class="btn aslink" href="#daditos">← Volver</a></div>`;
+  if (!d) return now - desde < 10e3 ? html`<${Bar} title="Daditos" sub="Buscando la mesa…" /><div class="body dd"><p class="ddtxt ddcenter">Pidiendo la mesa a los celus de la barra…</p><a class="btn ghost aslink" href="#daditos">← Volver</a></div>`
+    : html`<${Bar} title="Daditos" sub="Esa mesa ya no está" /><div class="body dd"><p class="ddtxt ddcenter">Puede que ya hayan terminado, o que nadie de la mesa tenga la app abierta.</p><a class="btn aslink" href="#daditos">← Volver</a></div>`;
   const u = d.ultima, revela = u && !u.abandono && u.ronda > visto;
   const tot = DD.total(d.dados), mine = juega && i >= 0 ? m.misDados(id, d.ronda) : null;
   const [q, v] = sel || DD.minimo(d.q, d.c);
@@ -1095,6 +1116,7 @@ function Mesa({ S, id }) {
     <div class="body dd">${jugs}
       <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'Esperando a la barra… La mesa aparece en Partida para que se sumen.' : soy ? '¿Están todos? Arrancá cuando quieras.' : `Esperando que ${S.name(d.jugadores[0])} arranque…`}</p>
       ${i < 0 && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => m.unirme(id)}>Sumarme</button>`}
+      ${i >= 0 && d.jugadores.length < 6 && html`<${Invitar} S=${S} id=${id} ya=${d.jugadores} />`}
       ${soy && html`<button class="btn ddgo" disabled=${d.jugadores.length < 2} onClick=${() => { m.arrancar(id); play('vs'); }}>¡Arrancar!</button>`}
       ${i >= 0 && html`<button class="btn ghost" onClick=${() => { m.salir(id); location.hash = 'daditos'; }}>Salir de la mesa</button>`}
       <a class="btn ghost aslink" href="#daditos">← Volver</a></div>`;
@@ -1652,7 +1674,7 @@ function Lento() {
 
 // ---------- avisos en el celu (Web Push) ----------
 const AV_KINDS = [['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
-  ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'],
+  ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'], ['daditos', 'Te invitan a Daditos'],
   ['copa', 'Nombre de la Copa'], ['aprobar', 'Alguien espera aprobación']];
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;

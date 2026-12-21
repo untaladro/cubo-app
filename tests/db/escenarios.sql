@@ -257,3 +257,18 @@ insert into settings (key, value) values ('banner', '{"list":[],"cur":null}') on
 select as_user(5); update settings set value = '"neon"' where key in ('theme', 'banner');
 select string_agg(key || '=' || value::text, ' ' order by key) from settings where key in ('theme', 'banner');
 reset role;
+\echo '70) Daditos: Taladro invita a Raka y Chori (solo Raka tiene avisos): sale 1 aviso a Raka con link a la mesa'
+reset role; delete from avisos; set role authenticated; select as_user(1);
+select avisar_daditos(array[(select id from members where nick='Raka'), (select id from members where nick='Chori'), me()], 'dd-abc123') as avisados;
+reset role; select (select nick from members where id = member_id) as a, kind, body, url from avisos where kind = 'daditos';
+\echo '71) Daditos: invitarlo otra vez enseguida no le manda otro (anti-spam: 1 cada 2 min)'
+set role authenticated; select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as avisados;
+reset role; select count(*) as avisos_raka from avisos where kind = 'daditos';
+\echo '72) Daditos: mesa con nombre raro (falla) y un pendiente no puede avisar (0)'
+set role authenticated; select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'x''); drop table members; --');
+select as_user(2); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as pendiente;
+\echo '73) Daditos: Raka apaga "daditos": tomar avisos no se lo manda'
+reset role; update avisos set created_at = now() - interval '5 minutes'; delete from avisos where sent_at is not null;
+set role authenticated; select as_user(4); update aviso_prefs set off = '{daditos}';
+select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as avisados;
+reset role; select count(*) as tomados from avisos_tomar() where kind = 'daditos';

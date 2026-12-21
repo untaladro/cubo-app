@@ -746,7 +746,7 @@ function CuboView({ S, c, arg }) {
   const cv = S.cubo_venues.filter(x => x.cubo_id === c.id);
   const lastNew = useRef(tot);
   const [banner, setBanner] = useState('');
-  useEffect(() => { if (tot > lastNew.current) { const n = S.name(ids[tot - 1]); setBanner(tot === 8 ? `¡${n} se suma! Cubo lleno` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
+  useEffect(() => { if (tot > lastNew.current) { const n = S.name(ids[tot - 1]); setBanner(tot === 8 ? `¡${n} se suma! ${txt('lleno')}` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
   const [fan, setFan] = useState(S.alias.get(me) || '');
   const checkFan = () => { const f = fan.trim(); if (!f) return; const sim = L.nickClash(f, S.members.map(m => m.nick), S.me.nick); if (sim) throw new Error(`"${f}" es el apodo de ${sim}: inventá otro nombre.`); };
   const toggle = run(async () => { if (inList) await api.remove('signups', { cubo_id: c.id, member_id: me }); else { checkFan(); await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null }); } });

@@ -29,7 +29,7 @@ export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, as
 export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", esperando: 'ESPERANDO', pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',
   press_start: 'PRESS START', insert_coin: 'INSERT COIN', nuevo_retador: 'NEW CHALLENGER', jugador_listo: 'PLAYER READY',
-  elegi_cubero: 'SELECT YOUR CUBERO', ganador: 'WINNER!' };
+  elegi_cubero: 'SELECT YOUR CUBERO', ganador: 'WINNER!', lleno: 'Cubo lleno' };
 
 // ---------- contraste (WCAG) ----------
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));

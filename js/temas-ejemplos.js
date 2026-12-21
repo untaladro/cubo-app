@@ -1,5 +1,17 @@
 // Fichas de ejemplo: los tres temas de siempre escritos como fichas (sirven de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
+// Marcos de cada raza (SVG propio) para las tarjetas: se estiran como border-image.
+const svg = x => `url("data:image/svg+xml,${encodeURIComponent(x).replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/'/g, '%27')}")`;
+const MARCO = {
+  // Terran: chapa de acero biselada con esquinas cortadas y cuatro tornillos
+  terran: svg(`<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><defs><linearGradient id='m' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#8a9aab'/><stop offset='.45' stop-color='#3e4b5a'/><stop offset='1' stop-color='#1c232c'/></linearGradient></defs><path d='M9 0H39L48 9V39L39 48H9L0 39V9Z' fill='url(#m)'/><path d='M10 5H38L43 10V38L38 43H10L5 38V10Z' fill='#0a1018' fill-opacity='.86' stroke='#a9c4dc' stroke-opacity='.35'/><g fill='#cfd8e0' stroke='#0b0f14' stroke-width='.6'><circle cx='11' cy='11' r='1.8'/><circle cx='37' cy='11' r='1.8'/><circle cx='11' cy='37' r='1.8'/><circle cx='37' cy='37' r='1.8'/></g></svg>`),
+  // Protoss: marco de oro con esquinas redondeadas y cristales khaydarin
+  protoss: svg(`<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ffe7a0'/><stop offset='.5' stop-color='#c9962a'/><stop offset='1' stop-color='#6e4a10'/></linearGradient><radialGradient id='c'><stop offset='0' stop-color='#e6ffff'/><stop offset='.5' stop-color='#62f0ff'/><stop offset='1' stop-color='#1e7fd6'/></radialGradient></defs><rect x='1' y='1' width='46' height='46' rx='13' fill='url(#g)'/><rect x='4' y='4' width='40' height='40' rx='10' fill='#081028' fill-opacity='.88'/><path d='M9 2 14 9 9 16 4 9Z' fill='url(#c)'/><path d='M39 32 44 39 39 46 34 39Z' fill='url(#c)'/></svg>`),
+  // Zerg: caparazón con garras de hueso en las esquinas y una vena encendida
+  zerg: svg(`<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect x='3' y='3' width='42' height='42' rx='15' fill='#3d1534' stroke='#8a3270' stroke-width='2'/><rect x='7' y='7' width='34' height='34' rx='11' fill='#12050f' fill-opacity='.86'/><path d='M7 9C9 5 12 3 17 2 12 5 10 8 9 13Z' fill='#d8c39a'/><path d='M41 39C39 43 36 45 31 46 36 43 38 40 39 35Z' fill='#d8c39a'/><path d='M4 30C6 26 5 22 4 18' stroke='#ff9a3c' stroke-width='1.2' fill='none' stroke-linecap='round'/><path d='M44 18C42 22 43 26 44 30' stroke='#ff9a3c' stroke-width='1.2' fill='none' stroke-linecap='round'/></svg>`),
+};
+const marco = r => `.card{border:5px solid transparent;border-image:${MARCO[r]} 16 fill / 15px / 0 stretch;background:none}`;
+
 export const EJEMPLOS = {
   arcade: { formato: 1, nombre: 'Arcade', base: 'arcade', fuentes: { titulos: 'Press Start 2P', texto: 'VT323' },
     oscuro: { fondo: '#120d1c', panel: '#231a33', texto: '#fff6e0', apagado: '#b3a6c9', acento: '#ff3b30', destacado: '#ffd23f', info: '#41e0ff' },
@@ -18,11 +30,12 @@ export const EJEMPLOS = {
     textos: { ready: 'LISTO', listo: '¿LISTO?', esperando: 'EN CAMINO', pelea: 'GL HF',
       push_start: 'EN ESPERA', proponer: 'NUEVA MISIÓN', credit: 'MINERALES 50', free_play: 'GAS 0', hi_score: 'RANKING',
       press_start: 'RECLUTAR', insert_coin: 'VACANTE', nuevo_retador: 'NUEVO RECLUTA', jugador_listo: 'EN SERVICIO',
-      elegi_cubero: 'ELEGÍ TU UNIDAD', ganador: 'VICTORIA' },
+      elegi_cubero: 'ELEGÍ TU UNIDAD', ganador: 'VICTORIA', lleno: 'SUMINISTRO 8/8' },
     imagenes: {
       terran: 'temas/starcraft/terran.webp', protoss: 'temas/starcraft/protoss.webp', zerg: 'temas/starcraft/zerg.webp',
       'fondo-terran': 'temas/starcraft/fondo-terran.webp', 'fondo-protoss': 'temas/starcraft/fondo-protoss.webp', 'fondo-zerg': 'temas/starcraft/fondo-zerg.webp',
-      minerales: 'temas/starcraft/minerales.webp', gas: 'temas/starcraft/gas.webp' },
+      minerales: 'temas/starcraft/minerales.webp', gas: 'temas/starcraft/gas.webp',
+      raynor: 'temas/starcraft/raynor.webp', artanis: 'temas/starcraft/artanis.webp', kerrigan: 'temas/starcraft/kerrigan.webp' },
     iconos: { cal: 'img:terran', sword: 'img:protoss', cube: 'img:zerg' },
     // Voces del juego: errores = "Not enough minerals" de cada raza, avisos, mesa completa, VS, victoria y derrota.
     sonidos: {
@@ -42,7 +55,10 @@ export const EJEMPLOS = {
 .app::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:40;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
 .bar{background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,.35));border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(0,0,0,.6)}
 .bar h2{font-family:"StarCraft",var(--disp);font-size:20px;line-height:1.15;letter-spacing:1px;color:var(--a2);text-shadow:0 0 12px color-mix(in srgb,var(--a2) 60%,transparent),0 2px 0 #000}
-.app[data-sec] .bar h2::before{content:"";display:inline-block;width:1.05em;height:1.05em;margin-right:8px;vertical-align:-.12em;background:var(--emblema,none) center/contain no-repeat;filter:drop-shadow(0 0 4px rgba(0,0,0,.8))}
+.app[data-sec] .bart h2{position:relative;font-size:16px;line-height:1.1;padding-left:64px;min-height:54px;max-height:none;display:flex;align-items:center;overflow:visible}
+.app[data-sec] .bart h2::before{content:"";position:absolute;left:0;top:50%;margin-top:-27px;width:52px;height:52px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),var(--retrato,none) center/cover;border:1px solid var(--a2);box-shadow:0 0 0 2px #000,0 0 12px color-mix(in srgb,var(--a2) 45%,transparent),inset 0 0 14px rgba(0,0,0,.7);animation:transmision 6s infinite}
+@keyframes transmision{0%,90%,100%{filter:none}91%{filter:brightness(1.7) contrast(1.5)}93%{filter:hue-rotate(50deg) brightness(.6)}95%{filter:brightness(1.3) saturate(.3)}}
+@media (prefers-reduced-motion:reduce){.app[data-sec] .bart h2::before{animation:none}}
 .bar small,.barsub{color:var(--mute)}
 .sec,h3.sec,h4.sec,.lbl{font-family:var(--disp);text-transform:uppercase;letter-spacing:1.5px;font-size:11px;color:var(--a2)}
 .card{border-radius:0;clip-path:none;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);backdrop-filter:blur(2px);background:
@@ -90,7 +106,8 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
       iasejuega: { oscuro: { acento: '#2f8fe0', destacado: '#9fd8ff', info: '#f2b233', linea: '#5b7894' },
         sonidos: { ding: 'temas/starcraft/sonidos/t-reportando.mp3', error: 'temas/starcraft/sonidos/t-minerales.mp3', full: 'temas/starcraft/sonidos/scv-listo.mp3', coin: 'temas/starcraft/sonidos/t-listos.mp3' },
         estilo: `
-.app{--emblema:var(--img-terran);--fondo:var(--img-fondo-terran)}
+.app{--emblema:var(--img-terran);--fondo:var(--img-fondo-terran);--retrato:var(--img-raynor)}
+${marco('terran')}
 .tabs{background:radial-gradient(circle at 10px 10px,#8a96a3 1.6px,transparent 2.2px),radial-gradient(circle at calc(100% - 10px) 10px,#8a96a3 1.6px,transparent 2.2px),repeating-linear-gradient(-45deg,rgba(242,178,51,.9) 0 6px,#111 6px 12px) top/100% 4px no-repeat,linear-gradient(180deg,#3a4552 4px,#1c242d 10px,#0b1016)}
 .bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:repeating-linear-gradient(-45deg,var(--a3) 0 8px,#111 8px 16px);opacity:.85}
 .bar{position:relative}
@@ -102,9 +119,9 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
         sonidos: { ding: 'temas/starcraft/sonidos/p-investigacion.mp3', error: 'temas/starcraft/sonidos/p-minerales.mp3', full: 'temas/starcraft/sonidos/p-purga.mp3',
           vs: 'temas/starcraft/sonidos/nuclear.mp3', win: 'temas/starcraft/sonidos/p-poder.mp3', ko: 'temas/starcraft/sonidos/p-pilones.mp3' },
         estilo: `
-.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss)}
+.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--retrato:var(--img-artanis)}
+${marco('protoss')}
 .tabs{border-radius:50% 50% 0 0/16px 16px 0 0;background:linear-gradient(180deg,#f3c04a 0 2px,#3a2c0c 2px 4px,#121a36 4px,#060a18);box-shadow:0 -6px 22px rgba(98,240,255,.25)}
-.card{border-color:rgba(201,164,58,.6)}
 .btn{border-radius:14px 2px 14px 2px}
 .ctl{background:linear-gradient(#1a2650,#060a18);border-block:2px solid var(--line)}
 .tool{border-radius:12px 2px 12px 2px;border:1px solid var(--line);background:linear-gradient(#24357a,#101a36);box-shadow:0 0 8px rgba(98,240,255,.3)}
@@ -126,11 +143,13 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
       cubo: { oscuro: { fondo: '#0e0510', panel: '#22102a', texto: '#f3e6f2', apagado: '#b996b8', acento: '#9b2fae', destacado: '#ff9a3c', info: '#c6ff3d', linea: '#6a2462', tarjeta: '#22102a', tarjeta2: '#3a1640', ok: '#c6ff3d' },
         sonidos: { ding: 'temas/starcraft/sonidos/z-evolucion.mp3', error: 'temas/starcraft/sonidos/z-minerales.mp3', full: 'temas/starcraft/sonidos/z-overlords.mp3' },
         estilo: `
-.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg)}
+.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--retrato:var(--img-kerrigan)}
+${marco('zerg')}
 .tabs{border-radius:40% 60% 0 0/20px 14px 0 0;background:radial-gradient(ellipse at 20% 0%,#6a2462,transparent 45%),radial-gradient(ellipse at 80% 0%,#4a1844,transparent 40%),linear-gradient(180deg,#3a1236,#14061a);box-shadow:0 -2px 0 #6a2462,0 -8px 22px rgba(155,47,174,.35)}
-.card,.cubeinfo,.p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px;animation:latido 3.2s ease-in-out infinite}
+.cubeinfo,.p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px}
+.card,.cubeinfo,.p9{animation:latido 3.2s ease-in-out infinite}
 .btn{border-radius:30px 10px 26px 8px}
-@keyframes latido{0%,100%{box-shadow:inset 0 0 18px rgba(155,47,174,.28)}50%{box-shadow:inset 0 0 28px rgba(155,47,174,.5),0 0 10px rgba(155,47,174,.4)}}
+@keyframes latido{0%,100%{filter:none}50%{filter:drop-shadow(0 0 7px rgba(155,47,174,.7))}}
 @media (prefers-reduced-motion:reduce){.card,.cubeinfo,.p9{animation:none}}
 ` },
     } },

@@ -102,12 +102,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.mgrid .mcard >> nth=0'); await p.waitForSelector('.ficha .mazm', { timeout: 5000 });
       if ((await p.$$('.ficha .sala')).length !== 9) throw new Error('la Undercity debería tener 9 salas');
       await p.click('.sala:has-text("Secret Entrance")'); if ((await p.$$('.sala.sig')).length !== 2) throw new Error('después de la entrada siguen 2 salas');
+      await p.route('**/api.scryfall.com/cards/search*', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [{ set_name: 'Prueba', printed_name: 'Aventurera Pluma Blanca', printed_type_line: 'Criatura — Orco Clérigo', printed_text: 'Texto impreso de prueba.' }] }) }));
+      await p.evaluate(() => document.querySelector('.ficha-c').scrollTo(0, 0)); await shot('04g0-ficha-arriba');
+      await p.click('.idioma button:has-text("Castellano")'); await p.waitForSelector('.fo-es:has-text("Texto impreso de prueba")', { timeout: 4000 }); await shot('04g1-castellano');
+      await p.click('.idioma button:has-text("Oracle")');
       await p.waitForSelector('.rul li:has-text("Ruling de prueba")', { timeout: 4000 }); await shot('04g-ficha');
       await p.evaluate(() => document.querySelector('.ficha .mazm').scrollIntoView()); await shot('04h-mazmorra');
       await p.goBack(); await p.waitForSelector('.ficha', { state: 'detached', timeout: 3000 });
       if (!(await p.evaluate(() => location.hash)).startsWith('#pool')) throw new Error('atrás no debería salir del Cubo');
       await p.fill('input[aria-label="Buscar carta"]', 'fable of the mirror'); await p.waitForTimeout(300);
-      const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button.girar'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h button[aria-label="Cerrar"]'); }
+      const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button.girar'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h .cerrar'); }
       await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a:has-text("iasejuega")');
     });
     let badPin = false;

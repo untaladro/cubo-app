@@ -1146,3 +1146,11 @@ a.mybal::after{margin-left:0}
 .girar svg{width:24px;height:24px}
 .girar:active{transform:rotate(180deg);transition:transform .2s}
 .app[data-skin=arcade] .girar{border:2px solid #000;box-shadow:2px 2px 0 #000}
+
+/* Ficha: cerrar igual que los íconos de la barra; idioma como el selector Ver el cubo / Mi mazo. */
+.ficha-h .cerrar{flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;color:var(--ink);background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer}
+.ficha-h .cerrar svg{width:18px;height:18px}
+.app[data-skin=arcade] .ficha-h .cerrar{background:#000;color:#fff6e0;border:2px solid #000;box-shadow:2px 2px 0 #000,inset 0 0 0 2px #3a2d55}
+.ficha-h .cerrar:focus-visible{outline:3px solid var(--a3);outline-offset:2px}
+.idioma button{min-height:48px;line-height:1.15}
+.mazm .link{align-self:flex-start}

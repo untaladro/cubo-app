@@ -388,7 +388,7 @@ function Mazmorra({ d }) {
     <p class="hint">${actual ? `Estás en ${actual.n}. ${actual.sig.length ? 'Las que siguen están marcadas.' : 'Es la última sala: la mazmorra se completa.'}` : 'Tocá la sala en la que estás (queda guardado en este celu).'}</p>
     ${niveles.map(fila => html`<div class="mazm-fila">${fila.map(s => html`<button class=${'sala' + (s.n === en ? ' en' : '') + (sig.has(s.n) ? ' sig' : '')} aria-pressed=${s.n === en} onClick=${() => marcar(s.n)}>
       <b>${s.n}</b><small>${s.t}</small></button>`)}</div>`)}
-    ${en && html`<button class="btn ghost small" onClick=${() => marcar('')}>Empezar de nuevo</button>`}
+    ${en && html`<button class="link small" onClick=${() => marcar('')}>Empezar de nuevo</button>`}
   </div>`;
 }
 
@@ -401,11 +401,12 @@ function Rulings({ id }) {
   return html`<ul class="rul">${r.map(x => html`<li><small class="mute">${x.d}${x.s === 'wotc' ? ' · Wizards' : ' · Scryfall'}</small><p>${x.c}</p></li>`)}</ul>`;
 }
 
+const esCache = new Map();
 function TextoEs({ n }) {
-  const [t, setT] = useState(undefined), [cargando, setC] = useState(false);
-  const traer = () => { setC(true); FI.textoEs(n).then(setT).catch(() => setT(false)).finally(() => setC(false)); };
-  if (t === undefined) return html`<button class="btn ghost small" disabled=${cargando} onClick=${traer}>${cargando ? 'Buscando…' : 'Ver texto impreso en castellano'}</button>`;
-  if (!t) return html`<p class="hint">${t === null ? 'No hay impresión en castellano con texto.' : 'No se pudo traer (¿sin internet?).'}</p>`;
+  const [t, setT] = useState(esCache.get(n));
+  useEffect(() => { if (t !== undefined) return; let ok = true; FI.textoEs(n).then(x => { esCache.set(n, x); ok && setT(x); }).catch(() => ok && setT(false)); return () => { ok = false; }; }, [n]);
+  if (t === undefined) return html`<p class="hint">Buscando la impresión en castellano…</p>`;
+  if (!t) return html`<p class="hint">${t === null ? 'Esta carta no tiene impresión en castellano con texto.' : 'No se pudo traer (¿sin internet?).'}</p>`;
   return html`<div class="card fo-es"><small class="mute">Impreso en ${t.set}. Puede estar desactualizado: el que vale es el texto Oracle.</small><${Oracle} caras=${t.caras} /></div>`;
 }
 
@@ -418,20 +419,24 @@ function Ficha({ id, nombre, ficha, ayudas, onClose }) {
     history.pushState({ ficha: 1 }, ''); const atrasF = () => { if (!subR.current) onClose(); }; addEventListener('popstate', atrasF);
     return () => { removeEventListener('popstate', atrasF); deshacerPaso('ficha'); };
   }, []);
+  const [lang, setLang] = useState('en');
   const girar = () => { setAtras(!atras); play('up'); };
   const rel = (ficha?.r || []).map(r => [r, ayudas?.[r]]).filter(([, a]) => a && !/Dungeon/.test(a.f[0].t));
   const mazs = FI.mazmorrasDe(ficha, ayudas);
   if (sub) return html`<${Ficha} id=${sub} nombre=${ayudas[sub].n} ficha=${{ ...ayudas[sub], k: [], r: [] }} ayudas=${ayudas} onClose=${() => setSub(null)} />`;
   return html`<div class="ficha" role="dialog" aria-label=${'Carta ' + nombre}>
-    <div class="ficha-h"><b>${nombre}</b><button class="btn ghost small" onClick=${onClose} aria-label="Cerrar">✕</button></div>
+    <div class="ficha-h"><b>${nombre}</b><button class="cerrar" onClick=${onClose} aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="square" /></svg></button></div>
     <div class="ficha-c">
       <div class="ficha-cara">
         <img class=${'ficha-img' + (atras ? ' atras' : '')} src=${imgCara(id, atras)} alt=${nombre + (atras ? ' (dorso)' : '')} onClick=${ficha?.d ? girar : undefined} />
         ${ficha?.d && html`<button class="girar" onClick=${girar} aria-label=${atras ? 'Ver el frente' : 'Ver el dorso'} title=${atras ? 'Ver el frente' : 'Ver el dorso'}>${GIRAR}</button>`}
       </div>
       ${!ficha ? html`<p class="hint">Cargando la ficha…</p>` : html`
-        <h4 class="sec">Texto oficial (Oracle)</h4><div class="card"><${Oracle} caras=${ficha.f} /></div>
-        <${TextoEs} n=${nombre} />
+        <h4 class="sec">Texto</h4>
+        <div class="seg2 idioma" role="group" aria-label="Idioma del texto">
+          <button aria-pressed=${lang === 'en'} onClick=${() => { setLang('en'); play('tick'); }}><b>Oracle</b><small>oficial</small></button>
+          <button aria-pressed=${lang === 'es'} onClick=${() => { setLang('es'); play('tick'); }}><b>Castellano</b><small>impreso</small></button></div>
+        ${lang === 'en' ? html`<div class="card"><${Oracle} caras=${ficha.f} /></div>` : html`<${TextoEs} n=${nombre} />`}
         ${rel.length > 0 && html`<h4 class="sec">Fichas y cartas relacionadas</h4><div class="fo-rel">${rel.map(([r, a]) => html`<button onClick=${() => setSub(r)} aria-label=${'Ver ' + a.n}>
           <img src=${imgCara(r, false, 'small')} alt="" loading="lazy" /><small>${a.n}</small></button>`)}</div>`}
         ${mazs.length > 0 && html`<h4 class="sec">${mazs.length > 1 ? 'Mazmorras' : 'Mazmorra'}</h4>${mazs.map(d => html`<${Mazmorra} d=${d} />`)}`}

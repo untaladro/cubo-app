@@ -1,8 +1,10 @@
 // Fichas de tema: validación, contraste y que nunca salga otra cosa que variables.
 import assert from 'assert';
 import * as T from '../js/temas.js';
-import { EJEMPLOS } from '../js/temas-ejemplos.js';
+import { EJEMPLOS, LISTOS } from '../js/temas-ejemplos.js';
 for (const [k, f] of Object.entries(EJEMPLOS)) assert.ok(T.validar(f).ficha, 'ejemplo ' + k);
+// Los temas que vienen con la app: fichas válidas y claves que no chocan con las bases ni con 'ia'
+for (const [k, t] of Object.entries(LISTOS)) { assert.ok(T.validar(t.ficha).ficha, 'listo ' + k); assert.ok(!T.BASES.includes(k) && k !== 'ia' && t.nombre); }
 // JSON pegado con ```json … ``` alrededor
 assert.ok(T.validar('```json\n' + JSON.stringify(EJEMPLOS.mesa) + '\n```').ficha);
 // Intentos de meter CSS o código: se rechazan

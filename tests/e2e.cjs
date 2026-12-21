@@ -366,7 +366,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (process.env.TEMA) return;
       // Crear tema con tu IA: copiar el pedido, pegar la ficha, subir una imagen, probar, usar para el grupo y apagarlo con ?sintema.
       await p.setViewportSize({ width: 390, height: 844 });
-      await p.goto('http://localhost:8765/#ajustes'); await p.click('a[href="#ajustes/tema"]'); await p.waitForSelector('#tidea');
+      await p.goto('http://localhost:8765/#ajustes'); await p.waitForSelector('.seg3');
+      if (await p.$('a[href="#ajustes/tema"]')) throw new Error('el link a Crear tema con tu IA tendría que estar escondido');
+      await p.goto('http://localhost:8765/#ajustes/tema'); await p.waitForSelector('#tidea');
       await p.fill('#tidea', '');
       await p.click('button:text-is("Copiar el pedido")');
       await p.waitForSelector('.toast:has-text("Escribí primero qué tema querés")'); await shot('16a-tema-sin-idea');
@@ -394,6 +396,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.goto('http://localhost:8765/?sintema#cubo'); await p.waitForSelector('.tabs'); await p.waitForTimeout(300);
       if (await p.$('.app[data-tema]')) throw new Error('?sintema no apagó el tema');
       await p.goto('http://localhost:8765/#ajustes/tema'); await p.click('button:text-is("Volver el grupo a Arcade")'); await p.waitForSelector('.app:not([data-tema])', { timeout: 4000 });
+    });
+    await step('tema-listo', async () => {
+      if (process.env.TEMA) return;
+      // StarCraft viene con la app: se elige en Ajustes, sin pegar nada, y se vuelve a Arcade igual.
+      await p.goto('http://localhost:8765/#ajustes'); await p.click('.seg3 button:text-is("StarCraft")');
+      await p.waitForSelector('.app[data-tema="ia"][data-skin="torneo"]', { timeout: 4000 });
+      if (await p.evaluate(() => window.__fakeDb().t.settings.find(x => x.key === 'theme').value) !== 'starcraft') throw new Error('no quedó StarCraft para el grupo');
+      await shot('16d-tema-listo');
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForSelector('.app[data-sec="partida"]'); await p.waitForTimeout(400); await shot('16e-starcraft-partida');
+      await p.goto('http://localhost:8765/#ajustes'); await p.click('.seg3 button:text-is("Arcade")'); await p.waitForSelector('.app[data-skin="arcade"]:not([data-tema])', { timeout: 4000 });
     });
   } catch {}
   console.log(errs.length ? errs.join('\n') : 'ok');

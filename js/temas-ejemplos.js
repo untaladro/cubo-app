@@ -154,3 +154,6 @@ ${marco('zerg')}
 ` },
     } },
 };
+
+// Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft } };

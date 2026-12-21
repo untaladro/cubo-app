@@ -18,6 +18,7 @@ const OUT = process.argv[2] || '/tmp';
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.FONTS) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   if (process.env.LIGHT) await p.addInitScript(() => localStorage.setItem('cubo-mode', 'light'));
+  if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>.probando{display:none!important}</style>'))); }
   await p.addInitScript(() => localStorage.setItem('cubo-tour', 'visto')); // el recorrido se prueba en e2e.cjs
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   const check = (ok, msg) => { if (!ok) errs.push('CHECK ' + msg); };
@@ -63,7 +64,7 @@ const OUT = process.argv[2] || '/tmp';
     check((await p.$$('.ddj')).length === 3, '3 en la mesa');
     await p.click('button:has-text("Arrancar")'); await espera(800);
     const tapados = await p.$$eval('.ddmios .dado', xs => xs.length); check(tapados === 5, 'tengo 5 dados tapados: ' + tapados);
-    await p.click('.ddmios'); await espera(150); await shot('dd-04-mis-dados');
+    await espera(1000); await shot('dd-03b-tapados'); await p.click('.ddmios'); await espera(600); await shot('dd-04-mis-dados');
     // Arranca uno al azar: si le toca a un bot, canta lo mínimo hasta que me toque (Taladro es el 0).
     for (let k = 0; k < 3; k++) { const v = await vistaBot('Raka'); if (v.turno === 0) break;
       const [q, c] = v.q == null ? [1, 1] : v.c < 6 ? [v.q, v.c + 1] : [v.q + 1, 1];

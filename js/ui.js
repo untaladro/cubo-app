@@ -81,6 +81,7 @@ const sfx = {
   up() { tone(880, .05, 0); }, down() { tone(330, .06, 0); },
   tick() { tone(1400 + Math.random() * 600, .02, 0, 'square', .03); },
   ding() { tone(1047, .08, 0); tone(1568, .3, .08); },
+  cubilete() { for (let i = 0; i < 7; i++) { noise(.035, i * .07 + Math.random() * .02, .1); tone(2200 + Math.random() * 900, .015, i * .07 + .01, 'square', .025); } },
   ko() { tone(392, .15, 0, 'square', .06, 98); noise(.4, .12, .15); },
 };
 // Sonidos del tema: un link a un audio, una lista de tonos, o 'nada'.

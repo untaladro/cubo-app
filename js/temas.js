@@ -49,7 +49,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 const FUENTE = /^[A-Za-z0-9][A-Za-z0-9 ]{1,39}$/, NOMBRE = /^[a-z0-9_-]{1,30}$/, URL_OK = /^(https:\/\/|data:image\/|temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(png|webp|jpg|svg)$)/;
 const TRAZO = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,2000}$/;
 export const ICONOS = ['cal', 'sword', 'cube', 'cup', 'people', 'gear', 'home', 'cards', 'money', 'grill'];
-export const SONIDOS = ['coin', 'ding', 'up', 'down', 'tick', 'vs', 'win', 'ko', 'full', 'error'];
+export const SONIDOS = ['coin', 'ding', 'up', 'down', 'tick', 'vs', 'win', 'ko', 'full', 'error', 'cubilete'];
 const AUDIO_OK = /^(https:\/\/|data:audio\/|temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(mp3|m4a|ogg|wav)$)/;
 const FUENTE_OK = /^temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(ttf|otf|woff2?)$/;
 const TONOS = ['square', 'sine', 'triangle', 'sawtooth'];

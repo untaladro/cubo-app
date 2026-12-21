@@ -1278,7 +1278,10 @@ const Tools = ({ S }) => html`<section class="dsec tools" aria-labelledby="tools
 const PIPS = { 1: [[8, 8]], 2: [[4.6, 4.6], [11.4, 11.4]], 3: [[4.6, 4.6], [8, 8], [11.4, 11.4]], 4: [[4.6, 4.6], [11.4, 4.6], [4.6, 11.4], [11.4, 11.4]],
   5: [[4.6, 4.6], [11.4, 4.6], [8, 8], [4.6, 11.4], [11.4, 11.4]], 6: [[4.6, 4], [11.4, 4], [4.6, 8], [11.4, 8], [4.6, 12], [11.4, 12]] };
 const Dado = ({ v, on, off, cls = '' }) => html`<svg class=${'dado ' + cls + (on ? ' on' : '') + (off ? ' off' : '')} viewBox="0 0 16 16" aria-label=${v ? 'Dado ' + v : 'Dado tapado'} role="img">
-  <rect x="1" y="1" width="14" height="14" rx="3" />${v ? PIPS[v].map(([x, y]) => html`<circle cx=${x} cy=${y} r="1.45" />`) : html`<text x="8" y="11.5" text-anchor="middle">?</text>`}</svg>`;
+  <rect class="lado" x="1.4" y="2.3" width="13.6" height="13.2" rx="3" /><rect x="1" y="1" width="13.6" height="13.2" rx="3" /><path class="brillo" d="M3 3.2h7.5" />${v ? PIPS[v].map(([x, y]) => html`<circle cx=${x} cy=${y} r="1.45" />`) : html`<text x="8" y="11.5" text-anchor="middle">?</text>`}</svg>`;
+// Cubilete de cuero visto de costado (boca abajo): se tiñe con el color del tema.
+const VASO = `<svg viewBox="0 0 64 56" aria-hidden="true"><path class="cu" d="M10 52 16 6h32l6 46z"/><path class="cb" d="M7 46h50l1 8H6z"/><path class="ct" d="M14 5h36l1 5H13z"/>
+<path class="cs" d="M18 12 13.5 44M25 12l-2 32M39 12l2 32M46 12l4.5 32" /><path class="cl" d="M20 9 15.6 40" /></svg>`;
 const activa = b => ['jugando', 'revelando'].includes(b.estado);
 const ddMesas = () => (DD.dd.m?.mesas() || []).filter(b => b.estado !== 'espera' || b.jugadores.length > 0);
 
@@ -1360,7 +1363,7 @@ function Mesa({ S, id }) {
   const d = m.mesa(id);
   const [visto, setVisto] = useState(d?.ultima?.ronda ?? 0);
   const i = d ? d.jugadores.indexOf(me) : -1, juega = d && activa(d);
-  useEffect(() => { setVer(false); }, [d?.ronda]);
+  useEffect(() => { setVer(false); if (d && activa(d) && i >= 0 && d.dados[i] > 0) play('cubilete'); }, [d?.ronda]);
   useEffect(() => setSel(null), [d?.q, d?.c, d?.ronda]);
   const miTurno = d?.estado === 'jugando' && d.turno === i;
   const prevTurno = useRef(false);
@@ -1373,15 +1376,19 @@ function Mesa({ S, id }) {
   const okCanto = DD.valida(d.q, d.c, q, v, tot);
   const seg = d.estado === 'jugando' ? Math.max(0, Math.ceil((d.desde + DD.TURNO_MS - now) / 1000)) : 0;
   const quien = n => n === i ? 'Vos' : S.name(d.jugadores[n]);
-  const jugs = html`<div class="ddjugs">${d.jugadores.map((j, k) => html`<div class=${'ddj' + (d.estado === 'jugando' && d.turno === k ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '')}>
+  // Mesa de paño vista desde arriba: cada uno en su silla (vos abajo), con su cubilete y los dados que le quedan.
+  const n = d.jugadores.length, abajo = Math.max(0, i);
+  const silla = k => { const a = Math.PI / 2 + ((k - abajo + n) % n) * 2 * Math.PI / n; return { '--x': (50 + 41 * Math.cos(a)).toFixed(1) + '%', '--y': (50 + 39 * Math.sin(a)).toFixed(1) + '%' }; };
+  const mesa = centro => html`<div class=${'ddpano n' + n}><div class="ddfelt">${centro}</div>${d.jugadores.map((j, k) => html`<div style=${silla(k)} class=${'ddj' + (d.estado === 'jugando' && d.turno === k ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '')}>
+    ${d.estado === 'jugando' && d.q && d.de === k && html`<span class="ddglobo" key=${d.q + '-' + d.c}>${d.q}×<${Dado} v=${d.c} /></span>`}
     <${Av} m=${S.mem.get(j)} /><b>${j === me ? 'Vos' : S.name(j)}</b>
-    <span class="ddcant">${d.estado === 'espera' ? (k === 0 ? 'armó' : 'listo') : d.estado === 'revelando' && d.dados[k] ? (d.mostro.includes(j) ? 'mostró' : 'mostrando…') : d.dados[k] ? Array.from({ length: d.dados[k] }, () => html`<i />`) : 'afuera'}</span></div>`)}</div>`;
+    <span class="ddcant">${d.estado === 'espera' ? (k === 0 ? 'armó' : 'listo') : d.estado === 'revelando' && d.dados[k] ? (d.mostro.includes(j) ? 'mostró' : 'mostrando…') : d.dados[k] ? html`<${Raw} h=${VASO} cls="ddvasito" />×${d.dados[k]}` : 'afuera'}</span></div>`)}</div>`;
 
   if (d.estado === 'espera') {
     const soy = d.jugadores[0] === me;
     return html`<${Bar} title="Daditos" sub=${`Mesa de ${S.name(d.jugadores[0]) || '…'} · ${d.jugadores.length}/6`} />
-    <div class="body dd">${jugs}
-      <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'Esperando a la barra… La mesa aparece en Partida para que se sumen.' : soy ? '¿Están todos? Arrancá cuando quieras.' : `Esperando que ${S.name(d.jugadores[0])} arranque…`}</p>
+    <div class="body dd">${mesa(html`<div class="ddcanto"><b>${n}/6</b><small>${n < 2 ? 'Esperando a la barra…' : soy ? '¿Están todos?' : `Esperando a ${S.name(d.jugadores[0])}…`}</small></div>`)}
+      <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'La mesa aparece en Partida para que se sumen.' : soy ? 'Arrancá cuando quieras.' : `Arranca ${S.name(d.jugadores[0])} cuando estén todos.`}</p>
       ${i < 0 && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => m.unirme(id)}>Sumarme</button>`}
       ${i >= 0 && d.jugadores.length < 6 && html`<button class="btn ghost" onClick=${() => linkMesa(id, S.me.nick)}>🔗 Invitar por link (WhatsApp)</button>`}
       ${i >= 0 && d.jugadores.length < 6 && html`<${Invitar} S=${S} id=${id} ya=${d.jugadores} />`}
@@ -1410,15 +1417,15 @@ function Mesa({ S, id }) {
 
   const vivo = i >= 0 && d.dados[i] > 0;
   return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados en la mesa`} />
-  <div class="body dd">${jugs}
-    ${d.estado === 'revelando' ? html`<div class="ddcanto"><small>${quien(d.rev.por)} desconfió de</small><b>Hay ${DD.canto(d.rev.q, d.rev.v)}</b><small class="ddtur">Levantando los cubiletes…</small></div>`
+  <div class="body dd">${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${quien(d.rev.por)} desconfió de</small><b>Hay ${DD.canto(d.rev.q, d.rev.v)}</b><small class="ddtur">Levantando los cubiletes…</small></div>`
     : html`<div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
       ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><b>Hay ${DD.canto(d.q, d.c)}</b><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
       <div class="ddreloj"><i style=${{ width: Math.min(100, seg / 45 * 100) + '%' }} /></div>
       <small class="ddtur">${miTurno ? `Te toca · ${seg} s` : `Le toca a ${quien(d.turno)} · ${seg} s`}</small>
-    </div>`}
-    ${vivo && html`<button class=${'ddmios' + (ver ? ' ver' : '')} onClick=${() => setVer(!ver)} aria-label=${ver ? 'Tapar mis dados' : 'Ver mis dados'}>
-      <span>${(mine || Array(d.dados[i]).fill(0)).map(x => html`<${Dado} v=${ver ? x : 0} />`)}</span><small>${ver ? 'Tocá para tapar' : '👀 Tocá para ver tus dados'}</small></button>`}
+    </div>`)}
+    ${vivo && html`<button class=${'ddmios' + (ver ? ' ver' : '')} onClick=${() => { setVer(!ver); play('up'); }} aria-label=${ver ? 'Tapar mis dados' : 'Ver mis dados'}>
+      <span class="ddbandeja"><span class="dddados">${(mine || Array(d.dados[i]).fill(0)).map(x => html`<${Dado} v=${ver ? x : 0} />`)}</span><${Raw} key=${'v' + d.ronda} h=${VASO} cls="ddvaso" /></span>
+      <small>${ver ? 'Tocá para tapar' : '👀 Tocá el cubilete para espiar'}</small></button>`}
     ${miTurno && html`<div class="ddsel">
       <div class="ddqsel"><button class="btn ghost" aria-label="Menos" disabled=${q <= 1} onClick=${() => setSel([q - 1, v])}>−</button><b>${q}</b><button class="btn ghost" aria-label="Más" disabled=${q >= tot} onClick=${() => setSel([q + 1, v])}>+</button></div>
       <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${DD.CARAS[x][1]} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>

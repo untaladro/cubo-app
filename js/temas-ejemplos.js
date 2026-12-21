@@ -125,6 +125,7 @@ ${consola('terran')}
           vs: 'temas/starcraft/sonidos/nuclear.mp3', win: 'temas/starcraft/sonidos/p-poder.mp3', ko: 'temas/starcraft/sonidos/p-pilones.mp3' },
         estilo: `
 .app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--retrato:var(--img-artanis);--suministro:var(--img-sup-protoss)}
+.dd{--pano:#12305a;--madera:#b08a2e;--vaso:#1f3f7a}
 ${consola('protoss')}
 .ctl{background:linear-gradient(#1a2650,#060a18);border-block:2px solid var(--line)}
 .tool{border-radius:12px 2px 12px 2px;border:1px solid var(--line);background:linear-gradient(#24357a,#101a36);box-shadow:0 0 8px rgba(98,240,255,.3)}

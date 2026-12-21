@@ -61,7 +61,8 @@ export const CATALOGO = [
     ['.vs', 'Pantalla VS antes de una partida (.vsbg fondo, .vsav retratos, .vsn nombres, .vsf texto ¡FIGHT!, .vsx la X).'],
     ['.roll3d, .rres', 'Tirada de dado animada y su resultado grande. .crit = tirada máxima.'],
     ['.dicerow', 'Fila de botones D6 / D20 / Moneda.'],
-    ['.dd', 'Juego Daditos (todas sus piezas empiezan con .dd).'],
+    ['.dd', 'Juego Daditos (todas sus piezas empiezan con .dd). Colores de la mesa: .dd{--pano (paño), --madera (borde), --vaso (cubilete)}.'],
+    ['.ddpano, .ddj, .ddglobo, .ddmios, .ddvaso', 'Daditos: la mesa vista desde arriba, cada jugador en su silla, el globito con lo que cantó y tu cubilete (.ddmios.ver = levantado).'],
   ]],
   ['Cubo (cartas)', [
     ['.p9', 'Vitrina POWER 9 (.p9t título, .p9r fila de cartas).'],

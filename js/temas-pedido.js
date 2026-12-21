@@ -16,7 +16,7 @@ const COLOR_DESC = {
 const ICONO_DESC = { cal: 'pestaña iasejuega', sword: 'pestaña Partida', cube: 'pestaña Cubo', cup: 'botón Copa', people: 'botón Gente', gear: 'botón Ajustes',
   home: 'inicio', cards: 'cartas', money: 'gastos', grill: 'asado' };
 const SONIDO_DESC = { coin: 'tocar / elegir', ding: 'aviso', up: 'sumar vida', down: 'restar vida', tick: 'ruleta y sorteos', vs: 'pantalla VS',
-  win: 'ganador', ko: 'perder / eliminado', full: 'mesa completa', error: 'error / algo salió mal' };
+  win: 'ganador', ko: 'perder / eliminado', full: 'mesa completa', error: 'error / algo salió mal', cubilete: 'sacudir el cubilete (Daditos)' };
 const BASE_DESC = { arcade: 'retro de fichines: bordes gruesos, sombras duras, letra pixelada', torneo: 'deportivo: bordes finos, esquinas apenas redondeadas', mesa: 'elegante: bordes suaves, esquinas redondeadas' };
 
 // Las primeras n reglas de una hoja de estilo (respeta las llaves de @keyframes y @media). Saltea las

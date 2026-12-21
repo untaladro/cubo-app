@@ -1,4 +1,5 @@
-// Daditos de punta a punta con el servidor simulado: Taladro (en pantalla) contra Raka y Chori (por consola).
+// Daditos de punta a punta con el servidor simulado: Taladro en pantalla contra Raka y Chori (bots en la misma
+// página, cada uno con su canal, como si fueran otros celus). Sin base de datos: todo va por broadcast.
 // Uso: python3 -m http.server 8765 (en la raíz del repo) y luego: node tests/daditos-e2e.cjs [carpeta-capturas]
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
@@ -11,7 +12,7 @@ const OUT = process.argv[2] || '/tmp';
   const ctx = await b.newContext({ ...devices['Pixel 7'], deviceScaleFactor: +(process.env.DSF || 1) });
   const p = await ctx.newPage();
   const errs = [];
-  p.on('pageerror', e => errs.push('PAGE ' + e.message));
+  p.on('pageerror', e => errs.push('PAGE ' + (e.stack || e.message).split('\n').slice(0, 3).join(' / ')));
   p.on('console', m => { if (m.type() === 'error' && !/at q \(|at async|Failed to load resource/.test(m.text())) errs.push('CON ' + m.text()); });
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
@@ -19,56 +20,62 @@ const OUT = process.argv[2] || '/tmp';
   if (process.env.LIGHT) await p.addInitScript(() => localStorage.setItem('cubo-mode', 'light'));
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   const check = (ok, msg) => { if (!ok) errs.push('CHECK ' + msg); };
-  // Otro jugador hace una jugada: se cambia la sesión del simulador un instante.
-  const as = (nick, fn, args) => p.evaluate(async ([nick, fn, args]) => {
-    const db = window.__fakeDb(), m = db.t.members.find(x => x.nick === nick);
-    if (!m.user_id) { m.user_id = 'u-' + nick; m.status = 'active'; db.users.push({ id: m.user_id, email: nick, pin: '0000' }); }
-    const c = window.supabase.createClient(), keep = db.session; db.session = { user: { id: m.user_id } };
-    const mesa = (db.t.daditos || []).find(d => ['espera', 'jugando'].includes(d.estado));
-    const r = await c.rpc(fn, { p_mesa: mesa?.id, ...args }); db.session = keep; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); return r.error?.message || 'ok';
-  }, [nick, fn, args]);
-  const mesa = () => p.evaluate(() => (window.__fakeDb().t.daditos || []).slice(-1)[0]);
+  const espera = ms => p.waitForTimeout(ms);
+  // Un bot hace algo en la mesa abierta.
+  const bot = (nick, accion, ...args) => p.evaluate(([nick, accion, args]) => {
+    const B = window.__bots[nick], id = (B.mesas().find(x => x.estado !== 'fin') || B.mesas()[0])?.id; return B[accion](id, ...args); }, [nick, accion, args]);
+  const vistaBot = nick => p.evaluate(n => JSON.parse(JSON.stringify(window.__bots[n].mesas()[0] || null)), nick);
+  const nickDe = id => p.evaluate(id => window.__fakeDb().t.members.find(m => m.id === id).nick, id);
 
   try {
-    await p.goto('http://localhost:8765/'); await p.waitForTimeout(600);
+    await p.goto('http://localhost:8765/'); await espera(600);
     await p.click('.pl:has-text("Taladro")'); for (const d of '12341234') await p.click(`.pad button:text-is("${d}")`);
     await p.waitForSelector('.tabs');
+    await p.evaluate(async () => {
+      const { motor } = await import('/js/daditos.js');
+      const db = window.__fakeDb(), id = n => db.t.members.find(m => m.nick === n).id;
+      const fijos = { Raka: [[4, 3, 3, 5, 5], [2, 2, 2, 2, 2]], Chori: [[1, 6, 6, 6, 2], [5, 5, 5, 5, 5]] };
+      window.__bots = {};
+      for (const n of ['Raka', 'Chori']) {
+        const bc = new BroadcastChannel('fake-rt-daditos');
+        const m = motor(id(n), { send: (event, payload) => bc.postMessage({ event, payload: JSON.parse(JSON.stringify(payload)) }), tirar: (c, r) => (fijos[n][r - 1] || [1, 2, 3, 4, 5]).slice(0, c) });
+        bc.onmessage = e => m.recibir(e.data.event, e.data.payload);
+        setInterval(() => m.paso(), 300); window.__bots[n] = m;
+      }
+    });
     await p.goto('http://localhost:8765/#torneo'); await p.waitForSelector('.ddlink'); await shot('dd-01-partida');
     await p.click('.ddlink'); await p.waitForSelector('.dd'); await shot('dd-02-sala');
-    await p.click('button:has-text("Armar mesa")'); await p.waitForSelector('.ddj'); await p.waitForTimeout(200);
+    await p.click('button:has-text("Armar mesa")'); await p.waitForSelector('.ddj'); await espera(300);
     check(await p.isDisabled('button:has-text("Arrancar")'), 'arrancar solo, deshabilitado');
-    check(await as('Raka', 'daditos_unirme') === 'ok', 'Raka se suma');
-    check(await as('Chori', 'daditos_unirme') === 'ok', 'Chori se suma');
-    await p.waitForTimeout(300); await shot('dd-03-espera');
+    await bot('Raka', 'unirme'); await espera(50); await bot('Chori', 'unirme'); await espera(400); await shot('dd-03-espera');
     check((await p.$$('.ddj')).length === 3, '3 en la mesa');
-    // Dados fijos: Taladro {1,4,4,2,6}, Raka {4,3,3,5,5}, Chori {1,6,6,6,2}; arranca Taladro.
-    await p.evaluate(() => { window.__dadosFijos = [[1, 4, 4, 2, 6], [4, 3, 3, 5, 5], [1, 6, 6, 6, 2]]; window.__dadosEmpieza = 1; });
-    await p.click('button:has-text("Arrancar")'); await p.waitForSelector('.ddsel'); await p.waitForTimeout(300); await shot('dd-04-mi-turno');
-    check(!(await p.isVisible('.dddesc')), 'sin canto no hay desconfío');
-    await p.click('.ddmios'); await p.waitForTimeout(150);
-    const vistos = await p.$$eval('.ddmios .dado', xs => xs.map(x => x.getAttribute('aria-label')).join(','));
-    check(vistos === 'Dado 1,Dado 4,Dado 4,Dado 2,Dado 6', 'mis dados: ' + vistos);
-    // Canto 2 cuatros: subo la cantidad a 2 y elijo el cuatro.
-    await p.click('.ddqsel button[aria-label=Más]'); await p.click('.ddcaras button[aria-label=cuatros]'); await shot('dd-05-elijo');
-    await p.click('button:has-text("Cantar: hay 2 cuatros")'); await p.waitForTimeout(300);
-    check((await mesa()).apuesta_q === 2 && (await mesa()).apuesta_v === 4, 'cantó 2 cuatros');
-    check(await as('Raka', 'daditos_cantar', { p_q: 2, p_v: 3 }) === 'Tenés que cantar más que el anterior', 'Raka no puede bajar');
-    check(await as('Raka', 'daditos_cantar', { p_q: 2, p_v: 5 }) === 'ok', 'Raka canta 2 cincos');
-    check(await as('Chori', 'daditos_cantar', { p_q: 5, p_v: 6 }) === 'ok', 'Chori canta 5 seises');
-    await p.waitForTimeout(300); await shot('dd-06-me-cantan');
+    await p.click('button:has-text("Arrancar")'); await espera(800);
+    const tapados = await p.$$eval('.ddmios .dado', xs => xs.length); check(tapados === 5, 'tengo 5 dados tapados: ' + tapados);
+    await p.click('.ddmios'); await espera(150); await shot('dd-04-mis-dados');
+    // Arranca uno al azar: si le toca a un bot, canta lo mínimo hasta que me toque (Taladro es el 0).
+    for (let k = 0; k < 3; k++) { const v = await vistaBot('Raka'); if (v.turno === 0) break;
+      const [q, c] = v.q == null ? [1, 1] : v.c < 6 ? [v.q, v.c + 1] : [v.q + 1, 1];
+      await bot(await nickDe(v.jugadores[v.turno]), 'cantar', q, c); await espera(300); }
+    await p.waitForSelector('.ddsel'); await shot('dd-05-mi-turno');
+    const antes = await vistaBot('Raka'), q0 = antes.q == null ? 2 : antes.q + 1;
+    while (+(await p.textContent('.ddqsel b')) < q0) await p.click('.ddqsel button[aria-label=Más]');
+    await p.click('.ddcaras button[aria-label=seis]'); await shot('dd-06-elijo');
+    await p.click('.ddsel .ddgo'); await espera(400);
+    let v = await vistaBot('Chori'); check(v.q === q0 && v.c === 6 && v.turno === 1, 'Chori ve mi canto: ' + JSON.stringify([v.q, v.c, v.turno]));
+    await bot('Raka', 'cantar', q0, 6); await espera(200);
+    v = await vistaBot('Chori'); check(v.turno === 1, 'Raka no pudo repetir lo mismo');
+    await bot('Raka', 'cantar', q0 + 1, 6); await espera(250);
+    await bot('Chori', 'cantar', 14, 6); await espera(400); await shot('dd-07-me-cantan');
     check(await p.isVisible('.dddesc'), 'aparece desconfío');
-    await p.click('.dddesc'); await p.waitForSelector('.ddover'); await p.waitForTimeout(700); await shot('dd-07-cubiletes');
+    await p.click('.dddesc'); await p.waitForSelector('.ddover', { timeout: 8000 }); await espera(700); await shot('dd-08-cubiletes');
     const txt = await p.textContent('.ddover .ddrevc');
-    check(/Había 4 seis/.test(txt) && /Chori pierde un dado/.test(txt), 'revelación: ' + txt);
-    await p.click('.ddover button:has-text("Seguir")'); await p.waitForTimeout(200);
-    const m = await mesa(); check(m.ronda === 2 && m.dados.join() === '5,5,4' && m.turno === 3, 'ronda 2 arranca Chori ' + JSON.stringify([m.ronda, m.dados, m.turno]));
-    await shot('dd-08-ronda2');
-    // Chori y Raka abandonan: gana Taladro.
-    await as('Chori', 'daditos_salir'); await as('Raka', 'daditos_salir'); await p.waitForTimeout(400);
-    await p.waitForSelector('.ddfin'); await shot('dd-09-gane');
+    check(/Chori pierde un dado/.test(txt), 'revelación: ' + txt);
+    await p.click('.ddover button:has-text("Seguir")'); await espera(300);
+    v = await vistaBot('Raka'); check(v.ronda === 2 && v.dados.join() === '5,5,4' && v.turno === 2, 'ronda 2 arranca Chori ' + JSON.stringify([v.ronda, v.dados, v.turno]));
+    await shot('dd-09-ronda2');
+    await bot('Chori', 'salir'); await espera(200); await bot('Raka', 'salir'); await espera(600);
+    await p.waitForSelector('.ddfin'); await shot('dd-10-gane');
     check(/Ganaste/.test(await p.textContent('.ddfin')), 'ganaste');
-    await p.click('a:has-text("Volver")'); await p.waitForTimeout(300); await shot('dd-10-tabla');
-    check(/Mentirosos del/.test(await p.textContent('.dd')), 'tabla de mentirosos');
   } catch (e) { errs.push('FALLA ' + e.message.split('\n')[0]); await shot('dd-falla'); }
   await b.close();
   if (errs.length) { console.log(errs.join('\n')); process.exit(1); }

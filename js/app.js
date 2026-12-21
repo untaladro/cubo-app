@@ -150,10 +150,12 @@ function App() {
 
   const [lv, setLv] = useState(0);
   useEffect(() => libre.sub(() => setLv(x => x + 1)), []);
+  useEffect(() => DD.dd.sub(() => setLv(x => x + 1)), []);
   // Las partidas libres no vienen de la base: se suman las del celu (ver libre.js).
   const S = useMemo(() => D && session ? derive({ ...D, matches: [...D.matches.filter(m => !m.is_free), ...libre.list()] }, session.user.id) : null, [D, session, lv]);
   const meId = S?.me?.id, nameRef = useRef(null); nameRef.current = S?.name;
-  useEffect(() => { if (meId && S.me.status === 'active') libre.start(sb, meId, m => { toast(`${nameRef.current?.(m.by) || 'Alguien'} te armó una partida libre`); play('vs'); }); }, [meId]);
+  useEffect(() => { if (meId && S.me.status === 'active') libre.start(sb, meId, m => { toast(`${nameRef.current?.(m.by) || 'Alguien'} te armó una partida libre`); play('vs'); });
+    if (meId && S.me.status === 'active') DD.dd.start(sb, meId, by => { toast(`${nameRef.current?.(by) || 'Alguien'} armó una mesa de Daditos`); play('coin'); }); }, [meId]);
   const myStatus = S?.me?.status;
   const wasStatus = useRef(myStatus);
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
@@ -1013,132 +1015,133 @@ function FreeMatches({ S }) {
 }
 
 const Tools = ({ S }) => html`<section class="dsec tools" aria-labelledby="tools-h"><h3 class="sec" id="tools-h">🎲 Dados y moneda</h3><${Dice} inline /><${DaditosLink} S=${S} /></section>`;
-// ---------- Daditos ----------
+// ---------- Daditos (sin base: ver js/daditos.js) ----------
 const PIPS = { 1: [[8, 8]], 2: [[4.6, 4.6], [11.4, 11.4]], 3: [[4.6, 4.6], [8, 8], [11.4, 11.4]], 4: [[4.6, 4.6], [11.4, 4.6], [4.6, 11.4], [11.4, 11.4]],
   5: [[4.6, 4.6], [11.4, 4.6], [8, 8], [4.6, 11.4], [11.4, 11.4]], 6: [[4.6, 4], [11.4, 4], [4.6, 8], [11.4, 8], [4.6, 12], [11.4, 12]] };
 const Dado = ({ v, on, off, cls = '' }) => html`<svg class=${'dado ' + cls + (on ? ' on' : '') + (off ? ' off' : '')} viewBox="0 0 16 16" aria-label=${v ? 'Dado ' + v : 'Dado tapado'} role="img">
   <rect x="1" y="1" width="14" height="14" rx="3" />${v ? PIPS[v].map(([x, y]) => html`<circle cx=${x} cy=${y} r="1.45" />`) : html`<text x="8" y="11.5" text-anchor="middle">?</text>`}</svg>`;
+const activa = b => ['jugando', 'revelando'].includes(b.estado);
+const ddMesas = () => (DD.dd.m?.mesas() || []).filter(b => b.estado !== 'espera' || b.jugadores.length > 0);
 
 // Acceso desde Partida: avisa si hay una mesa esperando gente.
 const DaditosLink = ({ S }) => {
-  const abiertas = (S?.daditos || []).filter(d => d.estado === 'espera' && Date.now() - Date.parse(d.updated_at) < 6 * 36e5);
-  const mia = (S?.daditos || []).find(d => ['espera', 'jugando'].includes(d.estado) && d.jugadores.includes(S.me.id));
+  const ms = ddMesas(), me = S?.me?.id;
+  const mia = ms.find(b => (b.estado === 'espera' || activa(b)) && b.jugadores.includes(me));
+  const abiertas = ms.filter(b => b.estado === 'espera' && !b.jugadores.includes(me));
   return html`<a class="card aslink ddlink" href=${mia ? '#daditos/' + mia.id : '#daditos'}>
     <span class="ddpar"><${Dado} v=${5} /><${Dado} v=${2} /></span>
-    <span><b>Daditos</b><small>${mia ? (mia.estado === 'jugando' ? 'Estás en una mesa: volvé' : 'Estás esperando en una mesa') : abiertas.length ? `Hay ${abiertas.length === 1 ? 'una mesa esperando' : abiertas.length + ' mesas esperando'}: sumate` : 'Cantá, mentí y desconfiá'}</small></span></a>`;
+    <span><b>Daditos</b><small>${mia ? (activa(mia) ? 'Estás en una mesa: volvé' : 'Estás esperando en una mesa') : abiertas.length ? `Hay ${abiertas.length === 1 ? 'una mesa esperando' : abiertas.length + ' mesas esperando'}: sumate` : 'Cantá, mentí y desconfiá'}</small></span></a>`;
 };
 
 function DaditosTab({ S, arg }) {
-  const all = (S.daditos || []).filter(d => d.estado !== 'cancelada');
-  const me = S.me.id;
-  if (arg) { const d = all.find(x => x.id === arg) || (S.daditos || []).find(x => x.id === arg); return html`<${Mesa} S=${S} d=${d} />`; }
-  const fresh = d => Date.now() - Date.parse(d.updated_at) < 6 * 36e5;
-  const mia = all.find(d => ['espera', 'jugando'].includes(d.estado) && d.jugadores.includes(me) && fresh(d));
-  const esperando = all.filter(d => d.estado === 'espera' && !d.jugadores.includes(me) && fresh(d));
-  const jugando = all.filter(d => d.estado === 'jugando' && !d.jugadores.includes(me) && fresh(d));
-  const year = String(new Date().getFullYear());
-  const wins = new Map(); for (const d of all) if (d.estado === 'fin' && d.ganador && (d.updated_at || '').startsWith(year)) wins.set(d.ganador, (wins.get(d.ganador) || 0) + 1);
-  const tabla = [...wins].sort((a, b) => b[1] - a[1]).slice(0, 10);
-  const armar = run(async () => { const id = await api.rpc('daditos_crear'); play('coin'); location.hash = 'daditos/' + id; });
-  const sumarme = run(async d => { await api.rpc('daditos_unirme', { p_mesa: d.id }); play('coin'); location.hash = 'daditos/' + d.id; });
-  const noms = d => d.jugadores.map(j => S.name(j)).join(', ');
+  const [, setT] = useState(0);
+  useEffect(() => DD.dd.sub(() => setT(x => x + 1)), []);
+  const me = S.me.id, m = DD.dd.m;
+  if (!m) return html`<${Bar} title="Daditos" sub="Conectando…" /><div class="body"><${Lento} /></div>`;
+  if (arg) return html`<${Mesa} S=${S} id=${arg} />`;
+  const ms = ddMesas();
+  const mia = ms.find(b => (b.estado === 'espera' || activa(b)) && b.jugadores.includes(me));
+  const esperando = ms.filter(b => b.estado === 'espera' && !b.jugadores.includes(me));
+  const jugando = ms.filter(b => activa(b) && !b.jugadores.includes(me));
+  const armar = () => { const id = m.crear(); play('coin'); location.hash = 'daditos/' + id; };
+  const sumarme = b => { m.unirme(b.id); play('coin'); location.hash = 'daditos/' + b.id; };
+  const noms = b => b.jugadores.map(j => S.name(j)).join(', ');
   return html`<${Bar} title="Daditos" sub="Cantá, mentí y desconfiá" />
   <div class="body dd">
     ${mia ? html`<a class="btn aslink ddgo" href=${'#daditos/' + mia.id}>🎲 Volver a tu mesa</a>` : html`<button class="btn ddgo" onClick=${armar}>🎲 Armar mesa</button>`}
-    ${esperando.length > 0 && html`<h3 class="sec">Mesas esperando gente</h3>${esperando.map(d => html`<div class="card ddmesa">
-      <span class="ddavs">${d.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>Mesa de ${S.name(d.created_by)}</b><small>${noms(d)} · ${d.jugadores.length}/6</small></span>
-      ${!mia && d.jugadores.length < 6 && html`<button class="btn small" onClick=${() => sumarme(d)}>Sumarme</button>`}</div>`)}`}
-    ${jugando.length > 0 && html`<h3 class="sec">Jugando ahora</h3>${jugando.map(d => html`<a class="card aslink ddmesa" href=${'#daditos/' + d.id}>
-      <span class="ddavs">${d.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>${noms(d)}</b><small>Ronda ${d.ronda} · mirar</small></span></a>`)}`}
-    ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas. Armá una y avisale a la barra: la ven acá y en Partida.</p>`}
+    ${esperando.length > 0 && html`<h3 class="sec">Mesas esperando gente</h3>${esperando.map(b => html`<div class="card ddmesa">
+      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>Mesa de ${S.name(b.jugadores[0])}</b><small>${noms(b)} · ${b.jugadores.length}/6</small></span>
+      ${!mia && b.jugadores.length < 6 && html`<button class="btn small" onClick=${() => sumarme(b)}>Sumarme</button>`}</div>`)}`}
+    ${jugando.length > 0 && html`<h3 class="sec">Jugando ahora</h3>${jugando.map(b => html`<a class="card aslink ddmesa" href=${'#daditos/' + b.id}>
+      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>${noms(b)}</b><small>Ronda ${b.ronda} · mirar</small></span></a>`)}`}
+    ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas. Armá una y avisale a la barra: la ven acá y en Partida (con la app abierta).</p>`}
     <details class="card ddreglas"><summary>Cómo se juega</summary><ul>
       <li>Cada uno arranca con 5 dados tapados. Solo ves los tuyos.</li>
       <li>Por turno se canta cuántos dados de un número hay <b>entre todos los de la mesa</b>: "hay 3 cuatros".</li>
       <li>El siguiente canta más cantidad ("4 cuatros"), o la misma cantidad de un número más alto ("3 cincos")…</li>
-      <li>…o dice <b>¡Desconfío!</b>: se levantan los cubiletes y se cuenta. Si había al menos lo cantado, pierde un dado el que desconfió; si no, el que cantó.</li>
+      <li>…o dice <b>¡Desconfío!</b>: se muestran los dados y se cuenta. Si había al menos lo cantado, pierde un dado el que desconfió; si no, el que cantó.</li>
       <li>El que pierde arranca la ronda siguiente con un dado menos. Sin dados, afuera. Gana el último que queda.</li>
-      <li>No hay comodines. Tenés 45 segundos por turno: si se te pasa, desconfía la app por vos.</li></ul></details>
-    ${tabla.length > 0 && html`<h3 class="sec">Mentirosos del ${year}</h3><div class="card ddtabla">${tabla.map(([id, n], i) => html`<div class="ddrow"><span>${i + 1}</span><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b><span class="ddw">${n} ${n === 1 ? 'mesa' : 'mesas'}</span></div>`)}</div>`}
+      <li>No hay comodines. Tenés 45 segundos por turno: si se te pasan, la app desconfía por vos.</li>
+      <li>No se guarda nada: es para pasar el rato. Dejá la app abierta mientras jugás.</li></ul></details>
     <a class="btn ghost aslink" href="#torneo">← Volver a Partida</a>
   </div>`;
 }
 
-function Mesa({ S, d }) {
-  const me = S.me.id;
-  const [mine, setMine] = useState(null), [ver, setVer] = useState(false), [sel, setSel] = useState(null), [visto, setVisto] = useState(d?.ultima?.ronda ?? 0), [now, setNow] = useState(Date.now());
-  const i = d ? d.jugadores.indexOf(me) + 1 : 0, juega = d?.estado === 'jugando';
-  useEffect(() => { if (!d || !i || !juega) { setMine(null); return; } let ok = true; api.misDados(d.id).then(r => ok && setMine(r?.ronda === d.ronda ? r.dados : null)).catch(() => {}); setVer(false); setSel(null); return () => { ok = false; }; }, [d?.id, d?.ronda, d?.estado]);
-  useEffect(() => { if (!juega) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [juega]);
-  // Si al del turno se le pasa el tiempo, cualquiera de la mesa le avisa al servidor (que chequea la hora).
-  useEffect(() => { if (!juega || !i || !d.vence) return; const ms = Date.parse(d.vence) - Date.now() + 1200 + Math.random() * 1500;
-    const t = setTimeout(() => api.rpc('daditos_vencido', { p_mesa: d.id }).catch(() => {}), Math.max(0, ms)); return () => clearTimeout(t); }, [d?.vence, juega]);
-  useEffect(() => setSel(null), [d?.apuesta_q, d?.apuesta_v, d?.ronda]);
-  const miTurno = juega && d.turno === i;
+function Mesa({ S, id }) {
+  const me = S.me.id, m = DD.dd.m;
+  const [ver, setVer] = useState(false), [sel, setSel] = useState(null), now = useNow(500);
+  const d = m.mesa(id);
+  const [visto, setVisto] = useState(d?.ultima?.ronda ?? 0);
+  const i = d ? d.jugadores.indexOf(me) : -1, juega = d && activa(d);
+  useEffect(() => { setVer(false); }, [d?.ronda]);
+  useEffect(() => setSel(null), [d?.q, d?.c, d?.ronda]);
+  const miTurno = d?.estado === 'jugando' && d.turno === i;
   const prevTurno = useRef(false);
   useEffect(() => { if (miTurno && !prevTurno.current) { play('vs'); navigator.vibrate?.(60); } prevTurno.current = miTurno; }, [miTurno]);
   if (!d) return html`<${Bar} title="Daditos" sub="Esa mesa ya no está" /><div class="body"><a class="btn aslink" href="#daditos">← Volver</a></div>`;
   const u = d.ultima, revela = u && !u.abandono && u.ronda > visto;
-  const tot = DD.total(d.dados), pq = d.apuesta_q, pv = d.apuesta_v;
-  const [q, v] = sel || DD.minimo(pq, pv);
-  const okCanto = DD.valida(pq, pv, q, v, tot);
-  const go = (fn, extra = {}) => run(async () => { await api.rpc(fn, { p_mesa: d.id, ...extra }); })();
-  const cantar = () => { go('daditos_cantar', { p_q: q, p_v: v }); play('tick'); };
-  const desconfio = () => { go('daditos_desconfio'); play('ko'); navigator.vibrate?.([40, 40, 120]); };
-  const seg = juega && d.vence ? Math.max(0, Math.ceil((Date.parse(d.vence) - now) / 1000)) : 0;
-  const quien = n => n === i ? 'Vos' : S.name(d.jugadores[n - 1]);
-  const jugs = html`<div class="ddjugs">${d.jugadores.map((j, k) => html`<div class=${'ddj' + (juega && d.turno === k + 1 ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '')}>
+  const tot = DD.total(d.dados), mine = juega && i >= 0 ? m.misDados(id, d.ronda) : null;
+  const [q, v] = sel || DD.minimo(d.q, d.c);
+  const okCanto = DD.valida(d.q, d.c, q, v, tot);
+  const seg = d.estado === 'jugando' ? Math.max(0, Math.ceil((d.desde + DD.TURNO_MS - now) / 1000)) : 0;
+  const quien = n => n === i ? 'Vos' : S.name(d.jugadores[n]);
+  const jugs = html`<div class="ddjugs">${d.jugadores.map((j, k) => html`<div class=${'ddj' + (d.estado === 'jugando' && d.turno === k ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '')}>
     <${Av} m=${S.mem.get(j)} /><b>${j === me ? 'Vos' : S.name(j)}</b>
-    <span class="ddcant">${d.estado === 'espera' ? (j === d.created_by ? 'armó' : 'listo') : d.dados[k] ? Array.from({ length: d.dados[k] }, () => html`<i />`) : 'afuera'}</span></div>`)}</div>`;
+    <span class="ddcant">${d.estado === 'espera' ? (k === 0 ? 'armó' : 'listo') : d.estado === 'revelando' && d.dados[k] ? (d.mostro.includes(j) ? 'mostró' : 'mostrando…') : d.dados[k] ? Array.from({ length: d.dados[k] }, () => html`<i />`) : 'afuera'}</span></div>`)}</div>`;
 
   if (d.estado === 'espera') {
-    const soy = d.created_by === me;
-    return html`<${Bar} title="Daditos" sub=${`Mesa de ${S.name(d.created_by)} · ${d.jugadores.length}/6`} />
+    const soy = d.jugadores[0] === me;
+    return html`<${Bar} title="Daditos" sub=${`Mesa de ${S.name(d.jugadores[0]) || '…'} · ${d.jugadores.length}/6`} />
     <div class="body dd">${jugs}
-      <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'Esperando a la barra… La mesa aparece en Partida para que se sumen.' : soy ? '¿Están todos? Arrancá cuando quieras.' : `Esperando que ${S.name(d.created_by)} arranque…`}</p>
-      ${!i && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => go('daditos_unirme')}>Sumarme</button>`}
-      ${soy && html`<button class="btn ddgo" disabled=${d.jugadores.length < 2} onClick=${() => { go('daditos_arrancar'); play('vs'); }}>¡Arrancar!</button>`}
-      ${i > 0 && html`<button class="btn ghost" onClick=${() => { go('daditos_salir'); location.hash = 'daditos'; }}>Salir de la mesa</button>`}
+      <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'Esperando a la barra… La mesa aparece en Partida para que se sumen.' : soy ? '¿Están todos? Arrancá cuando quieras.' : `Esperando que ${S.name(d.jugadores[0])} arranque…`}</p>
+      ${i < 0 && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => m.unirme(id)}>Sumarme</button>`}
+      ${soy && html`<button class="btn ddgo" disabled=${d.jugadores.length < 2} onClick=${() => { m.arrancar(id); play('vs'); }}>¡Arrancar!</button>`}
+      ${i >= 0 && html`<button class="btn ghost" onClick=${() => { m.salir(id); location.hash = 'daditos'; }}>Salir de la mesa</button>`}
       <a class="btn ghost aslink" href="#daditos">← Volver</a></div>`;
   }
 
+  const res = u && !u.abandono && (u.faltaron
+    ? html`<p class="ddrevc">${u.faltaron.map(j => S.name(j)).join(', ')} no ${u.faltaron.length > 1 ? 'mostraron' : 'mostró'} los dados a tiempo: <b class=${u.faltaron.includes(me) ? 'ddmal' : ''}>pierde${u.faltaron.length > 1 ? 'n' : ''} un dado</b></p>`
+    : html`<p class="ddrevc">Había <b>${DD.canto(u.cuenta, u.v)}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p>`);
   const reveal = u && !u.abandono && html`<div class="ddrev">
     <p class="ddrevt">${S.name(u.por)} desconfió de <b>${DD.canto(u.q, u.v)}</b> (cantó ${S.name(u.de)})</p>
     <div class="ddrevd">${d.jugadores.filter(j => u.dados?.[j]).map(j => html`<div class="ddrevj"><${Av} m=${S.mem.get(j)} /><span>${u.dados[j].map(x => html`<${Dado} v=${x} on=${x === u.v} off=${x !== u.v} />`)}</span></div>`)}</div>
-    <p class="ddrevc">Había <b>${DD.canto(u.cuenta, u.v)}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p></div>`;
+    ${res}</div>`;
 
-  if (d.estado !== 'jugando') {
+  if (!juega) {
     const gane = d.ganador === me;
-    return html`<${Bar} title="Daditos" sub=${d.estado === 'fin' ? 'Mesa terminada' : 'Mesa cerrada'} />
+    return html`<${Bar} title="Daditos" sub="Mesa terminada" />
     <div class="body dd">
-      ${d.estado === 'fin' && html`<div class="ddfin"><${Av} m=${S.mem.get(d.ganador)} cls="big" /><b>${gane ? '¡Ganaste!' : `¡Ganó ${S.name(d.ganador)}!`}</b><small>${gane ? 'El más mentiroso de la mesa' : 'Mintió mejor que todos'}</small></div>`}
+      ${d.ganador && html`<div class="ddfin"><${Av} m=${S.mem.get(d.ganador)} cls="big" /><b>${gane ? '¡Ganaste!' : `¡Ganó ${S.name(d.ganador)}!`}</b><small>${gane ? 'El más mentiroso de la mesa' : 'Mintió mejor que todos'}</small></div>`}
       ${reveal}
-      <button class="btn ddgo" onClick=${run(async () => { const id = await api.rpc('daditos_crear'); location.hash = 'daditos/' + id; })}>🎲 Otra mesa</button>
+      <button class="btn ddgo" onClick=${() => { location.hash = 'daditos/' + m.crear(); }}>🎲 Otra mesa</button>
       <a class="btn ghost aslink" href="#daditos">← Volver</a></div>`;
   }
 
+  const vivo = i >= 0 && d.dados[i] > 0;
   return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados en la mesa`} />
   <div class="body dd">${jugs}
-    <div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
-      ${pq ? html`<small>${d.apuesta_de === i ? 'Cantaste' : quien(d.apuesta_de) + ' cantó'}</small><b>Hay ${DD.canto(pq, pv)}</b><span class="ddq">${pq} × <${Dado} v=${pv} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
+    ${d.estado === 'revelando' ? html`<div class="ddcanto"><small>${quien(d.rev.por)} desconfió de</small><b>Hay ${DD.canto(d.rev.q, d.rev.v)}</b><small class="ddtur">Levantando los cubiletes…</small></div>`
+    : html`<div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
+      ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><b>Hay ${DD.canto(d.q, d.c)}</b><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
       <div class="ddreloj"><i style=${{ width: Math.min(100, seg / 45 * 100) + '%' }} /></div>
-      <small class="ddtur">${miTurno ? `Te toca · ${seg} s` : i && d.dados[i - 1] ? `Le toca a ${quien(d.turno)} · ${seg} s` : `Le toca a ${quien(d.turno)}`}</small>
-    </div>
-    ${i > 0 && d.dados[i - 1] > 0 && html`<button class=${'ddmios' + (ver ? ' ver' : '')} onClick=${() => setVer(!ver)} aria-label=${ver ? 'Tapar mis dados' : 'Ver mis dados'}>
-      <span>${(mine || Array(d.dados[i - 1]).fill(0)).map(x => html`<${Dado} v=${ver ? x : 0} />`)}</span><small>${ver ? 'Tocá para tapar' : '👀 Tocá para ver tus dados'}</small></button>`}
+      <small class="ddtur">${miTurno ? `Te toca · ${seg} s` : `Le toca a ${quien(d.turno)} · ${seg} s`}</small>
+    </div>`}
+    ${vivo && html`<button class=${'ddmios' + (ver ? ' ver' : '')} onClick=${() => setVer(!ver)} aria-label=${ver ? 'Tapar mis dados' : 'Ver mis dados'}>
+      <span>${(mine || Array(d.dados[i]).fill(0)).map(x => html`<${Dado} v=${ver ? x : 0} />`)}</span><small>${ver ? 'Tocá para tapar' : '👀 Tocá para ver tus dados'}</small></button>`}
     ${miTurno && html`<div class="ddsel">
       <div class="ddqsel"><button class="btn ghost" aria-label="Menos" disabled=${q <= 1} onClick=${() => setSel([q - 1, v])}>−</button><b>${q}</b><button class="btn ghost" aria-label="Más" disabled=${q >= tot} onClick=${() => setSel([q + 1, v])}>+</button></div>
       <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${DD.CARAS[x][1]} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>
-      <button class="btn ddgo" disabled=${!okCanto} onClick=${cantar}>${okCanto ? `Cantar: hay ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
-      ${pq && html`<button class="btn dddesc" onClick=${desconfio}>¡DESCONFÍO!</button>`}
+      <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: hay ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
+      ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>¡DESCONFÍO!</button>`}
     </div>`}
     ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes">${reveal}<button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}
     ${!revela && u && !u.abandono && html`<details class="card ddult"><summary>Ronda anterior</summary>${reveal}</details>`}
-    ${i > 0 && html`<${Confirm2} label="Abandonar la mesa" onYes=${() => { go('daditos_salir'); location.hash = 'daditos'; }} />`}
+    ${u?.abandono && u.ronda === d.ronda - 1 && html`<p class="ddtxt ddcenter">${S.name(u.abandono)} abandonó: se tiró de nuevo.</p>`}
+    ${vivo && html`<${Confirm2} label="Abandonar la mesa" onYes=${() => { m.salir(id); location.hash = 'daditos'; }} />`}
     <a class="btn ghost aslink" href="#daditos">← Volver</a>
   </div>`;
 }
-
-
 function useNow(ms = 1000) { const [n, setN] = useState(Date.now()); useEffect(() => { const i = setInterval(() => setN(Date.now()), ms); return () => clearInterval(i); }, [ms]); return n; }
 
 function DraftView({ S, c, d, matches, players }) {

@@ -1033,7 +1033,6 @@ a.mybal::after{margin-left:0}
 .ddmesa{flex-direction:row;align-items:center;gap:10px}.ddmesa .ddn{flex:1;min-width:0}.ddmesa .ddn small{display:block;color:var(--mute)}.ddmesa .btn{width:auto}
 .ddavs{display:flex}.ddavs .av{width:32px;height:32px;margin-right:-8px}
 .ddreglas ul{margin:6px 0 0;padding-left:18px;display:grid;gap:6px}.ddreglas summary{cursor:pointer;font-weight:700}
-.ddtabla .ddrow{display:flex;align-items:center;gap:8px}.ddtabla .av{width:28px;height:28px}.ddtabla .ddw{margin-left:auto;color:var(--mute)}
 .ddjugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
 .ddj{background:var(--panel);border:2px solid var(--line);border-radius:var(--r);padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--ink)}
 .ddj .av{width:40px;height:40px}.ddj b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

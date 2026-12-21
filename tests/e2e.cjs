@@ -20,6 +20,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
+  // Desplegables propios (no <select>): abrir por su nombre y tocar la opción exacta.
+  const elegir = async (label, txt) => { await p.click(`.desp-b[aria-label="${label}"]`); await p.click(`.desp-l button:has(b:text-is("${txt}"))`); };
   const closeOverlay = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
   const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n')[0]); await shot('fail-' + name); throw e; } };
 
@@ -35,8 +37,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
       await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForTimeout(300);
       for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
-        if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
-        await p.selectOption('select[aria-label=Jugador]', { label: n }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
+        if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
+        await elegir('Jugador', n); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
       }
       // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
       await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
@@ -55,8 +57,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
       if (!(await p.textContent('.dchosen b')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.dchosen b'));
       await p.click('button:has-text("+ Proponer sede")'); await p.click('button:text-is("Proponer")'); await p.waitForSelector('.toast:has-text("nombre de la sede")', { timeout: 2000 });
-      await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); if ((await p.inputValue('#vn')) !== 'Casa de Chori') throw new Error('elegir dueño no completó el nombre');
-      await p.selectOption('select[aria-label="Dueño"]', { label: 'Chori' }); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
+      await elegir('Dueño', 'Chori'); if ((await p.inputValue('#vn')) !== 'Casa de Chori') throw new Error('elegir dueño no completó el nombre');
+      await elegir('Dueño', 'Chori'); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(200);
@@ -105,7 +107,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.goBack(); await p.waitForSelector('.ficha', { state: 'detached', timeout: 3000 });
       if (!(await p.evaluate(() => location.hash)).startsWith('#pool')) throw new Error('atrás no debería salir del Cubo');
       await p.fill('input[aria-label="Buscar carta"]', 'fable of the mirror'); await p.waitForTimeout(300);
-      const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button:has-text("Ver el dorso")'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h button[aria-label="Cerrar"]'); }
+      const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button.girar'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h button[aria-label="Cerrar"]'); }
       await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a:has-text("iasejuega")');
     });
     let badPin = false;
@@ -199,15 +201,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (new Date(await p.evaluate(() => Date.now())).getMonth() === 11) {
         await p.waitForSelector('.hint:has-text("cierra sola")', { timeout: 3000 });
         if (await p.locator('button:has-text("Cerrar Copa"), button:has-text("Tirar el dado")').count()) throw new Error('la Copa ya no se cierra a mano');
-        await p.selectOption('select[aria-label="Año"]', '2027');
+        await p.click('.desp-b[aria-label="Año"]'); await p.waitForSelector('.desp-l'); await shot('12x-anio'); await p.click('.desp-l button:has(b:text-is("2027"))');
         await p.fill('input[aria-label="Nombre propuesto"]', 'testcup'); await p.click('button:text-is("Proponer")');
         await p.waitForSelector('.vrow:has-text("TESTCUP")', { timeout: 3000 }); await p.click('.vrow button:has-text("Sí")');
         await p.waitForSelector('.vrow small:has-text("1/")', { timeout: 3000 }); await shot('12e-nombre');
-        await p.selectOption('select[aria-label="Año"]', '2026');
+        await elegir('Año', '2026');
       }
       // Al pasar a enero la Copa del año anterior queda cerrada sola, con su campeón.
       { const yy = new Date(await p.evaluate(() => Date.now())).getFullYear();
-        if (yy >= 2027) { await p.selectOption('select[aria-label="Año"]', '2026'); await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon'); await p.selectOption('select[aria-label="Año"]', String(yy)); } }
+        if (yy >= 2027) { await elegir('Año', '2026'); await p.waitForSelector('.hero.champ', { timeout: 3000 }); await shot('12d-campeon'); await elegir('Año', String(yy)); } }
       // Liga eterna: antes de 2027 avisa cuándo arranca; desde 2027 muestra el ranking.
       await p.click('.cuptabs button:has-text("Histórico")'); await p.waitForSelector('.campeones .ca', { timeout: 3000 });
       if (!(await p.locator('.htab .hr').count() > 1)) throw new Error('histórico sin tabla');
@@ -222,7 +224,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForTimeout(300);
       // Avisos: se elige qué avisa y el horario de silencio (activar el celu no se puede probar sin navegador real).
       await p.waitForSelector('.avisos'); await p.click('.avdet summary'); await p.click('.avisos label.sw:has-text("Nombre de la Copa") input');
-      await p.selectOption('select[aria-label="Silencio desde"]', '23'); await p.waitForTimeout(300);
+      await p.click('.desp-b[aria-label="Silencio desde"]'); await p.waitForSelector('.desp-l'); await shot('13x-silencio'); await p.click('.desp-l button:has(b:text-is("23:00"))'); await p.waitForTimeout(300);
       { const pr = await p.evaluate(() => window.__fakeDb().t.aviso_prefs?.[0]); if (!pr || !pr.off.includes('copa') || pr.quiet_from !== 23) throw new Error('no se guardaron las preferencias de avisos: ' + JSON.stringify(pr)); }
       await p.locator('.avisos').scrollIntoViewIfNeeded(); await shot('13f-avisos');
       // Alias/CBU: una vez guardado queda fijo, con botón para cambiarlo.
@@ -246,8 +248,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Cubo de prueba: arranca con 2, se deshace el arranque y se borra entero.
       await p.click('button:has-text("Proponer cubo")'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
       if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
-      if (!(await p.isVisible('select[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
-      await p.selectOption('select[aria-label=Jugador]', { label: 'Manu' }); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
+      if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
+      await elegir('Jugador', 'Manu'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
       await p.click('.tabs a:has-text("Partida")'); await p.click('button:has-text("Sortear y arrancar")'); await p.waitForTimeout(700); await closeOverlay();
       await p.click('a.cfg'); await p.waitForSelector('.cfgbox[open]'); await shot('14a-ajustes');
       await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
@@ -273,7 +275,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('14d-partida');
       await p.click('.free button:text-is("▶ Jugar")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
       const p2 = await ctx.newPage(); await p2.goto('http://localhost:8765/#torneo'); await p2.waitForSelector('.tabs'); await p2.waitForTimeout(300); // otro celu
-      await p.click('button[aria-label="Jugador 2"]'); await shot('14z-contra'); await p.click('.desp-l button:has-text("Manu")'); await p.click('.free button:text-is("▶ Jugar")');
+      await p.click('button[aria-label="Jugador 2"]'); await shot('14z-contra'); await p.click('.desp-l button:has(b:text-is("Manu"))'); await p.click('.free button:text-is("▶ Jugar")');
       await p.waitForTimeout(700); await closeOverlay();
       await p.waitForSelector('.pside', { timeout: 4000 }); await p.click('.pside:not(.opp) .lb >> nth=0'); await p.waitForTimeout(300); await shot('15a-libre');
       // El otro celu la ve por el canal en vivo (sin pasar por la base) con la vida ya restada.

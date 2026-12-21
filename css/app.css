@@ -1079,14 +1079,16 @@ a.mybal::after{margin-left:0}
 .ddinv>.btn.small{width:auto;align-self:flex-start}
 
 /* ---------- desplegable con la estética del tema (no el select del sistema) ---------- */
-.desp{position:relative;margin-bottom:8px}
+.desp{position:relative;min-width:0}
+.desp.cubosel{margin-bottom:8px}
+.desp-l{font:400 var(--bsz)/1.2 var(--body)}
 .desp-b{width:100%;display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 12px;font:inherit;text-align:left;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer}
 .desp-b i{margin-left:auto;font-style:normal;color:var(--a1);transition:transform .15s}
 .desp.open .desp-b i{transform:rotate(180deg)}
 .desp-v{display:flex;align-items:center;gap:8px;min-width:0}
 .desp-v b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.desp-l{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:min(55vh,360px);overflow-y:auto;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:0 10px 24px rgba(0,0,0,.45)}
-.desp-l button{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;font:inherit;text-align:left;background:none;color:var(--ink);border:0;border-radius:var(--r);cursor:pointer}
+.desp-l{position:fixed;z-index:70;margin:0;box-sizing:border-box;padding:4px;list-style:none;max-height:min(55vh,360px);overflow-y:auto;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.desp-l button{width:100%;font:inherit;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;text-align:left;background:none;color:var(--ink);border:0;border-radius:var(--r);cursor:pointer}
 .desp-l button span{display:flex;flex-direction:column;min-width:0}
 .desp-l small{color:var(--mute);font-size:.8em;line-height:1.15}
 .desp-l li[aria-selected=true] button{background:var(--a1);color:var(--bg)}
@@ -1128,3 +1130,19 @@ a.mybal::after{margin-left:0}
 .rul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
 .rul li{padding:8px 10px;background:var(--panel);border-left:4px solid var(--a3);border-radius:var(--r)}
 .rul p{margin:4px 0 0;line-height:1.3}
+
+/* El año de la Copa: el desplegable va como chapita en la barra de arriba. */
+.desp.crown{display:inline-block;padding:0}
+.desp.crown .desp-b{min-height:0;width:auto;padding:4px 6px;gap:4px;background:none;border:0;box-shadow:none;color:inherit;font:inherit}
+.desp.crown .desp-b i{color:inherit;font-size:.8em}
+.desp-l button:focus-visible{outline:3px solid var(--a3);outline-offset:-3px}
+.quiet label{display:flex;align-items:center;gap:6px}
+.quiet .desp{flex:1}
+
+/* Girar la carta: botón redondo en la esquina, sin mover nada. */
+.ficha-cara{position:relative;width:min(80vw,330px);margin:0 auto}
+.ficha-cara .ficha-img{width:100%}
+.girar{position:absolute;top:-10px;right:-10px;width:44px;height:44px;display:grid;place-items:center;padding:0;border-radius:50%;background:var(--panel);color:var(--a1);border:var(--bw) solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+.girar svg{width:24px;height:24px}
+.girar:active{transform:rotate(180deg);transition:transform .2s}
+.app[data-skin=arcade] .girar{border:2px solid #000;box-shadow:2px 2px 0 #000}

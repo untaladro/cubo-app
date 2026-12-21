@@ -28,8 +28,6 @@ const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
-// Los <select> fijan su valor cuando ya tienen las opciones (si no, en Android quedan en blanco).
-const sv = v => el => { if (el && el.value !== String(v ?? '')) el.value = String(v ?? ''); };
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
 const COLLECTIONS = ['Cubo Original', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
@@ -317,28 +315,61 @@ const cubeCache = {};
 const loadJson = u => (cubeCache[u] ||= fetch(u).then(r => { if (!r.ok) throw new Error('No se pudo cargar ' + u); return r.json(); }));
 
 // ---------- desplegable con la estética del tema (en vez del <select> del sistema) ----------
+// Al cerrar a mano deshacemos el paso de historial que pusimos al abrir; ese "atrás" lo tragamos acá
+// para que no le llegue al próximo desplegable o ficha que se abra enseguida.
+let tragar = 0;
+addEventListener('popstate', e => { if (tragar > 0) { tragar--; e.stopImmediatePropagation(); } });
+const deshacerPaso = k => { if (history.state?.[k]) { tragar++; history.back(); } };
 // Se cierra tocando afuera, con Escape o con el botón de atrás del celu.
-function Desplegable({ label, value, options, onChange, placeholder = 'Elegí…', cls = '' }) {
-  const [open, setOpen] = useState(false), ref = useRef(null);
+// Capa: dibuja algo fuera de su contenedor (dentro de .app, para que tome los colores del tema),
+// así ninguna barra o tarjeta con su propia capa lo tapa ni lo recorta.
+function Capa({ children }) {
+  const el = useRef(null);
+  useEffect(() => { const d = document.createElement('div'); (document.querySelector('.app') || document.body).appendChild(d); el.current = d; return () => { render(null, d); d.remove(); }; }, []);
+  useEffect(() => { if (el.current) render(children, el.current); });
+  return null;
+}
+
+function Desplegable({ id, label, value, options, onChange, placeholder = 'Elegí…', cls = '' }) {
+  const [pos, setPos] = useState(null), ref = useRef(null), lista = useRef(null);
+  const open = !!pos, igual = o => String(o.v) === String(value ?? '');
+  const abrir = () => {
+    // La lista flota (fixed) para que ningún contenedor la recorte; si no entra abajo, se abre para arriba.
+    const r = ref.current.getBoundingClientRect(), alto = Math.min(innerHeight * .55, 360), pie = document.querySelector('.tabs')?.getBoundingClientRect().top ?? innerHeight, abajo = Math.min(innerHeight, pie) - r.bottom - 8;
+    const w = Math.max(r.width, 200), left = Math.max(8, Math.min(r.left, innerWidth - w - 8));
+    setPos(abajo >= Math.min(alto, 180) || abajo >= r.top ? { left, width: w, top: r.bottom + 4, maxHeight: Math.min(alto, abajo) } : { left, width: w, bottom: innerHeight - r.top + 4, maxHeight: Math.min(alto, r.top - 8) });
+  };
   useEffect(() => {
     if (!open) return;
-    const fuera = e => { if (!ref.current?.contains(e.target)) setOpen(false); };
-    const tecla = e => { if (e.key === 'Escape') setOpen(false); };
-    const atras = () => setOpen(false);
+    const fuera = e => { if (!ref.current?.contains(e.target) && !lista.current?.contains(e.target)) setPos(null); };
+    const scroll = e => { if (!lista.current?.contains(e.target)) setPos(null); };
+    const tecla = e => {
+      if (e.key === 'Escape') { setPos(null); ref.current?.querySelector('.desp-b')?.focus(); return; }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault(); const bs = [...lista.current.querySelectorAll('button:not(:disabled)')], k = bs.indexOf(document.activeElement);
+      bs[(k + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length]?.focus();
+    };
+    const atras = () => setPos(null);
     history.pushState({ desp: 1 }, ''); addEventListener('popstate', atras);
-    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', tecla);
-    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', tecla); removeEventListener('popstate', atras); if (history.state?.desp) history.back(); };
+    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', tecla); document.addEventListener('scroll', scroll, true);
+    const sel = lista.current?.querySelector('[aria-selected=true] button') || lista.current?.querySelector('button:not(:disabled)');
+    sel?.scrollIntoView({ block: 'nearest' }); sel?.focus({ preventScroll: true });
+    return () => {
+      document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', tecla); document.removeEventListener('scroll', scroll, true);
+      removeEventListener('popstate', atras); deshacerPaso('desp');
+    };
   }, [open]);
-  const cur = options.find(o => o.v === value);
+  const cur = options.find(o => igual(o) && o.v !== '');
   return html`<div class=${'desp ' + cls + (open ? ' open' : '')} ref=${ref}>
-    <button type="button" class="desp-b" aria-haspopup="listbox" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}>
+    <button type="button" id=${id} class="desp-b" aria-haspopup="listbox" aria-expanded=${open} aria-label=${label} onClick=${() => open ? setPos(null) : abrir()}>
       ${cur ? html`<span class="desp-v">${cur.av && html`<${Av} m=${cur.av} />`}<b>${cur.l}</b></span>` : html`<span class="desp-v mute">${placeholder}</span>`}<i aria-hidden="true">▾</i></button>
-    ${open && html`<ul class="desp-l" role="listbox" aria-label=${label}>${options.map(o => html`<li role="option" aria-selected=${o.v === value}>
-      <button type="button" disabled=${o.off} onClick=${() => { onChange(o.v); setOpen(false); play('tick'); }}>${o.av && html`<${Av} m=${o.av} />`}<span><b>${o.l}</b>${o.sub && html`<small>${o.sub}</small>`}</span></button></li>`)}</ul>`}
+    ${open && html`<${Capa}><ul class="desp-l" role="listbox" aria-label=${label} ref=${lista} style=${pos}>${options.map(o => html`<li role="option" aria-selected=${igual(o)}>
+      <button type="button" disabled=${o.off} onClick=${() => { setPos(null); if (!igual(o)) onChange(o.v); play('tick'); }}>${o.av && html`<${Av} m=${o.av} />`}<span><b>${o.l}</b>${o.sub && html`<small>${o.sub}</small>`}</span></button></li>`)}</ul><//>`}
   </div>`;
 }
 
 // ---------- ficha de carta: todo oficial (Scryfall), nada escrito a mano ----------
+const GIRAR = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4V1L8 5l4 4V6a6 6 0 0 1 6 6c0 1-.25 1.97-.7 2.8l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-6-6c0-1 .25-1.97.7-2.8L5.24 7.74A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg>`;
 const imgCara = (id, atras, size = 'normal') => `https://cards.scryfall.io/${size}/${atras ? 'back' : 'front'}/${id[0]}/${id[1]}/${id}.jpg`;
 const Oracle = ({ caras, nombre }) => html`${caras.map(f => html`<div class="fo-cara">${(nombre || caras.length > 1) && html`<b>${f.n}</b>`}<small class="mute">${f.t}${f.m ? ' · ' + f.m : ''}</small>
   ${f.o.split('\n').map(l => html`<p>${l}</p>`)}</div>`)}`;
@@ -385,16 +416,19 @@ function Ficha({ id, nombre, ficha, ayudas, onClose }) {
   useEffect(() => {
     // Con una sub-ficha abierta, el "atrás" del celu cierra sólo la de arriba.
     history.pushState({ ficha: 1 }, ''); const atrasF = () => { if (!subR.current) onClose(); }; addEventListener('popstate', atrasF);
-    return () => { removeEventListener('popstate', atrasF); if (history.state?.ficha) history.back(); };
+    return () => { removeEventListener('popstate', atrasF); deshacerPaso('ficha'); };
   }, []);
+  const girar = () => { setAtras(!atras); play('up'); };
   const rel = (ficha?.r || []).map(r => [r, ayudas?.[r]]).filter(([, a]) => a && !/Dungeon/.test(a.f[0].t));
   const mazs = FI.mazmorrasDe(ficha, ayudas);
   if (sub) return html`<${Ficha} id=${sub} nombre=${ayudas[sub].n} ficha=${{ ...ayudas[sub], k: [], r: [] }} ayudas=${ayudas} onClose=${() => setSub(null)} />`;
   return html`<div class="ficha" role="dialog" aria-label=${'Carta ' + nombre}>
     <div class="ficha-h"><b>${nombre}</b><button class="btn ghost small" onClick=${onClose} aria-label="Cerrar">✕</button></div>
     <div class="ficha-c">
-      <img class=${'ficha-img' + (atras ? ' atras' : '')} src=${imgCara(id, atras)} alt=${nombre} />
-      ${ficha?.d && html`<button class="btn ghost" onClick=${() => { setAtras(!atras); play('up'); }}>↻ ${atras ? 'Ver el frente' : 'Ver el dorso'}</button>`}
+      <div class="ficha-cara">
+        <img class=${'ficha-img' + (atras ? ' atras' : '')} src=${imgCara(id, atras)} alt=${nombre + (atras ? ' (dorso)' : '')} onClick=${ficha?.d ? girar : undefined} />
+        ${ficha?.d && html`<button class="girar" onClick=${girar} aria-label=${atras ? 'Ver el frente' : 'Ver el dorso'} title=${atras ? 'Ver el frente' : 'Ver el dorso'}>${GIRAR}</button>`}
+      </div>
       ${!ficha ? html`<p class="hint">Cargando la ficha…</p>` : html`
         <h4 class="sec">Texto oficial (Oracle)</h4><div class="card"><${Oracle} caras=${ficha.f} /></div>
         <${TextoEs} n=${nombre} />
@@ -563,7 +597,7 @@ function NewCubo({ S, onDone }) {
         <${Fh} t="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
-      <label class="lbl" for="co">Colección</label><select id="co" onChange=${e => setCol(e.target.value)}>${COLLECTIONS.map(x => html`<option selected=${x === col}>${x}</option>`)}</select>
+      <label class="lbl" for="co">Colección</label><${Desplegable} id="co" label="Colección" value=${col} onChange=${setCol} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
       <p class="lbl">Formato de cada draft</p>
       <div class="seg2">${[['elim', 'Eliminación directa', 'El que pierde queda afuera'], ['suizo', 'Suizo', 'Todos juegan todas las rondas, por puntos']].map(([k, l, d]) =>
         html`<button type="button" aria-pressed=${fmt === k} onClick=${() => setFmt(k)}><b>${l}</b><small>${d}</small></button>`)}</div>
@@ -629,13 +663,13 @@ function CuboView({ S, c, arg }) {
   const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
     <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
   const addOther = html`<details class="more"><summary>Anotar a alguien que no tiene la app</summary>
-    <div class="row2"><select aria-label="Jugador" value=${other} ref=${sv(other)} onChange=${e => setOther(e.target.value)}><option value="">Elegí…</option>${notIn.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+    <div class="row2"><${Desplegable} label="Jugador" value=${other} onChange=${setOther} options=${notIn.map(m => ({ v: m.id, l: m.nick, av: m }))} />
     <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>`;
   const resetCubo = run(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); });
   const settingsBox = html`<details class="more cfgbox" open=${cfgOpen} onToggle=${e => setCfgOpen(e.target.open)}><summary id="cfg-h">⚙ Ajustes del cubo</summary>
     <div class="form">
       ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
-      <label class="lbl" for="co2">Colección</label><select id="co2" onChange=${e => setCubo({ collection: e.target.value })}>${COLLECTIONS.map(x => html`<option selected=${x === c.collection}>${x}</option>`)}</select>
+      <label class="lbl" for="co2">Colección</label><${Desplegable} id="co2" label="Colección" value=${c.collection} onChange=${v => setCubo({ collection: v })} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
       <p class="lbl">Reloj</p>
       <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
       <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
@@ -804,7 +838,7 @@ function Gastos({ S, c, players: pl }) {
       return who.length > 0 && html`<p class="warn">Ojo al cobrar: ${who.map(id => `${S.name(id)} arrastra ${money(S.carry.get(id))}`).join(', ')} de cubos anteriores (abajo, en Cubos pasados).</p>`; })()}
     ${open || !ex.length ? html`<form class="card form gform" onSubmit=${add}>
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>
-        <label class="lbl" for="gp">Pagó</label><select id="gp" value=${payer} ref=${sv(payer)} onChange=${e => setPayer(e.target.value)}>${people.map(id => html`<option value=${id}>${id === me ? 'Yo (' + S.name(id) + ')' : S.name(id)}</option>`)}</select>
+        <label class="lbl" for="gp">Pagó</label><${Desplegable} id="gp" label="Pagó" value=${payer} onChange=${setPayer} options=${people.map(id => ({ v: id, l: id === me ? 'Yo (' + S.name(id) + ')' : S.name(id), av: S.mem.get(id) }))} />
         <p class="lbl">Se divide entre</p>
         <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${players.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...players])}><b>Algunos</b></button></div>
         ${pick && html`<div class="chips">${players.map(id => html`<button type="button" aria-pressed=${pick.includes(id)} onClick=${() => setPick(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id])}>${S.name(id)}</button>`)}</div>`}
@@ -921,7 +955,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
         <p class="lbl">Sedes guardadas</p>
         <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>
         <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" maxlength="60" value=${name} onInput=${e => setName(e.target.value)} />
-          <select aria-label="Dueño" value=${owner} ref=${sv(owner)} onChange=${e => { const o = e.target.value; const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }}><option value="">Dueño (opcional)</option>${S.members.filter(m => m.status !== 'inactive').map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+          <${Desplegable} label="Dueño" placeholder="Dueño (opcional)" value=${owner} onChange=${o => { const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }} options=${[{ v: '', l: 'Sin dueño' }, ...S.members.filter(m => m.status !== 'inactive').map(m => ({ v: m.id, l: m.nick, av: m }))]} />
           <button class="btn" type="submit">Proponer</button></form></div>`
       : html`<button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>`}`;
 }
@@ -1012,7 +1046,7 @@ function Tourney({ S, c }) {
           : html`<button class="btn" onClick=${createFinal}>${ws.length === 2 ? `Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}` : `Jugar el triangular: ${ws.map(nick).join(', ')}`}</button>`)}
         ${finals.length > 0 && finalBlock()}
         ${!finals.length && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
-          ${!elim && html`<label class="lbl" for="rr">Rondas</label><select id="rr" value=${cfg.rounds} ref=${sv(cfg.rounds)} onChange=${e => setCfg({ ...cfg, rounds: e.target.value })}>${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => html`<option value=${n}>${n}</option>`)}</select>`}
+          ${!elim && html`<label class="lbl" for="rr">Rondas</label><${Desplegable} id="rr" label="Rondas" value=${cfg.rounds} onChange=${v => setCfg({ ...cfg, rounds: String(v) })} options=${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => ({ v: n, l: n + ' rondas' }))} />`}
           ${elim && html`<p class="hint">Eliminación directa: el que pierde queda afuera. Si son impares, en la primera ronda uno pasa directo (bye); después, si sobra uno, se ofrece un eliminado para bajarlo.</p>`}
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
@@ -1577,7 +1611,7 @@ function CopaTab({ S }) {
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
   const admin = S.mem.get(S.adminId);
-  return html`<${Bar} title=${liga ? 'Liga eterna' : hist ? 'Histórico' : 'Cucopa ' + y} sub=${hist ? 'Todas las copas, desde ' + years[years.length - 1] : season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${hist || liga ? null : html`<select class="crown" aria-label="Año" value=${y} ref=${sv(y)} onChange=${e => setY(+e.target.value)}>${years.map(x => html`<option value=${x}>${x}</option>`)}</select>`} />
+  return html`<${Bar} title=${liga ? 'Liga eterna' : hist ? 'Histórico' : 'Cucopa ' + y} sub=${hist ? 'Todas las copas, desde ' + years[years.length - 1] : season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${hist || liga ? null : html`<${Desplegable} cls="crown" label="Año" value=${y} onChange=${v => setY(+v)} options=${years.map(x => ({ v: x, l: String(x) }))} />`} />
     <div class="body">
       <div class="seg3 cuptabs">${[['copa', '🏆 Copa'], ['hist', '📜 Histórico'], ['liga', '📈 Liga']].map(([k, l]) => html`<button aria-pressed=${vista === k} onClick=${() => setVista(k)}><b>${l}</b></button>`)}</div>
       ${liga ? html`<${Liga} S=${S} />` : hist ? html`<${Historico} S=${S} years=${years.filter(x => x <= nowY)} onYear=${x => { setY(x); setVista('copa'); }} />` : html`
@@ -1858,8 +1892,8 @@ function Avisos({ S }) {
     <details class="avdet"><summary><span>Qué te avisa</span><small>${kinds.filter(([k]) => !prefs.off.includes(k)).length} de ${kinds.length} · 🌙 ${prefs.quiet_from === prefs.quiet_to ? 'no' : `${prefs.quiet_from}–${prefs.quiet_to} h`}</small></summary>
     <div class="avk">${kinds.map(([k, l]) => html`<label class="sw"><input type="checkbox" checked=${!prefs.off.includes(k)} onChange=${() => toggle(k)} /><span>${l}</span></label>`)}</div>
     <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>
-    <div class="row2 quiet"><label>De <select aria-label="Silencio desde" value=${prefs.quiet_from} ref=${sv(prefs.quiet_from)} onChange=${e => save({ quiet_from: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label>
-      <label>a <select aria-label="Silencio hasta" value=${prefs.quiet_to} ref=${sv(prefs.quiet_to)} onChange=${e => save({ quiet_to: +e.target.value })}>${HORAS.map(h => html`<option value=${h}>${h}:00</option>`)}</select></label></div>
+    <div class="row2 quiet"><label>De <${Desplegable} label="Silencio desde" value=${prefs.quiet_from} onChange=${v => save({ quiet_from: +v })} options=${HORAS.map(h => ({ v: h, l: h + ':00' }))} /></label>
+      <label>a <${Desplegable} label="Silencio hasta" value=${prefs.quiet_to} onChange=${v => save({ quiet_to: +v })} options=${HORAS.map(h => ({ v: h, l: h + ':00' }))} /></label></div>
     <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p></details>
   </div>`;
 }

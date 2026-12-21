@@ -78,7 +78,15 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
       // Confirmado: la grilla de 8 sigue, ahora con el READY del día del cubo.
       await p.waitForSelector('.mesa8 .plgrid'); if (await p.$('.daycard')) throw new Error('la tarjeta del día repetía lo de arriba');
-      await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04k-mesa-dia.png') }); await p.evaluate(() => scrollTo(0, 0)); await shot('04k0-dia-arriba');
+      await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04k-mesa-dia.png') });
+      // Con 9 anotados, el noveno también tiene su panel (la grilla suma una fila).
+      await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')); const c = db.t.cubos.find(x => x.status === 'confirmed'); const m = db.t.members.find(x => x.nick === 'Bachi');
+        db.t.signups.push({ cubo_id: c.id, member_id: m.id, created_at: new Date().toISOString(), alias: null, ready_at: null }); localStorage.setItem('fake-db', JSON.stringify(db)); });
+      await p.reload(); await p.waitForSelector('.mesa8 .plgrid');
+      if ((await p.locator('.mesa8 .pl:not(.empty)').count()) !== 9) throw new Error('con 9 anotados tiene que haber 9 paneles');
+      await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04l-mesa-9.png') });
+      await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')); const m = db.t.members.find(x => x.nick === 'Bachi'); db.t.signups = db.t.signups.filter(x => x.member_id !== m.id); localStorage.setItem('fake-db', JSON.stringify(db)); });
+      await p.reload(); await p.waitForSelector('.mesa8 .plgrid'); await p.evaluate(() => scrollTo(0, 0)); await shot('04k0-dia-arriba');
       await p.click('button:has-text("Cargar lista típica")'); await p.waitForTimeout(200);
       await p.click('.shop li >> nth=0 >> button:has-text("Lo llevo")');
       await p.fill('input[aria-label=Concepto]', 'Carne'); await p.fill('input[aria-label=Monto]', '24.000'); await p.click('button:text-is("Cargar gasto")'); await p.waitForTimeout(250);

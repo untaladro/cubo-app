@@ -75,6 +75,8 @@ class Lienzo:
             c = ~self.marco()
             self.rgb[c] = centro[:3]
             self.a[c] = centro[3]
+        if 'SOLO' in globals() and nombre not in SOLO:
+            return
         img = np.dstack([np.clip(self.rgb, 0, 255), np.clip(self.a, 0, 1) * 255]).astype(np.uint8)
         os.makedirs(OUT, exist_ok=True)
         Image.fromarray(img, 'RGBA').save(os.path.join(OUT, nombre + '.webp'), 'WEBP', quality=88, method=6)
@@ -384,6 +386,7 @@ def zerg():
 
 
 if __name__ == '__main__':
-    terran()
-    protoss()
+    # Lo demás ya sale de píxeles reales del juego (tools/consolas-reales.py); de acá queda sólo el
+    # marco de los paneles zerg, porque el tubo real repetido parece una soga y la carne dibujada no.
+    SOLO = {'zerg-marco'}
     zerg()

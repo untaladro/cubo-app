@@ -1,15 +1,22 @@
 // Fichas de ejemplo: los tres temas de siempre escritos como fichas (sirven de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
-// Consolas de cada raza para paneles, botones y la barra de abajo: texturas calcadas de las consolas de
-// StarCraft: Remastered y generadas en alta resolución con tools/consolas.py (temas/starcraft/consola/).
-// Son "9-slice": bordes en px de pantalla (arriba, derecha, abajo, izquierda) y la imagen a 3x.
-const CONSOLA = { terran: { m: [20, 11, 11, 11], b: 7, t: 16 }, protoss: { m: [19, 10, 10, 10], b: 7, t: 18 }, zerg: { m: [20, 14, 15, 14], b: 8, t: 16 } };
+// Consolas de cada raza: paneles, botones y la barra de abajo. Salen de las capturas oficiales de
+// StarCraft: Remastered (kit de prensa de Blizzard) con tools/consolas-reales.py: marcos y botones son
+// píxeles reales recortados ("9-slice"); la barra es el tramo central real de cada consola, entero. El marco
+// de los paneles zerg es carne dibujada (tools/consolas.py): el tubo real, repetido, parecía una soga.
+// m / b = cortes de la imagen (arriba, derecha, abajo, izquierda) y cuántos px de pantalla vale cada px.
+const CONSOLA = {
+  terran: { m: [[40, 38, 22, 38], .5], b: [[18, 18, 18, 18], .42], barra: { arriba: 18, fondo: '#08090c' } },
+  protoss: { m: [[56, 30, 24, 30], .45], b: [[18, 18, 18, 18], .42], barra: { arriba: 26, fondo: '#08090b' } },
+  zerg: { m: [[60, 42, 45, 42], 1 / 3], b: [[18, 18, 18, 18], .42], barra: { arriba: 30, fondo: '#190d08' } },
+};
 const consola = r => {
-  const { m, b, t } = CONSOLA[r], u = k => `url(temas/starcraft/consola/${r}-${k}.webp)`;
-  const px = a => a.map(x => x + 'px').join(' '), x3 = a => a.map(x => x * 3).join(' ');
-  return `.card,.start.attract,.hiscore,.match,.deckbox,.cubeinfo,.p9{border-style:solid;border-width:${px(m)};border-image:${u('marco')} ${x3(m)} fill / ${px(m)} / 0 round;background:none;border-radius:0;clip-path:none;backdrop-filter:none}
-.btn:not(.ghost),.scores button,.attract .cta{border-style:solid;border-width:${b}px;border-image:${u('boton')} ${b * 3} fill / ${b}px / 0 round;background:none;border-radius:0;clip-path:none;box-shadow:none}
-.tabs{border-style:solid;border-width:${t}px 0 0;border-image:${u('barra')} ${t * 3} 0 0 fill / ${t}px 0 0 / 0 round;background:none;border-radius:0;box-shadow:0 -6px 18px rgba(0,0,0,.7);padding-top:0}`;
+  const c = CONSOLA[r], u = k => `url(temas/starcraft/consola/${r}-${k}.webp)`;
+  const bi = (k, [s, f]) => { const w = s.map(x => Math.round(x * f * 10) / 10 + 'px').join(' ');
+    return `border-style:solid;border-width:${w};border-image:${u(k)} ${s.join(' ')} fill / ${w} / 0 round`; };
+  return `.card,.start.attract,.hiscore,.match,.deckbox,.cubeinfo,.p9{${bi('marco', c.m)};background:none;border-radius:0;clip-path:none;backdrop-filter:none}
+.btn:not(.ghost),.scores button,.attract .cta{${bi('boton', c.b)};background:none;border-radius:0;clip-path:none;box-shadow:none}
+.tabs{border:0;border-radius:0;box-shadow:none;padding-top:${c.barra.arriba}px;background:${u('barra')} center top/100% auto no-repeat,linear-gradient(transparent ${c.barra.arriba}px,${c.barra.fondo} ${c.barra.arriba}px)}`;
 };
 
 export const EJEMPLOS = {
@@ -73,10 +80,10 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .tk-ad::before,.tk-cp::before{content:"";flex:none;width:18px;height:18px;margin-right:4px;background:var(--img-minerales) center/contain no-repeat}
 .tk-cp::before{background-image:var(--img-gas)}
 .tk-cp .tk-cup{display:none}
-.tabs a{font-family:"StarCraft",var(--disp);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
-.tabs a svg{width:30px;height:30px;opacity:.5;filter:grayscale(.7)}
+.tabs a{font-family:"StarCraft",var(--disp);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);text-shadow:0 1px 2px #000,0 0 6px #000,0 0 10px #000}
+.tabs a svg{width:30px;height:30px;opacity:.8;filter:grayscale(.6) drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000)}
 .tabs a.on{color:var(--a2);text-shadow:0 0 8px var(--a2);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--a2) 28%,transparent),transparent 70%)}
-.tabs a.on svg{opacity:1;filter:drop-shadow(0 0 6px var(--a2))}
+.tabs a.on svg{opacity:1;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 7px var(--a2))}
 .pl .plp{border-radius:0;border:1px solid var(--line);box-shadow:inset 0 0 16px rgba(0,0,0,.7),0 0 0 1px #000}
 .plup{display:none}
 .plnm,.plps,.plst{font-family:var(--disp);letter-spacing:.5px}

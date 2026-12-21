@@ -1279,6 +1279,44 @@ const PIPS = { 1: [[8, 8]], 2: [[4.6, 4.6], [11.4, 11.4]], 3: [[4.6, 4.6], [8, 8
   5: [[4.6, 4.6], [11.4, 4.6], [8, 8], [4.6, 11.4], [11.4, 11.4]], 6: [[4.6, 4], [11.4, 4], [4.6, 8], [11.4, 8], [4.6, 12], [11.4, 12]] };
 const Dado = ({ v, on, off, cls = '' }) => html`<svg class=${'dado ' + cls + (on ? ' on' : '') + (off ? ' off' : '')} viewBox="0 0 16 16" aria-label=${v ? 'Dado ' + v : 'Dado tapado'} role="img">
   <rect class="lado" x="1.4" y="2.3" width="13.6" height="13.2" rx="3" /><rect x="1" y="1" width="13.6" height="13.2" rx="3" /><path class="brillo" d="M3 3.2h7.5" />${v ? PIPS[v].map(([x, y]) => html`<circle cx=${x} cy=${y} r="1.45" />`) : html`<text x="8" y="11.5" text-anchor="middle">?</text>`}</svg>`;
+// Se levantan los cubiletes de a uno y se cuentan los dados del número cantado, con un tic por dado; al final,
+// el sello (¡MENTIRA! / ¡ERA VERDAD!) y el dado que pierde sale volando. Sin anim (ronda anterior), todo quieto.
+function Revelacion({ S, u, orden, anim }) {
+  const me = S.me.id, filas = orden.filter(j => u.dados?.[j]);
+  const quieto = !anim || u.faltaron || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const total = u.faltaron ? 0 : u.cuenta;
+  const [c, setC] = useState(quieto ? total : -1); // -1: levantando cubiletes; 0..total: contando
+  useEffect(() => {
+    if (quieto) return;
+    const paso = Math.max(170, Math.min(420, 3200 / Math.max(1, total)));
+    let k = -1, t = setTimeout(function sig() { k++; setC(k); if (k > 0) play('tick'); if (k < total) t = setTimeout(sig, paso); }, 450 + filas.length * 160);
+    return () => clearTimeout(t);
+  }, []);
+  const listo = c >= total, mentira = !u.faltaron && u.cuenta < u.q;
+  useEffect(() => { if (listo && !quieto) { play(u.perdio === me ? 'ko' : 'ding'); if (u.perdio === me) navigator.vibrate?.([60, 40, 160]); } }, [listo]);
+  let n = 0; // número de orden de cada dado que cuenta
+  const res = u.faltaron
+    ? html`<p class="ddrevc">${u.faltaron.map(j => S.name(j)).join(', ')} no ${u.faltaron.length > 1 ? 'mostraron' : 'mostró'} los dados a tiempo: <b class=${u.faltaron.includes(me) ? 'ddmal' : ''}>pierde${u.faltaron.length > 1 ? 'n' : ''} un dado</b></p>`
+    : html`<p class="ddrevc">Había <b>${DD.canto(u.cuenta, u.v)}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p>`;
+  return html`<div class=${'ddrev' + (anim ? ' anim' : '') + (listo ? ' listo' : '')}>
+    <p class="ddrevt">${S.name(u.por)} desconfió de</p>
+    <div class="ddrevq"><b>${u.q}×</b><${Dado} v=${u.v} /><small>cantó ${S.name(u.de)}</small></div>
+    <div class="ddrevd">${filas.map((j, f) => html`<div class=${'ddrevj' + (listo && (u.faltaron ? u.faltaron.includes(j) : u.perdio === j) ? ' pierde' : '')} style=${{ '--f': f }}>
+      <${Av} m=${S.mem.get(j)} /><span class="ddrevdd">${u.dados[j].map(x => { const cuenta = !u.faltaron && x === u.v, k = cuenta ? ++n : 0;
+        return html`<${Dado} v=${x} on=${cuenta && c >= k} off=${listo && !cuenta} />`; })}</span>${anim && html`<${Raw} h=${VASO} cls="ddvaso2" />`}</div>`)}</div>
+    ${!u.faltaron && html`<div class="ddcuenta" aria-live="polite"><b key=${c}>${Math.max(0, c)}</b><small>de ${u.q} ${DD.CARAS[u.v][1]}</small></div>`}
+    ${listo && !u.faltaron && html`<div class=${'ddsello ' + (mentira ? 'mentira' : 'verdad')}>${mentira ? '¡MENTIRA!' : '¡ERA VERDAD!'}</div>`}
+    <div class="ddrevres">${res}</div></div>`;
+}
+// Fin de la mesa: rayos, papelitos y el ganador en grande.
+const DdFin = ({ S, id, gane }) => {
+  useEffect(() => { play(gane ? 'win' : 'ding'); }, []);
+  const conf = Array.from({ length: 24 }, (_, i) => html`<i style=${{ left: (i * 37) % 100 + '%', animationDelay: ((i * 13) % 10) / 10 + .3 + 's', background: ['var(--a1)', 'var(--a2)', 'var(--a3)', '#fff'][i % 4] }}></i>`);
+  return html`<div class="ddfin"><div class="rays"></div><div class="conf">${conf}</div>
+    <div class="ddfinav"><span class="wcrown" dangerouslySetInnerHTML=${{ __html: crownSvg }} /><${Av} m=${S.mem.get(id)} cls="big" /></div>
+    <b>${gane ? '¡Ganaste!' : `¡Ganó ${S.name(id)}!`}</b><small>${gane ? 'El más mentiroso de la mesa' : 'Mintió mejor que todos'}</small>
+    <span class="ddfindados"><${Dado} v=${6} /><${Dado} v=${6} /><${Dado} v=${6} /></span></div>`;
+};
 // Cubilete de cuero visto de costado (boca abajo): se tiñe con el color del tema.
 const VASO = `<svg viewBox="0 0 64 56" aria-hidden="true"><path class="cu" d="M10 52 16 6h32l6 46z"/><path class="cb" d="M7 46h50l1 8H6z"/><path class="ct" d="M14 5h36l1 5H13z"/>
 <path class="cs" d="M18 12 13.5 44M25 12l-2 32M39 12l2 32M46 12l4.5 32" /><path class="cl" d="M20 9 15.6 40" /></svg>`;
@@ -1397,19 +1435,13 @@ function Mesa({ S, id }) {
       <a class="btn ghost aslink" href="#daditos">← Volver</a></div>`;
   }
 
-  const res = u && !u.abandono && (u.faltaron
-    ? html`<p class="ddrevc">${u.faltaron.map(j => S.name(j)).join(', ')} no ${u.faltaron.length > 1 ? 'mostraron' : 'mostró'} los dados a tiempo: <b class=${u.faltaron.includes(me) ? 'ddmal' : ''}>pierde${u.faltaron.length > 1 ? 'n' : ''} un dado</b></p>`
-    : html`<p class="ddrevc">Había <b>${DD.canto(u.cuenta, u.v)}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p>`);
-  const reveal = u && !u.abandono && html`<div class="ddrev">
-    <p class="ddrevt">${S.name(u.por)} desconfió de <b>${DD.canto(u.q, u.v)}</b> (cantó ${S.name(u.de)})</p>
-    <div class="ddrevd">${d.jugadores.filter(j => u.dados?.[j]).map(j => html`<div class="ddrevj"><${Av} m=${S.mem.get(j)} /><span>${u.dados[j].map(x => html`<${Dado} v=${x} on=${x === u.v} off=${x !== u.v} />`)}</span></div>`)}</div>
-    ${res}</div>`;
+  const reveal = u && !u.abandono && html`<${Revelacion} S=${S} u=${u} orden=${d.jugadores} />`;
 
   if (!juega) {
     const gane = d.ganador === me;
     return html`<${Bar} title="Daditos" sub="Mesa terminada" />
     <div class="body dd">
-      ${d.ganador && html`<div class="ddfin"><${Av} m=${S.mem.get(d.ganador)} cls="big" /><b>${gane ? '¡Ganaste!' : `¡Ganó ${S.name(d.ganador)}!`}</b><small>${gane ? 'El más mentiroso de la mesa' : 'Mintió mejor que todos'}</small></div>`}
+      ${d.ganador && html`<${DdFin} S=${S} id=${d.ganador} gane=${gane} />`}
       ${reveal}
       <button class="btn ddgo" onClick=${() => { location.hash = 'daditos/' + m.crear(); }}>🎲 Otra mesa</button>
       <a class="btn ghost aslink" href="#daditos">← Volver</a></div>`;
@@ -1432,7 +1464,7 @@ function Mesa({ S, id }) {
       <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: hay ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
       ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>¡DESCONFÍO!</button>`}
     </div>`}
-    ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes">${reveal}<button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}
+    ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes"><${Revelacion} S=${S} u=${u} orden=${d.jugadores} anim /><button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}
     ${!revela && u && !u.abandono && html`<details class="card ddult"><summary>Ronda anterior</summary>${reveal}</details>`}
     ${u?.abandono && u.ronda === d.ronda - 1 && html`<p class="ddtxt ddcenter">${S.name(u.abandono)} abandonó: se tiró de nuevo.</p>`}
     ${vivo && html`<${Confirm2} label="Abandonar la mesa" onYes=${() => { m.salir(id); location.hash = 'daditos'; }} />`}

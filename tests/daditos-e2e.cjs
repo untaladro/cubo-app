@@ -80,14 +80,14 @@ const OUT = process.argv[2] || '/tmp';
     await bot('Raka', 'cantar', q0 + 1, 6); await espera(250);
     await bot('Chori', 'cantar', 14, 6); await espera(400); await shot('dd-07-me-cantan');
     check(await p.isVisible('.dddesc'), 'aparece desconfío');
-    await p.click('.dddesc'); await p.waitForSelector('.ddover', { timeout: 8000 }); await espera(700); await shot('dd-08-cubiletes');
+    await p.click('.dddesc'); await p.waitForSelector('.ddover', { timeout: 8000 }); await espera(1100); await shot('dd-08a-contando'); await p.waitForSelector('.ddsello', { timeout: 8000 }); await espera(500); await shot('dd-08-cubiletes');
     const txt = await p.textContent('.ddover .ddrevc');
     check(/Chori pierde un dado/.test(txt), 'revelación: ' + txt);
     await p.click('.ddover button:has-text("Seguir")'); await espera(300);
     v = await vistaBot('Raka'); check(v.ronda === 2 && v.dados.join() === '5,5,4' && v.turno === 2, 'ronda 2 arranca Chori ' + JSON.stringify([v.ronda, v.dados, v.turno]));
     await shot('dd-09-ronda2');
     await bot('Chori', 'salir'); await espera(200); await bot('Raka', 'salir'); await espera(600);
-    await p.waitForSelector('.ddfin'); await shot('dd-10-gane');
+    await p.waitForSelector('.ddfin'); await espera(900); await shot('dd-10-gane');
     check(/Ganaste/.test(await p.textContent('.ddfin')), 'ganaste');
   } catch (e) { errs.push('FALLA ' + e.message.split('\n')[0]); await shot('dd-falla'); }
   await b.close();

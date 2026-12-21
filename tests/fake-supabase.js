@@ -46,7 +46,8 @@
   function from(t) {
     if (!db.t[t]) db.t[t] = [];
     return {
-      select: () => { const all = res(db.t[t].map(r => ({ ...r }))); all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all; },
+      select: () => { const vis = r => t !== 'daditos_dados' || r.member_id === meId();
+        const all = res(db.t[t].filter(vis).map(r => ({ ...r }))); all.match = m => res(db.t[t].filter(r => vis(r) && match(r, m)).map(r => ({ ...r }))); return all; },
       insert(rows) {
         const list = (Array.isArray(rows) ? rows : [rows]).map(r => defaults(t, r));
         for (const r of list) {
@@ -148,9 +149,65 @@
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
       const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
+    if (fn.startsWith('daditos_')) { try { return res(daditos(fn, a)); } catch (e) { return err(e.message); } }
     if (['push_sub', 'push_unsub', 'avisar_libre'].includes(fn)) return res(null);
     if (fn === 'avisar_prueba') return res(false);
     return err('rpc desconocida ' + fn);
+  }
+
+  // Daditos: misma lógica que las funciones SQL (ver supabase/migrations/*_daditos.sql).
+  function daditos(fn, a) {
+    const me = meId(), T = db.t.daditos = db.t.daditos || [], X = db.t.daditos_dados = db.t.daditos_dados || [];
+    const put = (d, old) => { d.updated_at = now(); save(); emit('daditos', old ? 'UPDATE' : 'INSERT', { ...d }, old || {}); };
+    const sig = (dd, i) => { const n = dd.length; for (let k = 1; k <= n; k++) { const j = ((i - 1 + k) % n) + 1; if (dd[j - 1] > 0) return j; } return null; };
+    const tirar = d => { db.t.daditos_dados = X.filter(x => x.mesa !== d.id);
+      d.jugadores.forEach((j, i) => d.dados[i] > 0 && db.t.daditos_dados.push({ mesa: d.id, member_id: j, ronda: d.ronda,
+        dados: (window.__dadosFijos?.[i] || []).slice(0, d.dados[i]).concat(Array.from({ length: d.dados[i] }, () => 1 + Math.floor(Math.random() * 6))).slice(0, d.dados[i]) })); };
+    const ronda = (d, e) => { Object.assign(d, { ronda: d.ronda + 1, turno: e, apuesta_q: null, apuesta_v: null, apuesta_de: null, vence: new Date(Date.now() + 45e3).toISOString() }); tirar(d); };
+    const fin = (d, g) => { Object.assign(d, { estado: 'fin', turno: null, vence: null, ganador: d.jugadores[g - 1] }); db.t.daditos_dados = db.t.daditos_dados.filter(x => x.mesa !== d.id); };
+    const vivos = dd => dd.filter(n => n > 0).length;
+    const desconfiar = (d, i) => {
+      const mine = db.t.daditos_dados.filter(x => x.mesa === d.id), todos = Object.fromEntries(mine.map(x => [x.member_id, x.dados]));
+      const cuenta = mine.flatMap(x => x.dados).filter(v => v === d.apuesta_v).length, pierde = cuenta >= d.apuesta_q ? i : d.apuesta_de;
+      d.dados = [...d.dados]; d.dados[pierde - 1]--;
+      d.ultima = { ronda: d.ronda, por: d.jugadores[i - 1], q: d.apuesta_q, v: d.apuesta_v, de: d.jugadores[d.apuesta_de - 1], cuenta, dados: todos, perdio: d.jugadores[pierde - 1], afuera: d.dados[pierde - 1] === 0 };
+      if (vivos(d.dados) <= 1) fin(d, sig(d.dados, d.dados.length)); else ronda(d, d.dados[pierde - 1] > 0 ? pierde : sig(d.dados, pierde));
+    };
+    if (fn === 'daditos_crear') {
+      const ya = T.find(d => ['espera', 'jugando'].includes(d.estado) && d.jugadores.includes(me)); if (ya) return ya.id;
+      const d = { id: uid(), created_by: me, created_at: now(), estado: 'espera', jugadores: [me], dados: [5], turno: null, ronda: 0, apuesta_q: null, apuesta_v: null, apuesta_de: null, vence: null, ultima: null, ganador: null };
+      T.push(d); put(d); return d.id;
+    }
+    const d = T.find(x => x.id === a.p_mesa); if (!d) throw new Error('No existe esa mesa');
+    const old = JSON.parse(JSON.stringify(d)), i = d.jugadores.indexOf(me) + 1;
+    if (fn === 'daditos_unirme') {
+      if (d.estado !== 'espera') throw new Error('Esa mesa ya arrancó o se cerró'); if (i) return null;
+      if (d.jugadores.length >= 6) throw new Error('La mesa está llena (6 como máximo)');
+      d.jugadores = [...d.jugadores, me]; d.dados = [...d.dados, 5];
+    } else if (fn === 'daditos_salir') {
+      if (!i) return null;
+      if (d.estado === 'espera') { if (d.jugadores.length === 1) d.estado = 'cancelada'; else { d.jugadores = d.jugadores.filter(x => x !== me); d.dados = d.dados.filter((_, k) => k !== i - 1); if (d.created_by === me) d.created_by = d.jugadores[0]; } }
+      else if (d.estado === 'jugando') { d.dados = [...d.dados]; d.dados[i - 1] = 0; d.ultima = { ronda: d.ronda, abandono: me }; if (vivos(d.dados) <= 1) fin(d, sig(d.dados, i)); else ronda(d, sig(d.dados, i)); }
+    } else if (fn === 'daditos_arrancar') {
+      if (d.estado !== 'espera') throw new Error('Esa mesa ya arrancó o se cerró');
+      if (d.created_by !== me) throw new Error('Arranca el que armó la mesa');
+      if (d.jugadores.length < 2) throw new Error('Hacen falta al menos 2');
+      d.estado = 'jugando'; ronda(d, window.__dadosEmpieza || 1 + Math.floor(Math.random() * d.jugadores.length));
+    } else if (fn === 'daditos_cantar') {
+      if (d.estado !== 'jugando') throw new Error('La mesa no está en juego'); if (!i || d.turno !== i) throw new Error('No es tu turno');
+      const q = a.p_q, v = a.p_v, tot = d.dados.reduce((x, y) => x + y, 0);
+      if (!(q >= 1 && q <= tot && v >= 1 && v <= 6 && (d.apuesta_q == null || q > d.apuesta_q || (q === d.apuesta_q && v > d.apuesta_v)))) throw new Error('Tenés que cantar más que el anterior');
+      Object.assign(d, { apuesta_q: q, apuesta_v: v, apuesta_de: i, turno: sig(d.dados, i), vence: new Date(Date.now() + 45e3).toISOString() });
+    } else if (fn === 'daditos_desconfio') {
+      if (d.estado !== 'jugando') throw new Error('La mesa no está en juego'); if (!i || d.turno !== i) throw new Error('No es tu turno');
+      if (d.apuesta_q == null) throw new Error('Todavía nadie cantó nada');
+      desconfiar(d, i);
+    } else if (fn === 'daditos_vencido') {
+      if (d.estado !== 'jugando' || Date.parse(d.vence) > Date.now() || !i) return null;
+      if (d.apuesta_q == null) Object.assign(d, { apuesta_q: 1, apuesta_v: 2, apuesta_de: d.turno, turno: sig(d.dados, d.turno), vence: new Date(Date.now() + 45e3).toISOString() });
+      else desconfiar(d, d.turno);
+    }
+    put(d, old); return null;
   }
 
   // Función "entrar": PIN verificado en el "servidor", con bloqueo tras 5 errores.

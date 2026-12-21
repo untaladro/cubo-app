@@ -1,7 +1,7 @@
 -- Daditos: juego de dados de mentiras (desconfío). Cada uno ve solo sus dados; la mesa es pública.
--- Reglas: 5 dados por cabeza; se canta "N de X" sobre todos los dados de la mesa; los ases son comodín.
--- Para pasar a ases alcanza con la mitad (redondeando para arriba); para salir de ases, el doble más uno.
--- "¡Desconfío!": se levantan los cubiletes; pierde un dado el que le erró. Gana el último con dados.
+-- Reglas: 5 dados por cabeza; se canta "hay N de X" sobre todos los dados de la mesa (sin comodines).
+-- El siguiente canta más cantidad, o la misma cantidad de un número más alto, o dice "¡Desconfío!":
+-- se levantan los cubiletes y pierde un dado el que le erró. Sin dados, afuera. Gana el último con dados.
 
 create table if not exists daditos (
   id uuid primary key default gen_random_uuid(),
@@ -49,12 +49,8 @@ end $$;
 
 -- ¿Se puede cantar q de v después de la apuesta (pq de pv)? total = dados en la mesa.
 create or replace function dd_valida(pq int, pv int, q int, v int, total int) returns boolean language sql immutable as $$
-  select q is not null and v between 1 and 6 and q between 1 and total and case
-    when pq is null then v <> 1                          -- no se abre con ases
-    when pv <> 1 and v <> 1 then q > pq or (q = pq and v > pv)
-    when pv <> 1 and v = 1 then q >= ceil(pq / 2.0)
-    when pv = 1 and v = 1 then q > pq
-    else q >= pq * 2 + 1 end
+  select q is not null and v between 1 and 6 and q between 1 and total
+    and (pq is null or q > pq or (q = pq and v > pv))
 $$;
 
 create or replace function dd_tirar(p uuid) returns void language plpgsql security definer set search_path = public as $$
@@ -78,7 +74,7 @@ declare d daditos; dd int[]; cuenta int; pierde int; vivos int; todos jsonb;
 begin
   select * into d from daditos where id = p for update;
   dd := d.dados;
-  select coalesce(sum((select count(*) from unnest(x.dados) v where v = d.apuesta_v or v = 1)), 0),
+  select coalesce(sum((select count(*) from unnest(x.dados) v where v = d.apuesta_v)), 0),
          coalesce(jsonb_object_agg(x.member_id, x.dados), '{}')
     into cuenta, todos from daditos_dados x where x.mesa = p;
   pierde := case when cuenta >= d.apuesta_q then i else d.apuesta_de end;
@@ -165,7 +161,7 @@ begin
   if d.id is null or d.estado <> 'jugando' then raise exception 'La mesa no está en juego'; end if;
   if i is null or d.turno <> i then raise exception 'No es tu turno'; end if;
   select sum(n) into total from unnest(d.dados) n;
-  if not dd_valida(d.apuesta_q, d.apuesta_v, p_q, p_v, total) then raise exception 'Esa apuesta no sube la anterior'; end if;
+  if not dd_valida(d.apuesta_q, d.apuesta_v, p_q, p_v, total) then raise exception 'Tenés que cantar más que el anterior'; end if;
   update daditos set apuesta_q = p_q, apuesta_v = p_v, apuesta_de = i, turno = dd_sig(d.dados, i),
     vence = now() + interval '45 seconds', updated_at = now() where id = p_mesa;
 end $$;

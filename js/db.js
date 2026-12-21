@@ -28,9 +28,9 @@ export async function login(nick, pin) {
 export const logout = () => sb.auth.signOut();
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'daditos'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'daditos']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
@@ -93,8 +93,11 @@ export const api = {
     if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
+    if (fn.startsWith('daditos_')) await refetch('daditos', args?.p_mesa || data);
     return data;
   },
+  // Daditos: mis dados de la mesa (el servidor solo devuelve los propios).
+  misDados: async mesa => (await q(sb.from('daditos_dados').select('*').match({ mesa })))[0] || null,
   // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).
   liveAddQuiet: (match, key, delta) => q(sb.rpc('live_add', { p_match: match, p_key: key, p_delta: delta })),
   echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),

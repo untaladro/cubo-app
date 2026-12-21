@@ -1017,3 +1017,60 @@ a.mybal::after{margin-left:0}
 .app[data-mode=light] :is(.campeones .ca .y,.htab b,.fondos .fadd,.fh .fhv){color:var(--a2t)}
 .app[data-mode=light] .avisos .avdet>summary::after{color:var(--a2t)}
 .app[data-mode=light] .fondos .fadd{background:var(--card)}
+
+/* ---------- Daditos ---------- */
+.dado{width:28px;height:28px;flex:none;display:inline-block;vertical-align:middle}
+.dado rect{fill:#f6f0df;stroke:#000;stroke-width:1.2}
+.dado circle{fill:#1a1020}
+.dado text{font:700 9px system-ui,sans-serif;fill:#7a7266}
+.dado.on rect{fill:var(--a2)}
+.dado.off{opacity:.38}
+.ddlink{flex-direction:row;align-items:center;gap:12px;margin-top:10px}
+.ddlink .ddpar{display:flex;gap:3px}.ddlink .ddpar .dado:last-child{transform:rotate(14deg)}
+.ddlink b{display:block;font:400 calc(15px*var(--dsz)) var(--disp)}.ddlink small{color:var(--mute)}
+.dd{display:flex;flex-direction:column;gap:12px}
+.dd .ddgo{min-height:54px;font-size:14px}
+.ddmesa{flex-direction:row;align-items:center;gap:10px}.ddmesa .ddn{flex:1;min-width:0}.ddmesa .ddn small{display:block;color:var(--mute)}.ddmesa .btn{width:auto}
+.ddavs{display:flex}.ddavs .av{width:32px;height:32px;margin-right:-8px}
+.ddreglas ul{margin:6px 0 0;padding-left:18px;display:grid;gap:6px}.ddreglas summary{cursor:pointer;font-weight:700}
+.ddtabla .ddrow{display:flex;align-items:center;gap:8px}.ddtabla .av{width:28px;height:28px}.ddtabla .ddw{margin-left:auto;color:var(--mute)}
+.ddjugs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.ddj{background:var(--panel);border:2px solid var(--line);border-radius:var(--r);padding:6px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;color:var(--ink)}
+.ddj .av{width:40px;height:40px}.ddj b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ddj.turno{border-color:var(--a2);box-shadow:0 0 0 3px var(--a2);animation:ddlat 1s ease-in-out infinite}
+@keyframes ddlat{50%{box-shadow:0 0 0 5px var(--a2)}}
+.ddj.afuera{opacity:.4}.ddj.yo b{color:var(--a3)}
+.ddcant{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;min-height:10px;font-size:11px;color:var(--mute)}
+.ddcant i{width:9px;height:9px;background:#f6f0df;border:1.5px solid #000;border-radius:2px}
+.ddcanto{background:var(--panel);border:3px solid var(--line);border-radius:var(--r);padding:12px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--ink)}
+.ddcanto.mio{border-color:var(--a2)}
+.ddcanto>b{font:400 calc(22px*var(--dsz)) var(--disp)}
+.ddcanto small{color:var(--mute)}
+.ddq{display:flex;align-items:center;gap:6px;font:700 22px system-ui,sans-serif}.ddq .dado{width:40px;height:40px}
+.ddreloj{width:100%;height:6px;background:#0003;border-radius:3px;overflow:hidden}.ddreloj i{display:block;height:100%;background:var(--a2);transition:width .5s linear}
+.ddmios{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px;border-radius:var(--r);background:#3b2413;border:3px solid #000;color:#f6e7c8;box-shadow:inset 0 -6px 0 #0005}
+.ddmios>span{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.ddmios .dado{width:44px;height:44px}
+.ddmios.ver{background:#2a5a33}
+.ddsel{display:flex;flex-direction:column;gap:10px}
+.ddqsel{display:flex;align-items:center;justify-content:center;gap:16px}.ddqsel .btn{width:56px;font-size:22px}.ddqsel b{font:700 34px system-ui,sans-serif;min-width:48px;text-align:center;color:var(--ink)}
+.ddcaras{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.ddcaras button{all:unset;cursor:pointer;display:grid;place-items:center;padding:4px;border-radius:8px;border:2px solid transparent}
+.ddcaras button .dado{width:100%;height:auto;max-width:46px}
+.ddcaras button[aria-pressed=true]{border-color:var(--a2);background:#ffd23f33}
+.dd .dddesc{background:#c4161c;color:#fff;min-height:64px;font-size:18px;letter-spacing:1px}
+.ddover{position:fixed;inset:0;z-index:50;background:#0b0912;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px;overflow:auto}
+.ddover .ddrev{color:#fff}
+.ddrev{display:flex;flex-direction:column;gap:10px}
+.ddrevt,.ddrevc{margin:0;text-align:center}.ddrevc{font-size:17px}.ddmal{color:#ff6b5e}
+.ddrevd{display:grid;gap:6px}.ddrevj{display:flex;align-items:center;gap:8px}.ddrevj .av{width:32px;height:32px;flex:none}.ddrevj span{display:flex;gap:4px;flex-wrap:wrap}
+.ddrevj .dado{width:30px;height:30px}
+.ddover .dado.on{animation:ddpop .5s ease-out both}
+@keyframes ddpop{0%{transform:scale(.4) rotate(-30deg)}70%{transform:scale(1.2)}100%{transform:none}}
+.ddfin{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:12px}.ddfin .av.big{width:96px;height:96px}.ddfin b{font:400 calc(24px*var(--dsz)) var(--disp);color:var(--a2)}
+.app[data-mode=light] .ddfin b{color:var(--a1)}
+.app[data-mode=light] .ddcaras button[aria-pressed=true]{background:#f2a90033}
+.ddult summary{cursor:pointer}
+.ddcenter{text-align:center}
+@media (prefers-reduced-motion:reduce){.ddj.turno,.ddover .dado.on{animation:none}}
+.ddtxt{margin:0;color:var(--mute);font-size:15px}
+.app[data-mode=light] .ddover{background:#fff3cf}.app[data-mode=light] .ddover .ddrev{color:var(--ink)}.app[data-mode=light] .ddmal{color:#c4161c}

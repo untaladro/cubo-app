@@ -268,24 +268,24 @@ select estado, cardinality(jugadores) as jug, dados, ronda from daditos where es
 select count(*) as filas, max(cardinality(dados)) as dados from daditos_dados;
 update daditos_dados set dados = '{1,1,1,1,1}'; insert into daditos_dados values ((select id from daditos where estado='jugando'), me(), 1, '{1}');
 update daditos set dados = '{9,9,9}';
-\echo '72) Dados fijos de prueba; turno de Taladro. Raka canta fuera de turno (falla); Taladro abre con ases (falla)'
+\echo '72) Dados fijos de prueba; turno de Taladro. Raka canta fuera de turno (falla); Taladro canta 2 cuatros'
 reset role; update daditos set turno = 1, vence = now() + interval '45 seconds' where estado = 'jugando';
 update daditos_dados set dados = case (select nick from members where id = member_id) when 'Taladro' then '{1,4,4,2,6}'::int[] when 'Raka' then '{4,3,3,5,5}' else '{1,6,6,6,2}' end;
 set role authenticated; select as_user(4); select daditos_cantar((select id from daditos where estado='jugando'), 3, 4);
-select as_user(1); select daditos_cantar((select id from daditos where estado='jugando'), 3, 1);
-\echo '73) Taladro canta 3 cuatros; Raka baja a 3 treses (falla); Raka pasa a 2 ases (vale: mitad redondeando)'
-select daditos_cantar((select id from daditos where estado='jugando'), 3, 4);
-select as_user(4); select daditos_cantar((select id from daditos where estado='jugando'), 3, 3);
-select daditos_cantar((select id from daditos where estado='jugando'), 2, 1);
-\echo '74) Chori sale de ases con 4 seises (falla: hace falta 5); canta 5 seises (vale)'
-select as_user(5); select daditos_cantar((select id from daditos where estado='jugando'), 4, 6);
+select as_user(1); select daditos_cantar((select id from daditos where estado='jugando'), 2, 4);
+\echo '73) Raka: 2 treses (falla: número más bajo), 1 seis (falla: menos cantidad), 2 cincos (vale)'
+select as_user(4); select daditos_cantar((select id from daditos where estado='jugando'), 2, 3);
+select daditos_cantar((select id from daditos where estado='jugando'), 1, 6);
+select daditos_cantar((select id from daditos where estado='jugando'), 2, 5);
+\echo '74) Chori: 2 cincos (falla: igual), 5 seises (vale); le toca a Taladro'
+select as_user(5); select daditos_cantar((select id from daditos where estado='jugando'), 2, 5);
 select daditos_cantar((select id from daditos where estado='jugando'), 5, 6);
 select apuesta_q, apuesta_v, (select nick from members where id = jugadores[turno]) as turno from daditos where estado='jugando';
-\echo '75) Taladro: ¡Desconfío! Hay 4 seises + 2 ases = 6 (cantaron 5): pierde Taladro (queda con 4), ronda 2 la empieza él'
+\echo '75) Taladro: ¡Desconfío! Hay 4 seises (los ases no cuentan) y cantaron 5: pierde Chori (queda con 4) y arranca él la ronda 2'
 select as_user(1); select daditos_desconfio((select id from daditos where estado='jugando'));
 select ultima->>'cuenta' as cuenta, (select nick from members where id = (ultima->>'perdio')::uuid) as perdio, dados, ronda, (select nick from members where id = jugadores[turno]) as turno from daditos where estado='jugando';
-select cardinality(dados) as mis_dados from daditos_dados;
-\echo '76) Se vence el tiempo sin cantar: Raka (no es su turno) llama a vencido y se canta 1 dos por Taladro'
+select cardinality(dados) as mis_dados_taladro from daditos_dados;
+\echo '76) Se vence el tiempo sin cantar: Raka (no es su turno) llama a vencido y se canta 1 dos por Chori'
 reset role; update daditos set vence = now() - interval '1 second' where estado='jugando'; set role authenticated;
 select as_user(4); select daditos_vencido((select id from daditos where estado='jugando'));
 select apuesta_q, apuesta_v, (select nick from members where id = jugadores[apuesta_de]) as canto from daditos where estado='jugando';

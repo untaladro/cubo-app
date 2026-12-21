@@ -1067,6 +1067,14 @@ function DaditosTab({ S, arg }) {
   </div>`;
 }
 
+// Invitar por link: se comparte (WhatsApp, etc.) o, si el celu no puede, se copia.
+async function linkMesa(id, nick) {
+  const url = location.origin + location.pathname + '#daditos/' + id, text = `🎲 ¿Unos Daditos? ${nick} te invita a su mesa`;
+  try { if (navigator.share) { await navigator.share({ title: 'Daditos', text, url }); return; } } catch (e) { if (e?.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ': ' + url); toast('Link copiado: pegalo en el grupo'); }
+  catch { prompt('Copiá este link y mandalo:', url); }
+}
+
 // Invitar por notificación a los que no están en la mesa (a quien no tenga avisos activados no le llega).
 function Invitar({ S, id, ya }) {
   const [abierto, setAbierto] = useState(false), [sel, setSel] = useState(new Set());
@@ -1116,6 +1124,7 @@ function Mesa({ S, id }) {
     <div class="body dd">${jugs}
       <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'Esperando a la barra… La mesa aparece en Partida para que se sumen.' : soy ? '¿Están todos? Arrancá cuando quieras.' : `Esperando que ${S.name(d.jugadores[0])} arranque…`}</p>
       ${i < 0 && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => m.unirme(id)}>Sumarme</button>`}
+      ${i >= 0 && d.jugadores.length < 6 && html`<button class="btn ghost" onClick=${() => linkMesa(id, S.me.nick)}>🔗 Invitar por link (WhatsApp)</button>`}
       ${i >= 0 && d.jugadores.length < 6 && html`<${Invitar} S=${S} id=${id} ya=${d.jugadores} />`}
       ${soy && html`<button class="btn ddgo" disabled=${d.jugadores.length < 2} onClick=${() => { m.arrancar(id); play('vs'); }}>¡Arrancar!</button>`}
       ${i >= 0 && html`<button class="btn ghost" onClick=${() => { m.salir(id); location.hash = 'daditos'; }}>Salir de la mesa</button>`}

@@ -19,8 +19,28 @@ const gris = T.validar({ nombre: 'x', oscuro: { fondo: '#101010', panel: '#18181
 const q = gris.problemas.find(p => p.color === 'texto' && p.sobre === 'fondo');
 assert.ok(q && T.contraste(q.sugerido, '#101010') >= 4.5);
 assert.equal(T.corregir(gris).problemas.length, 0);
-// El CSS generado solo tiene variables
+// Estilo libre: todo queda adentro de la app con el tema puesto
 const css = T.cssDe(T.validar(EJEMPLOS.starcraft).ficha);
-for (const decl of css.match(/\{[^}]*\}/g).flatMap(b => b.slice(1, -1).split(';').filter(Boolean))) assert.match(decl, /^--[a-z0-9-]+:/);
-assert.ok(css.includes('[data-sec=partida][data-mode=dark]'));
+const sels = [];
+(function rec(t) { for (const m of t.matchAll(/([^{}]+)\{((?:[^{}]|\{[^{}]*\})*)\}/g)) { const pre = m[1].trim(); if (/^@(media|supports)/.test(pre)) rec(m[2]); else if (!/^@/.test(pre)) sels.push(...pre.split(',')); } })(css);
+for (const x of sels) assert.ok(x.trim().startsWith('.app.app[data-tema="ia"]'), 'selector suelto: ' + x);
+assert.ok(css.includes('.app.app[data-tema="ia"][data-sec=partida] .ctl'));
+assert.ok(css.includes('.app.app[data-tema="ia"][data-sec=iasejuega]{background'), '.app de la sección = la raíz');
+// Lo que el filtro no deja pasar
+const E = T.limpiarEstilo;
+for (const malo of ['@import url(https://x.com/a.css);', '.a{background:url(http://x.com/a.png)}', '.a{background:url(javascript:alert(1))}',
+  'input[value^="1"]{background:url(https://x.com/1)}', '.a{width:expression(alert(1))}', '.a{color:red', '@namespace x;', '.a{.b{color:red}}'])
+  assert.ok(E(malo).error, 'debió rechazar: ' + malo);
+// Lo que sí: https, data:image, img:nombre, @media, @keyframes, html/body = la app
+assert.ok(!E('.a{background:url("https://x.com/a.png")}').error);
+assert.equal(E('.a{background:url(img:logo)}', '.R', { logo: 'https://x.com/l.png' }).css, '.R .a{background:url("https://x.com/l.png")}');
+assert.equal(E('body{color:red}', '.R').css, '.R{color:red}');
+assert.equal(E('.app .bar{color:red}', '.R').css, '.R .bar{color:red}');
+assert.equal(E('@media (max-width:400px){.a{color:red}}', '.R').css, '@media (max-width:400px){.R .a{color:red}}');
+assert.ok(E('@keyframes x{0%{opacity:0}100%{opacity:1}}').css.startsWith('@keyframes x{'));
+// Íconos, sonidos y pestañas
+assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, iconos: { cal: 'M0 0L1 1"/><script>' } }).ficha, null);
+assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, sonidos: { coin: [{ f: 99999, d: 1 }] } }).ficha, null);
+assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, pestanas: { cubo: 'Un nombre larguísimo de pestaña' } }).ficha, null);
+assert.ok(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, imagenes: { logo: 'https://x.com/l.png' }, iconos: { cal: 'img:logo' } }).ficha);
 console.log('temas ok');

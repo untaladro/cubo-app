@@ -7,7 +7,7 @@ import * as FI from './fichas.js';
 import * as TE from './temas.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
-import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
+import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
 
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
@@ -22,7 +22,9 @@ const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label,
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
 const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
-const Icon = ({ k }) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[k]} fill-rule=${k === 'gear' || k === 'money' || k === 'cal' ? 'evenodd' : undefined} /></svg>`;
+// Íconos: los del tema (trazo o imagen) si los trae; si no, los de siempre.
+const Icon = ({ k }) => { const t = TE.iconoDe(temaIA, k);
+  return html`<svg viewBox="0 0 24 24" aria-hidden="true">${t?.img ? html`<image href=${t.img} width="24" height="24" preserveAspectRatio="xMidYMid meet" />` : html`<path d=${t?.d || icons[k]} fill-rule=${t || k === 'gear' || k === 'money' || k === 'cal' ? 'evenodd' : undefined} />`}</svg>`; };
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
@@ -31,7 +33,9 @@ const today = () => isoDay(new Date());
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 // Tema hecho con IA: la ficha de prueba de este aparato (luego, la del grupo).
 let temaIA = null;
-const leerTemaIA = () => { try { const t = localStorage.getItem('cubo-tema-prueba'); return t ? TE.validar(t).ficha : null; } catch { return null; } };
+// Salida de emergencia: abrir la app con ?sintema apaga el tema en este aparato (hasta abrirla sin eso).
+const sinTema = /[?&]sintema\b/.test(location.search);
+const leerTemaIA = () => { if (sinTema) return null; try { const t = localStorage.getItem('cubo-tema-prueba'); return t ? TE.validar(t).ficha : null; } catch { return null; } };
 const txt = k => TE.textoDe(temaIA, k);
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
@@ -167,7 +171,7 @@ function App() {
   useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
   const [tema, setTema] = useState(leerTemaIA);
   useEffect(() => { const f = () => setTema(leerTemaIA()); addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
-  temaIA = tema;
+  temaIA = tema; setSonidosTema(tema?.sonidos);
   useEffect(() => TE.aplicar(tema), [tema]);
   const skin = tema ? tema.base : S?.settings?.theme || 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
@@ -191,7 +195,7 @@ function App() {
     <${Overlays} S=${S} />
     ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} S=${S} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
-      html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${l}</a>`)}</nav>`);
+      html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}</a>`)}</nav>`);
 }
 
 // Banner de arriba: título, accesos (copa, gente, ajustes) y la cinta con el Admin y la copa del año.
@@ -256,7 +260,7 @@ function Login() {
   });
   if (pick) return html`<${Bar} title=${pick.nick} sub=${pick.claimed ? 'Ingresá tu PIN' : first === null ? 'Elegí un PIN de 4 números' : 'Repetí el PIN'} chip=${html`<button class="crown" onClick=${volver}>Volver</button>`} />
     <div class="body center">
-      <div class="plbig"><${Panel} m=${pick} i=${0} top=${pick.nick} sub=${pick.claimed ? 'PLAYER READY' : 'NEW CHALLENGER'} sel /></div>
+      <div class="plbig"><${Panel} m=${pick} i=${0} top=${pick.nick} sub=${pick.claimed ? txt('jugador_listo') : txt('nuevo_retador')} sel /></div>
       <div class="pinbox">${[0, 1, 2, 3].map(i => html`<span class=${i < pin.length ? 'on' : ''}></span>`)}</div>
       ${err && html`<p class="err">${err}</p>`}
       <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map(d => d === '' ? html`<span></span>` :
@@ -267,8 +271,8 @@ function Login() {
     <div class="hud"><span class="up">1UP</span><span>CUBO ${new Date().getFullYear()}</span><span class="cr">CREDIT ${nicks ? nicks.filter(n => n.claimed).length : 0}</span></div>
     <div class="body">
       ${err && html`<p class="err">${err}</p>`}
-      ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<h1 class="sel-t">SELECT YOUR CUBERO</h1><div class="plgrid">${nicks.map((n, i) => html`
-        <${Panel} m=${n} i=${i} top=${n.nick} sub=${n.claimed ? 'PRESS START' : 'INSERT COIN'} free=${!n.claimed} onClick=${() => { setPick(n); play('coin'); }} />`)}</div>`}
+      ${!nicks ? html`<p class="lbl">Cargando…</p>` : html`<h1 class="sel-t">${txt('elegi_cubero')}</h1><div class="plgrid">${nicks.map((n, i) => html`
+        <${Panel} m=${n} i=${i} top=${n.nick} sub=${n.claimed ? txt('press_start') : txt('insert_coin')} free=${!n.claimed} onClick=${() => { setPick(n); play('coin'); }} />`)}</div>`}
       <form class="newnick" onSubmit=${e => { e.preventDefault(); const n = newNick.trim(); if (n.length < 2) return; const ex = nicks?.find(x => x.nick.toLowerCase() === n.toLowerCase());
         const sim = !ex && L.nickClash(n, (nicks || []).map(x => x.nick)); if (sim) { setErr(`"${n}" se parece demasiado a ${sim}. Elegí otro apodo.`); play('down'); return; }
         if (!L.normNick(n) || !/\p{L}/u.test(n)) { setErr('El apodo tiene que tener letras.'); return; }
@@ -290,7 +294,7 @@ function Claim() {
 function Pending({ me }) {
   return html`<${Bar} title=${'Hola ' + me.nick} sub="Esperando aprobación" chip=${''} />
     <div class="body center"><${Av} m=${me} cls="big" />
-      <p class="ready">${me.status === 'inactive' ? 'Cuenta desactivada' : 'INSERT COIN…'}</p>
+      <p class="ready">${me.status === 'inactive' ? 'Cuenta desactivada' : txt('insert_coin') + '…'}</p>
       <p>Cualquier miembro del grupo te puede aprobar desde la pestaña Gente. Esta pantalla se actualiza sola.</p>
       <button class="btn ghost" onClick=${logout}>Salir</button></div>`;
 }
@@ -588,12 +592,12 @@ function NoCubo({ S }) {
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <button class="start attract" onClick=${() => { setForm(true); play('coin'); }} aria-label="Push start: proponer cubo">
         <span class="marq" aria-hidden="true"><i>★</i> CUBO ${y} <i>★</i></span>
-        <span class="ready">PUSH START</span>
-        <span class="cta">▶ PROPONER CUBO</span>
-        <span class="credit" aria-hidden="true"><span>CREDIT 01</span><span>FREE PLAY</span></span>
+        <span class="ready">${txt('push_start')}</span>
+        <span class="cta">▶ ${txt('proponer')}</span>
+        <span class="credit" aria-hidden="true"><span>${txt('credit')}</span><span>${txt('free_play')}</span></span>
       </button>
       <div class="hiscore" aria-label=${'Copa ' + y}>
-        <p class="hh"><span>HI-SCORE</span><a href="#copa">COPA ${y} ›</a></p>
+        <p class="hh"><span>${txt('hi_score')}</span><a href="#copa">COPA ${y} ›</a></p>
         ${top.length ? top.map((r, i) => html`<p class=${'hr' + (i === 0 ? ' top' : '')}><span>${['1ST', '2ND', '3RD', '4TH', '5TH'][i]}</span><b>${S.mem.get(r.id)?.nick || '?'}</b><span>${String(r.wins).padStart(2, '0')}W ${String(r.finals).padStart(2, '0')}F</span></p>`)
           : html`<p class="hr empty">— SIN PUNTAJES TODAVÍA —</p>`}
       </div>
@@ -710,7 +714,7 @@ function Mesa8({ S, c, dia, onJoin }) {
     <div class="plgrid">${Array.from({ length: Math.max(8, tot) }, (_, i) => { const m = S.mem.get(ids[i]);
       return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.statTxt(m.id)} onClick=${toca(m.id)}
           label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
-        : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? 'PRESS START' : 'INSERT COIN'} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
+        : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? txt('press_start') : txt('insert_coin')} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
     ${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}
     ${pinFor && html`<form class="pinrow" onSubmit=${e => { e.preventDefault(); marcar(pinFor, { p_pin: pin.trim() }); }}>
       <label class="lbl" for="pin-listo">¿${S.name(pinFor)} está en la mesa? Su PIN</label>
@@ -2079,7 +2083,7 @@ function Overlays({ S }) {
       <div class="rays"></div><div class="conf">${conf}</div>
       <p class="wt">Cubo ${fmtDay(winC.day)} · ${winC.players} jugadores</p>
       <div class="wav"><span class="wcrown" dangerouslySetInnerHTML=${{ __html: crownSvg }} /><${Av} m=${w} /></div>
-      <p class="wname">${w?.nick}</p><p class="wword">WINNER!</p>
+      <p class="wname">${w?.nick}</p><p class="wword">${txt('ganador')}</p>
       ${winC.finalist_id && winC.finalist_id !== winC.winner_id && html`<p class="wadmin">Finalista: ${S.mem.get(winC.finalist_id)?.nick}</p>`}
       ${winC.prize && html`<p class="wadmin">Se lleva: ${winC.prize}</p>`}
       <p class="wadmin">♛ El admin del grupo pasa a ${w?.nick}</p>

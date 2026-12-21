@@ -12,18 +12,20 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
   if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
+  // TEMA=starcraft corre todo con esa ficha de ejemplo puesta (para ver cada pantalla con el tema).
+  if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); }
   if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
-  await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  if (!process.env.TEMA) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   // Desplegables propios (no <select>): abrir por su nombre y tocar la opción exacta.
   const elegir = async (label, txt) => { await p.click(`.desp-b[aria-label="${label}"]`); await p.click(`.desp-l button:has(b:text-is("${txt}"))`); };
   const closeOverlay = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
-  const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n')[0]); await shot('fail-' + name); throw e; } };
+  const step = async (name, fn) => { try { await fn(); } catch (e) { errs.push('STEP ' + name + ': ' + e.message.split('\n').slice(0, process.env.TEMA ? 12 : 1).join(' | ')); await shot('fail-' + name); throw e; } };
 
   try {
     await step('login', async () => {
@@ -43,7 +45,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.waitForSelector('.tabs'); await shot('02-home');
     });
     await step('cubo', async () => {
-      await p.click('button:has-text("Proponer cubo")'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
+      await p.click('.start.attract'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
       await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForTimeout(300);
       for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
@@ -71,10 +73,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await elegir('Dueño', 'Chori'); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(200);
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(200);
       if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('sin confirmar no debería poder arrancarse');
       if (!/Confirmar cubo/.test(await p.textContent('.body'))) throw new Error('falta explicar qué hace falta para arrancar');
-      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(200);
+      await p.click('.tabs a[href="#cubo"]'); await p.waitForTimeout(200);
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
       // Confirmado: la grilla de 8 sigue, ahora con el READY del día del cubo.
       await p.waitForSelector('.mesa8 .plgrid'); if (await p.$('.daycard')) throw new Error('la tarjeta del día repetía lo de arriba');
@@ -104,7 +106,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('04c-dia');
     });
     await step('pool', async () => {
-      await p.click('.tabs a:has-text("Cubo")'); await p.waitForSelector('.mgrid', { timeout: 8000 });
+      await p.click('.tabs a[href="#pool"]'); await p.waitForSelector('.mgrid', { timeout: 8000 });
       await p.click('button:has-text("Mi mazo")'); for (let i = 0; i < 3; i++) await p.click(`.mgrid .mcard >> nth=${i}`);
       await p.click('button[aria-label="Una Montaña más"]'); await p.waitForTimeout(900);
       const d = await p.evaluate(() => window.__fakeDb().t.decks[0]);
@@ -132,7 +134,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (!(await p.evaluate(() => location.hash)).startsWith('#pool')) throw new Error('atrás no debería salir del Cubo');
       await p.fill('input[aria-label="Buscar carta"]', 'fable of the mirror'); await p.waitForTimeout(300);
       const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button.girar'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h .cerrar'); }
-      await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a:has-text("iasejuega")');
+      await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a[href="#cubo"]');
     });
     let badPin = false;
     const signAll = async () => {
@@ -171,23 +173,23 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Anotado al cubo y sin avisos: aparece el cartel; "Ahora no" lo calla (y sigue callado al volver).
       // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
       await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
-      await p.click('.tabs a:has-text("Partida")'); await p.click('.tabs a:has-text("iasejuega")');
+      await p.click('.tabs a[href="#torneo"]'); await p.click('.tabs a[href="#cubo"]');
       await p.waitForSelector('.pideav:has-text("novedades del cubo")', { timeout: 10000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
       await p.click('.pideav button:has-text("Ahora no")'); await p.waitForSelector('.pideav', { state: 'detached' });
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(300);
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(300);
       if (await p.$('.pideav')) throw new Error('"Ahora no" debería callarlo');
-      await p.click('.tabs a:has-text("iasejuega")');
+      await p.click('.tabs a[href="#cubo"]');
     });
     await step('draft1', async () => {
       await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', pin: '5555' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
       await p.reload(); await p.waitForSelector('.tabs');
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(250);
       if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('el Draft 1 ahora arranca con todos READY, sin botón');
       await todosListos({ Chori: '5555' });
       await p.waitForFunction(() => window.__fakeDb().t.drafts.length === 1, null, { timeout: 5000 }); await p.waitForTimeout(1200); await shot('05-vs'); await closeOverlay(); await shot('06-torneo');
       if ((await p.locator('.tabs a').count()) !== 3) throw new Error('la barra debería tener 3 pestañas');
       await shot('06a-mi-partida'); await p.click('.mymatch'); await p.waitForTimeout(400);
-      if (!(await p.getAttribute('.tabs a:has-text("Partida")', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
+      if (!(await p.getAttribute('.tabs a[href="#torneo"]', 'class')).includes('on')) throw new Error('en la partida debería quedar marcado Torneo');
       if (await p.locator('.pside.top').count()) throw new Error('por defecto no debería estar dado vuelta');
       for (let i = 0; i < 3; i++) await p.click('.pside:not(.opp) .lb >> nth=0');
       await p.click('.pside:not(.opp) .pb >> nth=1');
@@ -211,7 +213,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.rbar button[aria-label="Cerrar"]'); await p.waitForTimeout(300); await shot('08-partida');
       await p.click('.syncrow button[aria-label="Buscar una carta y sus reglas"]'); await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Buscar carta', null, { timeout: 3000 });
       await p.goBack(); await p.waitForSelector('.ctl', { timeout: 3000 });
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
         await scoreRound(() => 0);
         const nx = await p.$('button:has-text("Sortear ronda")'); if (nx) { await nx.click(); await p.waitForTimeout(500); await closeOverlay(); }
@@ -226,7 +228,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.evaluate(() => { const db = window.__fakeDb(); const d = db.t.drafts.find(x => x.status === 'playing'); const me = db.t.members.find(x => x.nick === 'Taladro').id;
         const out = new Set(db.t.matches.filter(m => m.draft_id === d.id && m.p2 && m.g1 != null).map(m => m.g1 > m.g2 ? m.p2 : m.p1));
         const quit = d.seats.find(id => !out.has(id) && id !== me); d.dropped = [quit]; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
-      await p.reload(); await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('text=qué eliminado se ofrece', { timeout: 4000 });
+      await p.reload(); await p.click('.tabs a[href="#torneo"]'); await p.waitForSelector('text=qué eliminado se ofrece', { timeout: 4000 });
       if (!/3\)/.test(await p.textContent('h3.sec:has-text("En carrera")'))) throw new Error('deberían quedar 3 en carrera');
       await shot('09b-voluntario');
       await p.click('.card .chips button >> nth=0'); await p.click('button:has-text("Sortear ronda 2")'); await p.waitForTimeout(500); await closeOverlay();
@@ -292,27 +294,27 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.gh >> nth=0'); await p.waitForTimeout(200); await shot('13c-fantasmas');
       const kicked = await p.evaluate(async () => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Raka'); m.user_id = 'intruso'; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); return m.id; });
       await p.reload(); await p.waitForSelector('.tabs');
-      await p.click('.tabs a:has-text("iasejuega")'); await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);
+      await p.click('.tabs a[href="#cubo"]'); await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);
       await p.click('.st:has-text("Raka") .kick'); await p.click('button:text-is("Sí, echarlo")'); await p.waitForTimeout(400); await shot('13d-echado');
       const after = await p.evaluate(id => window.__fakeDb().t.members.find(x => x.id === id), kicked);
       if (after.user_id || after.status !== 'ghost') throw new Error('kick no liberó el apodo');
-      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForTimeout(300); await shot('14-sin-cubo');
+      await p.click('.tabs a[href="#cubo"]'); await p.waitForTimeout(300); await shot('14-sin-cubo');
       // Cubo de prueba: arranca con 2, se deshace el arranque y se borra entero.
-      await p.click('button:has-text("Proponer cubo")'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
+      await p.click('.start.attract'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
       if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
       if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
       await elegir('Jugador', 'Manu'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
-      await p.click('.tabs a:has-text("Partida")'); await todosListos(); await p.waitForTimeout(700); await closeOverlay();
+      await p.click('.tabs a[href="#torneo"]'); await todosListos(); await p.waitForTimeout(700); await closeOverlay();
       await p.click('a.cfg'); await p.waitForSelector('.cfgbox[open]'); await shot('14a-ajustes');
       await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
       const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
       if (left.st !== 'open' || left.d) throw new Error('deshacer arranque no limpió: ' + JSON.stringify(left));
-      await p.click('.tabs a:has-text("iasejuega")'); await p.click('.jumps button:has-text("Ajustes")'); await p.waitForSelector('.cfgbox[open]');
+      await p.click('.tabs a[href="#cubo"]'); await p.click('.jumps button:has-text("Ajustes")'); await p.waitForSelector('.cfgbox[open]');
       await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
       if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
       await shot('14b-prueba-borrada');
       // Inicio sin cubo: PUSH START y tabla de puntajes; la partida libre vive solo en la pestaña Partida.
-      await p.click('.tabs a:has-text("iasejuega")'); await p.waitForSelector('.start.attract'); await p.waitForSelector('.hiscore');
+      await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('.start.attract'); await p.waitForSelector('.hiscore');
       if (await p.locator('.body :text("partida libre")').count()) throw new Error('en el inicio no debería estar la partida libre');
       await shot('14c-attract');
       // Alguien espera aprobación: aviso en el inicio. Un cubo de prueba de hace 2 días no cuenta como cubo en curso.
@@ -322,7 +324,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('fake-db')); d.t.members = d.t.members.filter(m => m.nick !== 'Nuevito'); d.t.cubos = d.t.cubos.filter(c => c.title !== 'olvidado'); localStorage.setItem('fake-db', JSON.stringify(d)); });
       await p.reload(); await p.waitForSelector('.start.attract');
       // Partida libre: elegís rival y jugás. Sin etiquetas ni registro; al terminar se borra.
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.tools .dice, .tools button', { timeout: 3000 });
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForSelector('.tools .dice, .tools button', { timeout: 3000 });
       if (await p.locator('text=Revancha').count() || await p.locator('text=Proponer cubo').count()) throw new Error('sobran Revancha o Proponer cubo en Partida');
       await shot('14d-partida');
       await p.click('.free button:text-is("▶ Jugar")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
@@ -337,7 +339,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       const tot = async q => (await q.locator('.pside .n').allTextContents()).reduce((t, x) => t + parseInt(x), 0);
       if (await tot(p) !== 38 || await tot(p2) !== 38) throw new Error('los dos celus deberían sumar 38 de vida');
       await p2.close();
-      await p.click('.tabs a:has-text("Partida")'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
+      await p.click('.tabs a[href="#torneo"]'); await p.waitForSelector('.frow'); if (!(await p.locator('.mymatch').count())) throw new Error('la partida libre no aparece como tu partida');
       await p.click('.frow a'); await p.waitForSelector('.pside', { timeout: 4000 });
       p.once('dialog', d => d.accept()); await p.click('button[aria-label="Terminar partida"]');
       await p.waitForSelector('.toast:has-text("Partida terminada")', { timeout: 3000 }); await p.waitForTimeout(300);
@@ -348,7 +350,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
         ['Taladro', 'Raka', 'Manu'].forEach((n, i) => t.signups.push({ cubo_id: cid, member_id: id(n), created_at: '2026-03-0' + (i + 1) + 'T00:00:00Z' }));
         t.expenses.push({ id: crypto.randomUUID(), cubo_id: cid, concept: 'carne', amount: 30000, payer_id: id('Raka'), split: null, created_at: '2026-03-14T20:00:00Z' });
         localStorage.setItem('fake-db', JSON.stringify(d)); });
-      await p.reload(); await p.click('.tabs a:has-text("iasejuega")'); await p.waitForSelector('.olddebts[open]', { timeout: 3000 });
+      await p.reload(); await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('.olddebts[open]', { timeout: 3000 });
       if ((await p.locator('.olddebts .xf:has-text("14/3")').count()) !== 2) throw new Error('deberían verse 2 deudas viejas');
       await shot('15b-deudas-viejas');
       await p.click('.olddebts .xf.me:has-text("14/3") .xpay'); await p.click('.olddebts button:text-is("Sí, pagado")'); await p.waitForTimeout(300);

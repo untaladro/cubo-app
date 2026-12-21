@@ -83,7 +83,14 @@ const sfx = {
   ding() { tone(1047, .08, 0); tone(1568, .3, .08); },
   ko() { tone(392, .15, 0, 'square', .06, 98); noise(.4, .12, .15); },
 };
+// Sonidos del tema: un link a un audio, una lista de tonos, o 'nada'.
+let delTema = null;
+export const setSonidosTema = m => { delTema = m && Object.keys(m).length ? m : null; };
 export function play(k) {
   if (!sound.on) return;
-  try { ac = ac || new AudioContext(); ac.resume(); sfx[k]?.(); } catch {}
+  const t = delTema?.[k];
+  if (t === 'nada') return;
+  if (typeof t === 'string') { try { new Audio(t).play().catch(() => {}); } catch {} return; }
+  try { ac = ac || new AudioContext(); ac.resume();
+    if (Array.isArray(t)) t.forEach(x => x.ruido ? noise(x.d, x.en, x.vol) : tone(x.f, x.d, x.en, x.tipo, x.vol, x.hasta)); else sfx[k]?.(); } catch {}
 }

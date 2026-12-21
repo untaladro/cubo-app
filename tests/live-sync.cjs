@@ -33,7 +33,7 @@ const A = 'ZzPruebaA', B = 'ZzPruebaB';
     execSync(SETUP, { stdio: 'inherit' });
     await pa.waitForTimeout(2500);
     for (const p of [pa, pb]) { await p.waitForSelector('.overlay', { timeout: 8000 }).catch(() => {}); await shot(p, 'vs-' + (p === pa ? 'A' : 'B')); const o = await p.$('.overlay'); if (o) await o.click(); }
-    await pa.click('.tabs a:has-text("Partida")'); await pb.click('.tabs a:has-text("Partida")');
+    await pa.click('.tabs a[href="#torneo"]'); await pb.click('.tabs a[href="#torneo"]');
     await pa.waitForSelector('.pside', { timeout: 15000 }); await pb.waitForSelector('.pside', { timeout: 15000 });
     for (let i = 0; i < 3; i++) await pa.click('.pside:not(.top) .lb >> nth=0');
     await pa.click('.pside:not(.top) .pb >> nth=1');

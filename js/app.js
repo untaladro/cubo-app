@@ -1895,6 +1895,7 @@ function TemaIA({ S }) {
   const copiar = async t => { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } };
   const pedir = run(async () => {
     pref.set('cubo-tema-idea', idea);
+    if (!idea.trim()) { document.getElementById('tidea')?.focus(); throw new Error('Escribí primero qué tema querés'); }
     const { pedido } = await import('./temas-pedido.js'), p = pedido(idea);
     if (await copiar(p)) toast('Pedido copiado: pegalo en tu IA');
     else if (navigator.share) await navigator.share({ text: p });

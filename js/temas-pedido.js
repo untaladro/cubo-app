@@ -16,11 +16,35 @@ const COLOR_DESC = {
 const ICONO_DESC = { cal: 'pestaña iasejuega', sword: 'pestaña Partida', cube: 'pestaña Cubo', cup: 'botón Copa', people: 'botón Gente', gear: 'botón Ajustes',
   home: 'inicio', cards: 'cartas', money: 'gastos', grill: 'asado' };
 const SONIDO_DESC = { coin: 'tocar / elegir', ding: 'aviso', up: 'sumar vida', down: 'restar vida', tick: 'ruleta y sorteos', vs: 'pantalla VS',
-  win: 'ganador', ko: 'perder / eliminado', full: 'mesa completa' };
+  win: 'ganador', ko: 'perder / eliminado', full: 'mesa completa', error: 'error / algo salió mal' };
 const BASE_DESC = { arcade: 'retro de fichines: bordes gruesos, sombras duras, letra pixelada', torneo: 'deportivo: bordes finos, esquinas apenas redondeadas', mesa: 'elegante: bordes suaves, esquinas redondeadas' };
 
+// Las primeras n reglas de una hoja de estilo (respeta las llaves de @keyframes y @media). Saltea las
+// reglas con imágenes data: enormes (los marcos SVG): ocupan mucho y no enseñan nada.
+export function recortar(css, n) {
+  const reglas = []; let d = 0, ini = 0;
+  for (let i = 0; i < css.length; i++) {
+    if (css[i] === '{') d++;
+    else if (css[i] === '}' && --d === 0) { reglas.push(css.slice(ini, i + 1).trim()); ini = i + 1; }
+  }
+  const cortas = reglas.filter(r => !(r.length > 400 && r.includes('data:')));
+  return cortas.slice(0, n).join('\n') + (reglas.length > n || cortas.length < reglas.length ? '\n/* … más reglas */' : '');
+}
+
+// Ejemplo corto: la ficha StarCraft con todas sus claves, pero pocas reglas de estilo y pocos sonidos,
+// para que el pedido entre entero en cualquier chat.
+export function ejemploCorto() {
+  const f = EJEMPLOS.starcraft;
+  const sonidos = Object.fromEntries(Object.entries(f.sonidos || {}).slice(0, 3));
+  const secciones = Object.fromEntries(Object.entries(f.secciones).map(([k, v]) => {
+    const { sonidos: _s, ...resto } = v;
+    return [k, { ...resto, estilo: recortar(v.estilo || '', k === 'iasejuega' ? 4 : 2) }];
+  }));
+  return { ...f, sonidos, estilo: recortar(f.estilo, 8), secciones };
+}
+
 export function pedido(idea) {
-  const ej = JSON.stringify(EJEMPLOS.starcraft, null, 1);
+  const ej = JSON.stringify(ejemploCorto(), null, 1);
   return `Necesito que me armes un TEMA VISUAL para la "App del Cubo": una app web para celu (390 px de ancho, también se usa en la compu) de un grupo de amigos que juega cubo de Magic: The Gathering. La app ya existe; el tema solo cambia cómo se ve y suena.
 
 ## El tema que quiero
@@ -61,8 +85,8 @@ ${Object.entries(TEXTOS).map(([k, v]) => `  - "${k}": "${v}"`).join('\n')}
 ## Catálogo de piezas
 ${catalogoTexto()}
 
-## Ejemplo completo (StarCraft, una raza por pestaña)
-En el ejemplo las imágenes son archivos de la app (temas/...). Vos usá links https o "subir".
+## Ejemplo (StarCraft, una raza por pestaña)
+Está recortado: donde dice /* … más reglas */ el tema real sigue. Vos devolvé tu estilo completo, sin ese comentario. En el ejemplo las imágenes son archivos de la app (temas/...); vos usá links https o "subir".
 \`\`\`json
 ${ej}
 \`\`\`

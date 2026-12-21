@@ -43,4 +43,12 @@ assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, iconos: { ca
 assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, sonidos: { coin: [{ f: 99999, d: 1 }] } }).ficha, null);
 assert.equal(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, pestanas: { cubo: 'Un nombre larguísimo de pestaña' } }).ficha, null);
 assert.ok(T.validar({ nombre: 'x', oscuro: { fondo: '#000000' }, imagenes: { logo: 'https://x.com/l.png' }, iconos: { cal: 'img:logo' } }).ficha);
+// El pedido para la IA: corto, sin "undefined", y su ejemplo es una ficha válida
+const P = await import('../js/temas-pedido.js');
+const ped = P.pedido('Zelda');
+assert.ok(ped.length < 20000, 'pedido largo: ' + ped.length);
+assert.ok(!ped.includes('undefined'));
+assert.ok(ped.includes('Zelda'));
+assert.ok(T.validar(ped.match(/```json\n([\s\S]*?)\n```/)[1]).ficha, 'el ejemplo del pedido valida');
+assert.equal(P.recortar('.a{x:1}@keyframes k{0%{o:0}}.b{y:2}', 2), '.a{x:1}\n@keyframes k{0%{o:0}}\n/* … más reglas */');
 console.log('temas ok');

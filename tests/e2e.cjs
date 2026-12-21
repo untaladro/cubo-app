@@ -17,7 +17,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.TEMA) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
@@ -367,6 +367,10 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Crear tema con tu IA: copiar el pedido, pegar la ficha, subir una imagen, probar, usar para el grupo y apagarlo con ?sintema.
       await p.setViewportSize({ width: 390, height: 844 });
       await p.goto('http://localhost:8765/#ajustes'); await p.click('a[href="#ajustes/tema"]'); await p.waitForSelector('#tidea');
+      await p.fill('#tidea', '');
+      await p.click('button:text-is("Copiar el pedido")');
+      await p.waitForSelector('.toast:has-text("Escribí primero qué tema querés")'); await shot('16a-tema-sin-idea');
+      if (await p.evaluate(() => window.__copiado)) throw new Error('copió el pedido sin idea');
       await p.fill('#tidea', 'StarCraft, una raza por pestaña');
       await p.evaluate(() => { navigator.clipboard.writeText = async t => { window.__copiado = t; }; });
       await p.click('button:text-is("Copiar el pedido")');

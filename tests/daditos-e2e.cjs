@@ -18,6 +18,7 @@ const OUT = process.argv[2] || '/tmp';
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.FONTS) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
   if (process.env.LIGHT) await p.addInitScript(() => localStorage.setItem('cubo-mode', 'light'));
+  await p.addInitScript(() => localStorage.setItem('cubo-tour', 'visto')); // el recorrido se prueba en e2e.cjs
   const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
   const check = (ok, msg) => { if (!ok) errs.push('CHECK ' + msg); };
   const espera = ms => p.waitForTimeout(ms);

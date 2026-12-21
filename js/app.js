@@ -158,6 +158,8 @@ function App() {
   const myStatus = S?.me?.status;
   const wasStatus = useRef(myStatus);
   useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
+  const [tour, setTour] = useState(() => pref.get('cubo-tour', '') !== 'visto');
+  useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
   const skin = S?.settings?.theme || 'arcade';
   const newVer = useNewVersion();
   const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
@@ -177,6 +179,7 @@ function App() {
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
+    ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} S=${S} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${l}</a>`)}</nav>`);
 }
@@ -205,14 +208,16 @@ function Login() {
   const [nicks, setNicks] = useState(null);
   const [pick, setPick] = useState(null);
   const [newNick, setNewNick] = useState('');
-  const [pin, setPin] = useState('');
+  const [pin, setPinS] = useState(''), pinR = useRef('');
+  const setPin = v => { pinR.current = v; setPinS(v); }; // el teclado puede apretar más rápido de lo que se dibuja
   const [first, setFirst] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { publicNicks().then(setNicks).catch(e => setErr(e.message)); }, []);
   const press = async d => {
     setErr('');
-    const p = d === 'del' ? pin.slice(0, -1) : (pin + d).slice(0, 4);
+    const ya = pinR.current; if (d !== 'del' && ya.length >= 4) return;
+    const p = d === 'del' ? ya.slice(0, -1) : ya + d;
     setPin(p); play('up');
     if (p.length < 4) return;
     const mine = pref.get('cubo-device', '');
@@ -224,13 +229,28 @@ function Login() {
     catch (e) { setErr(e.message); setPin(''); play('down'); }
     setBusy(false);
   };
-  if (pick) return html`<${Bar} title=${pick.nick} sub=${pick.claimed ? 'Ingresá tu PIN' : first === null ? 'Elegí un PIN de 4 números' : 'Repetí el PIN'} chip=${html`<button class="crown" onClick=${() => { setPick(null); setPin(''); setFirst(null); setErr(''); }}>Volver</button>`} />
+  const volver = () => { setPick(null); setPin(''); setFirst(null); setErr(''); };
+  // En la compu: números de arriba o del teclado numérico, Retroceso/Supr para borrar, Escape para volver.
+  const [hit, setHit] = useState(null);
+  useEffect(() => {
+    if (!pick) return;
+    const tecla = e => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,textarea')) return;
+      const num = /^Numpad([0-9])$/.exec(e.code); // teclado numérico, con o sin Bloq Num
+      const d = num ? num[1] : /^[0-9]$/.test(e.key) ? e.key : e.key === 'Backspace' || e.key === 'Delete' ? 'del' : null;
+      if (e.key === 'Escape') { e.preventDefault(); volver(); return; }
+      if (!d || busy) return;
+      e.preventDefault(); setHit(d); setTimeout(() => setHit(h => h === d ? null : h), 120); press(d);
+    };
+    document.addEventListener('keydown', tecla); return () => document.removeEventListener('keydown', tecla);
+  });
+  if (pick) return html`<${Bar} title=${pick.nick} sub=${pick.claimed ? 'Ingresá tu PIN' : first === null ? 'Elegí un PIN de 4 números' : 'Repetí el PIN'} chip=${html`<button class="crown" onClick=${volver}>Volver</button>`} />
     <div class="body center">
       <div class="plbig"><${Panel} m=${pick} i=${0} top=${pick.nick} sub=${pick.claimed ? 'PLAYER READY' : 'NEW CHALLENGER'} sel /></div>
       <div class="pinbox">${[0, 1, 2, 3].map(i => html`<span class=${i < pin.length ? 'on' : ''}></span>`)}</div>
       ${err && html`<p class="err">${err}</p>`}
       <div class="pad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'].map(d => d === '' ? html`<span></span>` :
-        html`<button type="button" disabled=${busy} onClick=${() => press(d)} aria-label=${d === 'del' ? 'Borrar' : d}>${d === 'del' ? '⌫' : d}</button>`)}</div>
+        html`<button type="button" class=${hit === d ? 'hit' : ''} disabled=${busy} onClick=${() => press(d)} aria-label=${d === 'del' ? 'Borrar' : d}>${d === 'del' ? '⌫' : d}</button>`)}</div>
       ${!pick.claimed && html`<p class="hint">Con este apodo y PIN vas a entrar siempre. Alguien del grupo te tiene que aprobar.</p>`}
     </div>`;
   return html`<${Bar} title="Elegí tu cubero" sub="App del Cubo" chip=${''} />
@@ -1761,6 +1781,7 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="seg3">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa']].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
         ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
+      <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>
       <button class="btn ghost" onClick=${logout}>Salir</button>
     </div>`;
 }
@@ -1848,10 +1869,77 @@ function Instalar({ home }) {
   </div>`;
 }
 
+// Activa los avisos en este celu y devuelve el endpoint (lo usan Ajustes y el cartel).
+const avisosPosibles = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+async function activarAvisos() {
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Los avisos están bloqueados: habilitalos para esta app en los ajustes del celu' : 'Sin permiso no se pueden mandar avisos');
+  const reg = await navigator.serviceWorker.ready;
+  const { data, error } = await sb.functions.invoke('avisos', { method: 'GET' });
+  if (error || !data?.publicKey) throw new Error('Sin conexión: probá de nuevo');
+  const old = await reg.pushManager.getSubscription(); if (old) { await api.rpc('push_unsub', { p_endpoint: old.endpoint }).catch(() => {}); await old.unsubscribe().catch(() => {}); }
+  const x = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) })).toJSON();
+  await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
+  return x.endpoint;
+}
+
+// Cartel que ofrece los avisos cuando sirven de verdad (anotado al cubo, o con una firma pendiente).
+// "Ahora no" lo calla 7 días en este celu. No aparece si ya están activados o bloqueados.
+const AHORA_NO = 'cubo-avisos-ahorano', SIETE_DIAS = 7 * 864e5;
+function PideAvisos({ S }) {
+  const me = S.me.id;
+  const [ep, setEp] = useState(undefined), [callado, setCallado] = useState(() => Date.now() - +pref.get(AHORA_NO, 0) < SIETE_DIAS);
+  const ios = isIOS() && !standalone();
+  useEffect(() => {
+    if (callado || ios) return;
+    if (!avisosPosibles() || Notification.permission === 'denied') { setEp('no'); return; }
+    navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => setEp(x?.endpoint || null)).catch(() => setEp('no'));
+  }, [callado]);
+  const firma = S.matches.some(m => m.g1 != null && m.p2 && ((m.p1 === me && !m.p1_ok) || (m.p2 === me && !m.p2_ok)));
+  const anotado = S.cubo && S.players.includes(me);
+  const motivo = firma ? 'te falte firmar un resultado' : anotado ? 'haya novedades del cubo y te toque jugar' : null;
+  if (!motivo || callado || (!ios && ep !== null)) return null;
+  const ahoraNo = () => { pref.set(AHORA_NO, String(Date.now())); setCallado(true); play('tick'); };
+  const activar = run(async () => { setEp(await activarAvisos()); toast('Avisos activados en este celu'); play('coin'); });
+  return html`<div class="pideav" role="region" aria-label="Avisos">
+    <span class="pideav-i" aria-hidden="true">🔔</span>
+    <p>${ios ? html`<b>¿Querés avisos?</b> En iPhone hace falta agregar la app a la pantalla de inicio.` : html`<b>¿Te aviso</b> cuando ${motivo}?`}</p>
+    <div class="pideav-b">${ios ? html`<a class="btn small" href="#ajustes">Cómo</a>` : html`<button class="btn small" onClick=${activar}>Activar</button>`}<button class="link small" onClick=${ahoraNo}>Ahora no</button></div>
+  </div>`;
+}
+
+// Recorrido de bienvenida: la primera vez en este celu (y desde Ajustes cuando quieras).
+const TOUR = [
+  { k: 'cal', t: 'iasejuega', d: ['Acá se arma el próximo cubo: votás la fecha, proponés sede y te anotás.', 'También van el asado, los gastos (quién pagó y quién debe) y las fotos del día.'] },
+  { k: 'sword', t: 'Partida', d: ['El día del cubo se sortean las rondas y ves contra quién jugás.', 'En la partida llevás la vida en vivo, aunque se corte la señal. Al final, cada uno firma el resultado.', 'Sin cubo en juego: partidas libres y Daditos.'] },
+  { k: 'cube', t: 'Cubo', d: ['Las cartas de cada cubo. Tocá una para ver su ficha: texto oficial, dorso, fichas relacionadas, mazmorra y rulings.', 'El buscador encuentra por mecánica (iniciativa, monarca, tesoro…). En "Mi mazo" armás el tuyo.'] },
+  { k: 'cup', t: 'Arriba de todo', d: ['🏆 La Copa del año, el histórico y la liga.', '👥 La gente del grupo.', '⚙️ Ajustes: tu avatar, el tema, el sonido y los avisos.'] },
+];
+function Tour({ onClose }) {
+  const [i, setI] = useState(0), p = TOUR[i], ultimo = i === TOUR.length - 1;
+  const cerrar = () => { pref.set('cubo-tour', 'visto'); onClose(); play('coin'); };
+  useEffect(() => {
+    const tecla = e => { if (e.key === 'Escape') cerrar(); else if (e.key === 'ArrowRight' && !ultimo) setI(i + 1); else if (e.key === 'ArrowLeft' && i) setI(i - 1); };
+    document.addEventListener('keydown', tecla); return () => document.removeEventListener('keydown', tecla);
+  });
+  return html`<div class="tour" role="dialog" aria-modal="true" aria-label="Recorrido de la app">
+    <div class="tour-c card">
+      <div class="tour-ic"><${Icon} k=${p.k} /></div>
+      <h3>${p.t}</h3>
+      ${p.d.map(x => html`<p>${x}</p>`)}
+      <div class="tour-dots" aria-hidden="true">${TOUR.map((_, j) => html`<i class=${j === i ? 'on' : ''}></i>`)}</div>
+      <div class="tour-b">
+        ${i > 0 ? html`<button class="link small" onClick=${() => { setI(i - 1); play('tick'); }}>Atrás</button>` : html`<button class="link small" onClick=${cerrar}>Saltear</button>`}
+        <button class="btn small" onClick=${() => { if (ultimo) cerrar(); else { setI(i + 1); play('up'); } }}>${ultimo ? '¡A jugar!' : 'Siguiente'}</button>
+      </div>
+      <p class="hint">${i + 1} de ${TOUR.length}</p>
+    </div></div>`;
+}
+
 function Avisos({ S }) {
   const me = S.me.id;
   const prefs = (S.aviso_prefs || []).find(p => p.member_id === me) || { off: [], quiet_from: 0, quiet_to: 9 };
-  const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const can = avisosPosibles();
   const [ep, setEp] = useState(undefined), [mias, setMias] = useState([]);
   const count = () => loadTable('push_subs').then(r => setMias(r.filter(x => x.member_id === me).map(x => x.endpoint))).catch(() => {});
   const n = mias.length, otros = mias.filter(x => x !== ep);
@@ -1860,17 +1948,7 @@ function Avisos({ S }) {
     if (!can) { setEp(null); return; }
     navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => setEp(x?.endpoint || null)).catch(() => setEp(null));
   }, []);
-  const activar = run(async () => {
-    const perm = await Notification.requestPermission();
-    if (perm !== 'granted') throw new Error(perm === 'denied' ? 'Los avisos están bloqueados: habilitalos para esta app en los ajustes del celu' : 'Sin permiso no se pueden mandar avisos');
-    const reg = await navigator.serviceWorker.ready;
-    const { data, error } = await sb.functions.invoke('avisos', { method: 'GET' });
-    if (error || !data?.publicKey) throw new Error('Sin conexión: probá de nuevo');
-    const old = await reg.pushManager.getSubscription(); if (old) { await api.rpc('push_unsub', { p_endpoint: old.endpoint }).catch(() => {}); await old.unsubscribe().catch(() => {}); }
-    const x = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) })).toJSON();
-    await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
-    setEp(x.endpoint); count(); toast('Avisos activados en este celu'); play('coin');
-  });
+  const activar = run(async () => { setEp(await activarAvisos()); count(); toast('Avisos activados en este celu'); play('coin'); });
   const apagar = run(async () => {
     const reg = await navigator.serviceWorker.ready, x = await reg.pushManager.getSubscription();
     if (x) { await api.rpc('push_unsub', { p_endpoint: x.endpoint }); await x.unsubscribe().catch(() => {}); }

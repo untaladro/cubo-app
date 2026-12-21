@@ -29,7 +29,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     await step('login', async () => {
       await p.goto('http://localhost:8765/'); await p.waitForTimeout(800); await shot('01-login');
       await p.click('.pl:has-text("Taladro")');
-      for (const d of '12341234') await p.click(`.pad button:text-is("${d}")`);
+      for (const d of '1234') await p.click(`.pad button:text-is("${d}")`);
+      // La segunda vez, con el teclado de la compu (y un error borrado con Retroceso).
+      await p.keyboard.press('1'); await p.keyboard.press('9'); await p.keyboard.press('Backspace');
+      if ((await p.$$('.pinbox span.on')).length !== 1) throw new Error('el teclado no escribe/borra el PIN');
+      for (const k of ['Numpad2', 'Numpad3', '4']) await p.keyboard.press(k);
+      // Primera vez: recorrido de 4 pantallas.
+      await p.waitForSelector('.tour', { timeout: 5000 }); await shot('02a-tour');
+      for (let i = 0; i < 3; i++) await p.click('.tour button:has-text("Siguiente")');
+      await shot('02b-tour-fin'); await p.click('.tour button:has-text("¡A jugar!")'); await p.waitForSelector('.tour', { state: 'detached' });
+      // El cartel de avisos se prueba aparte: acá lo callamos para que no tape nada.
+      await p.evaluate(() => localStorage.setItem('cubo-avisos-ahorano', String(Date.now())));
       await p.waitForSelector('.tabs'); await shot('02-home');
     });
     await step('cubo', async () => {
@@ -132,6 +142,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       }
       await p.click('button:has-text("Cerrar draft")'); await p.waitForTimeout(400);
     };
+    await step('cartel-avisos', async () => {
+      // Anotado al cubo y sin avisos: aparece el cartel; "Ahora no" lo calla (y sigue callado al volver).
+      // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
+      await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
+      await p.click('.tabs a:has-text("Partida")'); await p.click('.tabs a:has-text("iasejuega")');
+      await p.waitForSelector('.pideav:has-text("novedades del cubo")', { timeout: 4000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
+      await p.click('.pideav button:has-text("Ahora no")'); await p.waitForSelector('.pideav', { state: 'detached' });
+      await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(300);
+      if (await p.$('.pideav')) throw new Error('"Ahora no" debería callarlo');
+      await p.click('.tabs a:has-text("iasejuega")');
+    });
     await step('draft1', async () => {
       await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', pin: '5555' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });
       await p.reload(); await p.waitForSelector('.tabs');

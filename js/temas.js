@@ -46,7 +46,7 @@ export function sugerir(c, f, min) {
 const PARES = [['texto', 'fondo', 4.5], ['texto', 'panel', 4.5], ['apagado', 'panel', 3], ['destacado', 'fondo', 3], ['info', 'fondo', 3]];
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const FUENTE = /^[A-Za-z0-9][A-Za-z0-9 ]{1,39}$/, NOMBRE = /^[a-z0-9_-]{1,30}$/, URL_OK = /^(https:\/\/|data:image\/)/;
+const FUENTE = /^[A-Za-z0-9][A-Za-z0-9 ]{1,39}$/, NOMBRE = /^[a-z0-9_-]{1,30}$/, URL_OK = /^(https:\/\/|data:image\/|temas\/(?!.*\.\.)[a-z0-9_\/.-]+\.(png|webp|jpg|svg)$)/;
 const TRAZO = /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,2000}$/;
 export const ICONOS = ['cal', 'sword', 'cube', 'cup', 'people', 'gear', 'home', 'cards', 'money', 'grill'];
 export const SONIDOS = ['coin', 'ding', 'up', 'down', 'tick', 'vs', 'win', 'ko', 'full'];
@@ -84,7 +84,7 @@ export function limpiarEstilo(css, raiz = '.app.app[data-tema="ia"]', imagenes =
   const c = sinComentarios(css);
   for (const [re, m] of PROHIBIDO) if (re.test(c)) return { error: m };
   const fuera = [];
-  const res = (c.match(/url\(([^)]*)\)/gi) || []).every(u => { const v = u.slice(4, -1).trim().replace(/^["']|["']$/g, ''); if (/^img:/.test(v)) return true; if (/^(https:\/\/|data:(image|font)\/)/.test(v)) return true; fuera.push(v.slice(0, 40)); return false; });
+  const res = (c.match(/url\(([^)]*)\)/gi) || []).every(u => { const v = u.slice(4, -1).trim().replace(/^["']|["']$/g, ''); if (/^img:/.test(v)) return true; if (/^(https:\/\/|data:(image|font)\/)/.test(v) || URL_OK.test(v)) return true; fuera.push(v.slice(0, 40)); return false; });
   if (!res) return { error: 'url() solo acepta https, data:image o img:nombre (' + fuera[0] + ')' };
   const conImg = s => s.replace(/url\(\s*["']?img:([a-z0-9_-]+)["']?\s*\)/g, (_, k) => imagenes[k] ? `url("${imagenes[k]}")` : 'none');
   try {

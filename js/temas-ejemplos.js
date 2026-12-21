@@ -11,19 +11,16 @@ export const EJEMPLOS = {
     oscuro: { fondo: '#1e1610', panel: '#2c2118', texto: '#f1e6d0', apagado: '#b39f80', acento: '#c9a24a', destacado: '#e7c873', info: '#7fb0d8', linea: '#6b5638' },
     claro: { fondo: '#efe3c8', panel: '#f9f2e2', texto: '#2a1e12', apagado: '#7a6548', acento: '#8a6420', destacado: '#a8781e', info: '#2f6c9c', linea: '#bfa577' } },
   // Prueba: StarCraft, una facción por pestaña (iasejuega = Terran, Partida = Protoss, Cubo = Zerg).
-  // Las imágenes quedan con lugar reservado: subiendo una "terran", "protoss" o "zerg" aparece de fondo.
+  // Los emblemas de cada raza van en la pestaña, junto al título y como marca de agua.
   starcraft: { formato: 1, nombre: 'StarCraft', base: 'torneo', tamano_texto: 18,
     fuentes: { titulos: 'Orbitron', texto: 'Rajdhani', otras: ['Black Ops One', 'Cinzel', 'Creepster'] },
     pestanas: { iasejuega: 'Comando', partida: 'Nexo', cubo: 'Colmena' },
     textos: { ready: 'LISTO', elegi_cubero: 'ELEGÍ TU UNIDAD', ganador: '¡VICTORIA!', listo: '¿LISTO?', esperando: 'EN CAMINO', pelea: '¡A LA CARGA!',
       push_start: 'SIN MISIÓN', proponer: 'NUEVA MISIÓN', credit: 'MINERALES 50', free_play: 'GAS 0', hi_score: 'RANKING',
       press_start: 'RECLUTAR', insert_coin: 'VACANTE', nuevo_retador: 'NUEVO RECLUTA', jugador_listo: 'EN SERVICIO' },
-    // Íconos propios de las pestañas: escudo (Terran), cristal (Protoss), garras (Zerg)
-    iconos: {
-      cal: 'M12 1 21 5v7c0 5.5-3.8 9.6-9 11-5.2-1.4-9-5.5-9-11V5zm0 3.2L6 6.8V12c0 3.8 2.5 6.8 6 8 3.5-1.2 6-4.2 6-8V6.8zM8 9h8v2h-3v6h-2v-6H8z',
-      sword: 'M12 1l5 8-5 14-5-14zm0 4.5L9.6 9 12 16l2.4-7zM2 9l3.5-1 2.3 6.5L5 18zm20 0l-3.5-1-2.3 6.5L19 18z',
-      cube: 'M3 22C4 13 8 6 15 2c-3.5 5-5 11-4.5 20zm7.5 0c.5-6.5 3.8-11.5 10-14.5-2.6 4-3.6 8.5-3 14.5zM1 13c.8-4 2.8-7.2 6-9.5-1.2 3-1.8 6.3-1.6 9.5z',
-    },
+    // Emblemas oficiales de cada raza (de Liquipedia), guardados en la app: íconos de las pestañas, insignia y marca de agua.
+    imagenes: { terran: 'temas/starcraft/terran.webp', protoss: 'temas/starcraft/protoss.webp', zerg: 'temas/starcraft/zerg.webp' },
+    iconos: { cal: 'img:terran', sword: 'img:protoss', cube: 'img:zerg' },
     sonidos: {
       coin: [{ f: 1800, d: .05, tipo: 'sine', vol: .05 }, { f: 2600, d: .12, en: .05, tipo: 'sine', vol: .05 }],
       ding: [{ f: 1200, d: .06, tipo: 'sine' }, { f: 1200, d: .06, en: .1, tipo: 'sine' }, { f: 1600, d: .12, en: .2, tipo: 'sine' }],
@@ -51,7 +48,11 @@ export const EJEMPLOS = {
 .tabs{background:linear-gradient(0deg,var(--bg),var(--panel));border-top:2px solid var(--line);box-shadow:0 -4px 16px color-mix(in srgb,var(--a2) 18%,transparent)}
 .tabs a{font-family:var(--disp);font-size:10px;letter-spacing:1px;text-transform:uppercase}
 .tabs a.on{color:var(--a2);text-shadow:0 0 8px var(--a2);background:linear-gradient(0deg,color-mix(in srgb,var(--a2) 20%,transparent),transparent)}
-.tabs a.on svg{filter:drop-shadow(0 0 6px var(--a2))}
+.tabs a svg{width:26px;height:26px;opacity:.55;filter:grayscale(.6)}
+.tabs a.on svg{opacity:1;filter:drop-shadow(0 0 6px var(--a2))}
+.app{isolation:isolate}
+.app::before{content:"";position:absolute;right:-40px;bottom:70px;width:280px;height:280px;background:var(--emblema,none) center/contain no-repeat;opacity:.09;pointer-events:none;z-index:-1}
+.app[data-sec] .bar h2::before{content:"";display:inline-block;width:1em;height:1em;margin-right:8px;vertical-align:-.1em;background:var(--emblema,none) center/contain no-repeat}
 .ticker{border-radius:0;border:1px solid var(--line);background:color-mix(in srgb,var(--panel) 80%,black)}
 input,textarea,.desp-b{border-radius:0;background:color-mix(in srgb,var(--bg) 70%,black);border:1px solid var(--line)}
 .pl .plp{border-radius:0}
@@ -62,7 +63,8 @@ input,textarea,.desp-b{border-radius:0;background:color-mix(in srgb,var(--bg) 70
       // Terran: chapa de acero con remaches, franjas de peligro, letra de estarcido
       iasejuega: { oscuro: { fondo: '#0b0f14', panel: '#1a222b', texto: '#e6eaee', apagado: '#8e9aa6', acento: '#c8501e', destacado: '#f2b233', info: '#7fb2e0', linea: '#56626e', tarjeta: '#1a222b', tarjeta2: '#2a3440' },
         estilo: `
-.app{background:linear-gradient(rgba(11,15,20,.7),rgba(11,15,20,.92)),var(--img-terran,none) center/cover,repeating-linear-gradient(90deg,#0b0f14 0 46px,#0f151c 46px 48px),#0b0f14}
+.app{--emblema:var(--img-terran)}
+.app{background:linear-gradient(rgba(11,15,20,.7),rgba(11,15,20,.92)),repeating-linear-gradient(90deg,#0b0f14 0 46px,#0f151c 46px 48px),#0b0f14}
 .bar::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:6px;background:repeating-linear-gradient(-45deg,var(--a2) 0 9px,#111 9px 18px)}
 .bar h2,.sec,.attract .ready{font-family:"Black Ops One",var(--disp);letter-spacing:1px}
 .card{clip-path:none;border-radius:2px;border:2px solid #56626e;box-shadow:inset 0 1px 0 #3a4550,0 3px 0 #05080b;background:radial-gradient(circle at 8px 8px,#7d8996 2px,transparent 2.6px),radial-gradient(circle at calc(100% - 8px) 8px,#7d8996 2px,transparent 2.6px),radial-gradient(circle at 8px calc(100% - 8px),#7d8996 2px,transparent 2.6px),radial-gradient(circle at calc(100% - 8px) calc(100% - 8px),#7d8996 2px,transparent 2.6px),linear-gradient(180deg,#232c36,#161d25)}
@@ -81,7 +83,8 @@ input,textarea,.desp-b{border-radius:0;background:color-mix(in srgb,var(--bg) 70
         consola: '#121a33', consola_borde: '#c9a43a', consola_arriba: '#1a2650', consola_abajo: '#070b18', consola_boton: '#203070', consola_boton2: '#152150',
         consola_luz: '#5ff3ff', consola_sombra: '#05081a', consola_apagado: '#9aa8cc', texto_consola: '#eef3ff', tarjeta: '#121a33', tarjeta2: '#1f2d5c', ok: '#5ff3ff', dorado: '#f5c542' },
         estilo: `
-.app{background:radial-gradient(ellipse at 50% 0%,rgba(95,243,255,.16),transparent 55%),radial-gradient(ellipse at 50% 120%,rgba(245,197,66,.14),transparent 60%),var(--img-protoss,none) center/cover,#070b18}
+.app{--emblema:var(--img-protoss)}
+.app{background:radial-gradient(ellipse at 50% 0%,rgba(95,243,255,.16),transparent 55%),radial-gradient(ellipse at 50% 120%,rgba(245,197,66,.14),transparent 60%),#070b18}
 .bar{border-bottom:2px solid var(--line);box-shadow:0 3px 0 -1px rgba(95,243,255,.35),0 6px 18px rgba(245,197,66,.15)}
 .bar h2,.sec{font-family:"Cinzel",var(--disp);font-weight:800;letter-spacing:3px;color:var(--a2)}
 .card{clip-path:none;border-radius:20px 4px 20px 4px;border:1px solid var(--line);background:linear-gradient(160deg,rgba(26,38,80,.85),rgba(10,15,34,.95));box-shadow:0 0 14px rgba(95,243,255,.16),inset 0 0 20px rgba(95,243,255,.06)}
@@ -108,7 +111,8 @@ input,textarea,.desp-b{border-radius:0;background:color-mix(in srgb,var(--bg) 70
       // Zerg: carne violeta, bordes orgánicos que laten, verde ácido
       cubo: { oscuro: { fondo: '#0e0510', panel: '#22102a', texto: '#f3e6f2', apagado: '#b593b4', acento: '#a0207a', destacado: '#c6ff3d', info: '#ff6fae', linea: '#5a1e55', tarjeta: '#22102a', tarjeta2: '#3a1640', ok: '#c6ff3d' },
         estilo: `
-.app{background:radial-gradient(circle at 15% 25%,rgba(160,32,122,.28),transparent 38%),radial-gradient(circle at 85% 70%,rgba(198,255,61,.08),transparent 35%),var(--img-zerg,none) center/cover,radial-gradient(ellipse at 50% 50%,#1a0a1e,#0a030c)}
+.app{--emblema:var(--img-zerg)}
+.app{background:radial-gradient(circle at 15% 25%,rgba(160,32,122,.28),transparent 38%),radial-gradient(circle at 85% 70%,rgba(198,255,61,.08),transparent 35%),radial-gradient(ellipse at 50% 50%,#1a0a1e,#0a030c)}
 .bar h2,.sec,.p9t{font-family:"Creepster",var(--disp);letter-spacing:3px;color:var(--a2);text-shadow:0 0 12px rgba(198,255,61,.5)}
 .bar{border-bottom:3px solid var(--line);border-radius:0 0 60% 40% / 0 0 14px 10px}
 .card,.cubeinfo{clip-path:none;border:2px solid var(--line);border-radius:26px 10px 30px 8px / 14px 24px 10px 28px;background:radial-gradient(ellipse at 30% 0%,#3a1640,#1c0b22 70%);animation:latido 3.2s ease-in-out infinite}

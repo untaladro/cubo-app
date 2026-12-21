@@ -272,3 +272,33 @@ reset role; update avisos set created_at = now() - interval '5 minutes'; delete 
 set role authenticated; select as_user(4); update aviso_prefs set off = '{daditos}';
 select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as avisados;
 reset role; select count(*) as tomados from avisos_tomar() where kind = 'daditos';
+\echo '74) Listo: cubo confirmado para mañana: Raka no puede marcar listo todavía'
+reset role; delete from cubos where status in ('open', 'confirmed', 'playing');
+set session_replication_role = replica; -- armado del escenario sin los controles de confirmación
+insert into cubos (title, status, day, start_time, created_by) values ('listos', 'confirmed', (now() at time zone 'America/Argentina/Buenos_Aires')::date + 1, '23:59', (select id from members where nick='Taladro'));
+insert into signups (cubo_id, member_id) select (select id from cubos where title='listos'), id from members where nick in ('Taladro', 'Raka', 'Chori');
+set session_replication_role = origin;
+set role authenticated; select as_user(4); select marcar_listo((select id from cubos where title='listos'));
+\echo '75) Listo: el día del cubo, a la hora: Raka se marca (1 de 3)'
+reset role; set session_replication_role = replica;
+update cubos set day = (now() at time zone 'America/Argentina/Buenos_Aires')::date, start_time = to_char(now() at time zone 'America/Argentina/Buenos_Aires', 'HH24:MI') where title = 'listos';
+set session_replication_role = origin;
+set role authenticated; select as_user(4); select marcar_listo((select id from cubos where title='listos')) ->> 'listos' as listos;
+\echo '76) Listo: nadie lo toca a mano (Raka intenta desmarcar/marcar a Chori directo: falla)'
+select as_user(4); update signups set ready_at = now() where member_id = (select id from members where nick='Chori');
+select as_user(5); update signups set ready_at = null where member_id = (select id from members where nick='Raka');
+reset role; select count(*) as listos from signups where ready_at is not null; set role authenticated;
+\echo '77) Listo: Chori marca a Raka... no: a Taladro sin PIN (falla); Chori marca a Raka con PIN malo (mal) y bueno (ok)'
+select as_user(5); select marcar_listo((select id from cubos where title='listos'), (select id from members where nick='Taladro'));
+select as_user(4); select marcar_listo((select id from cubos where title='listos'), p_listo => false) ->> 'listos' as raka_se_desmarca;
+select as_user(5); select marcar_listo((select id from cubos where title='listos'), (select id from members where nick='Raka'), '9999') ->> 'res' as pin_malo;
+select marcar_listo((select id from cubos where title='listos'), (select id from members where nick='Raka'), '1111') ->> 'res' as pin_bueno;
+\echo '78) Listo: Taladro (Admin) marca a Chori sin PIN: 2 de 3'
+select as_user(1); select marcar_listo((select id from cubos where title='listos'), (select id from members where nick='Chori')) ->> 'listos' as listos;
+\echo '79) Arrancar con los que están: Chori (no jefe) no puede; Taladro sí: queda 2 (Taladro afuera porque no marcó)'
+select as_user(5); select arrancar_con_listos((select id from cubos where title='listos'));
+select as_user(1); select arrancar_con_listos((select id from cubos where title='listos')) as quedan;
+reset role; select string_agg((select nick from members where id = member_id), ',' order by member_id) as anotados from signups where cubo_id = (select id from cubos where title='listos');
+\echo '80) Listo: con el cubo en juego ya no se marca'
+set session_replication_role = replica; update cubos set status = 'playing' where title = 'listos'; set session_replication_role = origin; set role authenticated; select as_user(4); select marcar_listo((select id from cubos where title='listos'));
+reset role;

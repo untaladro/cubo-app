@@ -11,12 +11,12 @@ import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, p
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
 // Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
-const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats }) => {
+const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label }) => {
   const T = onClick ? 'button' : 'div';
-  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick}>
+  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
-    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}</span>
+    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">READY</span>`}</span>
   </${T}>`;
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
@@ -637,6 +637,85 @@ function NewCubo({ S, onDone }) {
     </form>`;
 }
 
+// ---------- La mesa: los 8 primeros anotados en paneles; el día del cubo, cada uno marca "READY" ----------
+// Mismo criterio que la base (listo_abierto): el día del cubo, desde una hora antes; los de prueba, siempre.
+const listoAbierto = c => { if (c.is_test) return true; if (c.day !== today()) return false;
+  if (!/^\d{1,2}:\d{2}/.test(c.start_time || '')) return true; const [h, m] = c.start_time.split(':').map(Number), d = new Date(); return d.getHours() * 60 + d.getMinutes() >= h * 60 + m - 60; };
+const listosDe = (S, c) => S.signups.filter(s => s.cubo_id === c.id && s.ready_at).map(s => s.member_id);
+const puedeListo = c => c.status === 'confirmed' || (c.is_test && c.status === 'open');
+
+// Arranca un draft con lo elegido en el cubo (modo y rondas). Si dos celus lo intentan a la vez, la base deja uno solo (draft n único).
+let arrancando = false;
+async function arrancarDraft(S, c, n = 1) {
+  if (arrancando) return; arrancando = true;
+  try {
+    const players = S.players, elim = (c.format || 'elim') === 'elim', mode = c.pairing_mode || 'random';
+    if (players.length < 2) throw new Error('Faltan jugadores');
+    const seats = L.shuffle(players);
+    const rounds = elim ? Math.ceil(Math.log2(players.length)) : +(c.rounds || 3);
+    // Primero el cubo pasa a "en juego" (la base solo acepta drafts así); el draft n es único, así que nunca salen dos.
+    if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
+    const [d] = await api.insert('drafts', { cubo_id: c.id, n, rounds, pairing_mode: mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
+    const pairs = L.firstRound(players, mode, seats), seed = L.seedCode();
+    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, kind: p2 ? null : 'bye', live: { ...LIVE0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
+    play('vs');
+  } finally { arrancando = false; }
+}
+
+function Mesa8({ S, c, dia, onJoin }) {
+  const me = S.me.id, ids = S.players, tot = ids.length, inList = ids.includes(me);
+  const listos = new Set(listosDe(S, c)), abierto = dia && puedeListo(c) && listoAbierto(c), boss = bossOf(S, c);
+  const todos = tot >= 2 && listos.size === tot;
+  const [pinFor, setPinFor] = useState(null), [pin, setPin] = useState('');
+  const sinDraft = !S.drafts.some(d => d.cubo_id === c.id);
+  const marcar = run(async (id, extra = {}) => {
+    const r = await api.rpc('marcar_listo', { p_cubo: c.id, ...(id !== me ? { p_member: id } : {}), ...extra });
+    if (r?.res === 'mal') throw new Error('PIN incorrecto');
+    setPinFor(null); setPin('');
+    if (extra.p_listo === false) { play('down'); return; }
+    play('coin'); toast(id === me ? '¡Listo!' : S.name(id) + ' está listo');
+    // El que completa la mesa arranca el torneo.
+    if (r && r.total >= 2 && r.listos === r.total && sinDraft) { await arrancarDraft(S, c); location.hash = 'torneo'; }
+  });
+  // Por si el que completó la mesa se quedó sin señal: cualquiera anotado lo arranca a los pocos segundos.
+  useEffect(() => {
+    if (!dia || !todos || !sinDraft || !(inList || boss) || c.status === 'playing') return;
+    const t = setTimeout(() => arrancarDraft(S, c).catch(() => {}), 4000 + Math.random() * 3000);
+    return () => clearTimeout(t);
+  }, [dia, todos, sinDraft, inList, boss, c.status]);
+  const toca = id => {
+    if (!abierto) return undefined;
+    if (id === me) return () => marcar(me, listos.has(me) ? { p_listo: false } : {});
+    if (listos.has(id)) return undefined;
+    return () => { setPinFor(pinFor === id ? null : id); setPin(''); };
+  };
+  const sub = (m, i) => {
+    if (!dia) return S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'ANOTADO';
+    if (listos.has(m.id)) return 'READY!';
+    if (!abierto) return S.alias.has(m.id) ? m.nick : 'ANOTADO';
+    return m.id === me ? '¿LISTO? TOCÁ' : 'ESPERANDO';
+  };
+  const armadoToggle = !dia && !inList ? onJoin : undefined;
+  return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
+    <div class="plgrid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
+      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} stats=${S.statTxt(m.id)} onClick=${toca(m.id)}
+          label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
+        : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? 'PRESS START' : 'INSERT COIN'} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
+    ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<button type="button" class=${listos.has(i) ? 'listo' : ''} onClick=${toca(i)} disabled=${!toca(i)}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b>${dia && listos.has(i) && html`<small>READY</small>`}</button>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
+    ${pinFor && html`<form class="pinrow" onSubmit=${e => { e.preventDefault(); marcar(pinFor, { p_pin: pin.trim() }); }}>
+      <label class="lbl" for="pin-listo">¿${S.name(pinFor)} está en la mesa? Su PIN</label>
+      <input id="pin-listo" type="password" inputmode="numeric" autocomplete="off" maxlength="4" value=${pin} onInput=${e => setPin(e.target.value)} />
+      <button class="btn small" type="submit" disabled=${pin.trim().length < 4}>Listo</button>
+      ${boss && html`<button type="button" class="link small" onClick=${() => marcar(pinFor)}>Marcarlo sin PIN (sos ${S.adminId === me ? 'Admin' : 'jefe del cubo'})</button>`}</form>`}
+    ${dia && puedeListo(c) && sinDraft && html`<div class="listos">
+      <div class="meter">${ids.map(i => html`<span class=${listos.has(i) ? 'f' : ''}></span>`)}</div>
+      <p class=${'ready ' + (todos ? 'go' : '')}>${todos ? '¡TODOS LISTOS! Arrancando…' : abierto ? `${listos.size} de ${tot} listos` : `El "READY" se marca ${c.day === today() ? 'hoy' : 'el ' + fmtDay(c.day)}${c.start_time ? ', desde una hora antes de las ' + c.start_time : ''}`}</p>
+      ${abierto && !todos && html`<p class="hint">Cada uno toca su panel cuando está en la mesa. Con todos listos, el torneo arranca solo. ¿Alguien sin la app o sin batería? Tocá su panel y que ponga su PIN.</p>`}
+      ${abierto && !todos && boss && listos.size >= 2 && html`<${Confirm2} label=${`Arrancar con los ${listos.size} que están`} onYes=${run(async () => { await api.rpc('arrancar_con_listos', { p_cubo: c.id }); await reloadAll(); toast('Arrancando con los que están'); })} />`}
+    </div>`}
+  </div>`;
+}
+
 function CuboView({ S, c, arg }) {
   const me = S.me.id;
   const [cfgOpen, setCfgOpen] = useState(arg === 'ajustes');
@@ -712,9 +791,10 @@ function CuboView({ S, c, arg }) {
       <div class="daycard">
         <div class="dtop"><div><p class="dwhen">${when || 'Sin fecha'}</p><p class="mute">${[venue?.name, venue?.address].filter(Boolean).join(' · ') || 'Sin sede'}</p></div>${timeEdit}</div>
         <p class="dmeta"><span>${c.collection || 'Colección sin elegir'}</span><span>${c.clock_mode === 'chess' ? 'Ajedrez ' + c.clock_minutes + "' c/u" : 'Rondas de ' + c.clock_minutes + "'"}</span>${c.prize && html`<span>🏆 ${c.prize}</span>`}</p>
-        <div class="dplayers" aria-label=${tot + ' jugadores'}>${ids.map(i => html`<span class=${i === me ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>
-        <div class="row2"><a class="btn aslink" href="#torneo">${c.status === 'playing' ? 'Cubo en juego ▶' : 'Arrancar el cubo ▶'}</a><button class="btn ghost" onClick=${share}>Compartir</button></div>
+        <div class="row2"><a class="btn aslink" href="#torneo">${c.status === 'playing' ? 'Cubo en juego ▶' : 'Ver el torneo ▶'}</a><button class="btn ghost" onClick=${share}>Compartir</button></div>
       </div>
+      <div class="hud"><span class="up">${tot} JUGADORES</span><span>${c.status === 'playing' ? 'EN JUEGO' : 'DÍA DE CUBO'}</span><span class="cr">${listosDe(S, c).length}/${tot} READY</span></div>
+      <${Mesa8} S=${S} c=${c} dia />
       <${Fotos} S=${S} c=${c} />
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
@@ -731,12 +811,9 @@ function CuboView({ S, c, arg }) {
       ${jumps([['cfg', '⚙ Ajustes', ''], ['sec-fecha', 'Fecha', c.day ? fmtDay(c.day) : 'votando'], ['sec-sede', 'Sede', venue ? venue.name : ''], jAsado, jGastos])}
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
-      <div class="plgrid">${Array.from({ length: 8 }, (_, i) => { const m = S.mem.get(ids[i]);
-        return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'READY'} sel=${m.id === me} stats=${S.statTxt(m.id)} />`
-          : html`<${Panel} i=${i} top="—" sub=${i === tot ? 'PRESS START' : 'INSERT COIN'} empty onClick=${!inList && i === tot ? toggle : undefined} />`; })}</div>
+      <${Mesa8} S=${S} c=${c} onJoin=${toggle} />
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
       <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
-      ${tot > 8 && html`<div class="also"><p class="lbl">También vienen · ${tot - 8}</p><div class="alsor">${ids.slice(8).map(i => html`<span><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b></span>`)}</div>${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}</div>`}
       ${fanBox}
       <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
       ${addOther}
@@ -1012,7 +1089,8 @@ function Tourney({ S, c }) {
   const players = S.players;
   const nPlayers = Math.max(players.length, ...drafts.map(d => (d.seats || []).length));
   const nick = id => S.name(id) || '—';
-  const [cfg, setCfg] = useState({ rounds: 3, mode: 'random' });
+  const cfg = { rounds: c.rounds || 3, mode: c.pairing_mode || 'random' };
+  const setCfg = run(async x => { await api.update('cubos', { id: c.id }, { rounds: +x.rounds, pairing_mode: x.mode }); play('tick'); });
   const [dado, setDado] = useState(null);
 
   const boss = bossOf(S, c), anotado = players.includes(S.me.id);
@@ -1021,15 +1099,10 @@ function Tourney({ S, c }) {
   const startDraft = run(async () => {
     if (players.length < 2) throw new Error('Faltan jugadores');
     if (notYet || cantStart) throw new Error(notYet || cantStart);
-    if (c.status !== 'playing') await api.update('cubos', { id: c.id }, { status: 'playing' });
-    const seats = L.shuffle(players);
-    const rounds = elim ? Math.ceil(Math.log2(players.length)) : +cfg.rounds;
-    const [d] = await api.insert('drafts', { cubo_id: c.id, n: drafts.length + 1, rounds, pairing_mode: cfg.mode, seats, current_round: 1, round_started_at: new Date().toISOString() });
-    const pairs = L.firstRound(players, cfg.mode, seats);
-    const seed = L.seedCode();
-    await api.insert('matches', pairs.map(([p1, p2]) => ({ cubo_id: c.id, draft_id: d.id, round: 1, p1, p2, seed, kind: p2 ? null : 'bye', live: { ...LIVE0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
-    play('vs');
+    await arrancarDraft(S, c, drafts.length + 1);
   });
+  // Draft 1: arranca solo cuando todos marcan READY (ver Mesa8).
+  const conListos = !drafts.length && puedeListo(c);
   const closeCubo = run(async (winner, finalist) => {
     const cat = L.category(nPlayers, done.length + (cur ? 1 : 0));
     await api.update('cubos', { id: c.id }, { status: 'closed', winner_id: winner, finalist_id: finalist, players: nPlayers, category: cat, closed_at: new Date().toISOString() });
@@ -1075,7 +1148,9 @@ function Tourney({ S, c }) {
           ${elim && html`<p class="hint">Eliminación directa: el que pierde queda afuera. Si son impares, en la primera ronda uno pasa directo (bye); después, si sobra uno, se ofrece un eliminado para bajarlo.</p>`}
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
-          ${notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}</div>`}
+          ${conListos ? html`<p class="hint">Queda elegido para cuando arranque: el Draft 1 sale solo cuando todos marcan READY.</p>`
+            : notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}</div>
+          ${conListos && html`<${Mesa8} S=${S} c=${c} dia />`}`}
         ${done.length === 1 && !finals.length && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
       <${FreeMatches} S=${S} />
       <${Tools} S=${S} />

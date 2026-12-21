@@ -148,6 +148,29 @@
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);
       const old = { ...d }; d.current_round = a.p_expected + 1; d.round_started_at = now(); save(); emit('drafts', 'UPDATE', { ...d }, old); return res(true);
     }
+    // "I'm ready": misma regla que la base (el día del cubo, desde 1 h antes; prueba siempre).
+    const abierto = c => { if (c.is_test) return true; const d = new Date(), hoy = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (c.day !== hoy) return false; if (!/^\d{1,2}:\d{2}/.test(c.start_time || '')) return true; const [h, mi] = c.start_time.split(':').map(Number); return d.getHours() * 60 + d.getMinutes() >= h * 60 + mi - 60; };
+    const jefe = c => { const me = M.find(x => x.id === meId()); return c.created_by === me?.id || (db.t.settings.find(x => x.key === 'mods')?.value || []).includes(me?.nick) || db.t.settings.find(x => x.key === 'admin_nick')?.value === me?.nick; };
+    if (fn === 'marcar_listo') {
+      const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c) return err('No existe ese cubo');
+      if (c.status === 'playing') return err('El cubo ya arrancó');
+      if (!(c.status === 'confirmed' || (c.is_test && c.status === 'open'))) return err('Primero hay que confirmar el cubo');
+      if (!abierto(c)) return err('El listo se marca el día del cubo, desde una hora antes de que arranque');
+      const who = a.p_member || meId(), s = db.t.signups.find(x => x.cubo_id === c.id && x.member_id === who); if (!s) return err('No está anotado en este cubo');
+      if (who !== meId()) {
+        if (a.p_pin != null) { const u = db.users.find(x => x.id === M.find(y => y.id === who)?.user_id); if (!u || u.pin !== a.p_pin) return res({ res: 'mal' }); }
+        else if (!jefe(c)) return err('Cada uno se marca en su celu (o con su PIN)');
+      }
+      const old = { ...s }; s.ready_at = a.p_listo === false ? null : (s.ready_at || now()); save(); emit('signups', 'UPDATE', { ...s }, old);
+      const all = db.t.signups.filter(x => x.cubo_id === c.id); return res({ res: 'ok', listos: all.filter(x => x.ready_at).length, total: all.length });
+    }
+    if (fn === 'arrancar_con_listos') {
+      const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c) return err('No existe ese cubo');
+      if (!jefe(c)) return err('Solo quien armó el cubo, el Admin o un moderador');
+      const all = db.t.signups.filter(x => x.cubo_id === c.id), ok = all.filter(x => x.ready_at); if (ok.length < 2) return err('Hacen falta al menos 2 listos');
+      const gone = all.filter(x => !x.ready_at); db.t.signups = db.t.signups.filter(x => !gone.includes(x)); save(); gone.forEach(r => emit('signups', 'DELETE', {}, r)); return res(ok.length);
+    }
     if (fn === 'avisar_daditos') { (db.invitados = db.invitados || []).push(a); save(); return res(a.p_to.length); }
     if (['push_sub', 'push_unsub', 'avisar_libre'].includes(fn)) return res(null);
     if (fn === 'avisar_prueba') return res(false);

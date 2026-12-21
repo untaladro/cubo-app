@@ -81,7 +81,7 @@ let echo = () => {};
 export const onEcho = f => { echo = f; };
 const mine = (t, ev, rows) => { (rows || []).forEach(r => echo(t, { eventType: ev, new: ev === 'DELETE' ? {} : r, old: r })); return rows; };
 
-const refetch = async (t, id) => { const { data } = await sb.from(t).select('*').match({ id }); mine(t, 'UPDATE', data); };
+const refetch = async (t, id, k = 'id') => { const { data } = await sb.from(t).select('*').match({ [k]: id }); mine(t, 'UPDATE', data); };
 
 export const api = {
   insert: async (t, row) => mine(t, 'INSERT', await q(sb.from(t).insert(row).select())),
@@ -93,6 +93,7 @@ export const api = {
     if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
+    if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');
     return data;
   },
   // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).

@@ -257,41 +257,18 @@ insert into settings (key, value) values ('banner', '{"list":[],"cur":null}') on
 select as_user(5); update settings set value = '"neon"' where key in ('theme', 'banner');
 select string_agg(key || '=' || value::text, ' ' order by key) from settings where key in ('theme', 'banner');
 reset role;
-\echo '70) Daditos: Taladro arma mesa, Raka y Chori se suman, Taladro arranca; 3 jugando con 5 dados'
-reset role; set role authenticated; select as_user(1); select daditos_crear() is not null as armada;
-select as_user(4); select daditos_unirme((select id from daditos where estado = 'espera'));
-select as_user(5); select daditos_unirme((select id from daditos where estado = 'espera'));
-select as_user(4); select daditos_arrancar((select id from daditos where estado = 'espera'));
-select as_user(1); select daditos_arrancar((select id from daditos where estado = 'espera'));
-select estado, cardinality(jugadores) as jug, dados, ronda from daditos where estado = 'jugando';
-\echo '71) Cada uno ve solo sus dados (1 fila, 5 dados); nadie puede escribirlos'
-select count(*) as filas, max(cardinality(dados)) as dados from daditos_dados;
-update daditos_dados set dados = '{1,1,1,1,1}'; insert into daditos_dados values ((select id from daditos where estado='jugando'), me(), 1, '{1}');
-update daditos set dados = '{9,9,9}';
-\echo '72) Dados fijos de prueba; turno de Taladro. Raka canta fuera de turno (falla); Taladro abre con ases (falla)'
-reset role; update daditos set turno = 1, vence = now() + interval '45 seconds' where estado = 'jugando';
-update daditos_dados set dados = case (select nick from members where id = member_id) when 'Taladro' then '{1,4,4,2,6}'::int[] when 'Raka' then '{4,3,3,5,5}' else '{1,6,6,6,2}' end;
-set role authenticated; select as_user(4); select daditos_cantar((select id from daditos where estado='jugando'), 3, 4);
-select as_user(1); select daditos_cantar((select id from daditos where estado='jugando'), 3, 1);
-\echo '73) Taladro canta 3 cuatros; Raka baja a 3 treses (falla); Raka pasa a 2 ases (vale: mitad redondeando)'
-select daditos_cantar((select id from daditos where estado='jugando'), 3, 4);
-select as_user(4); select daditos_cantar((select id from daditos where estado='jugando'), 3, 3);
-select daditos_cantar((select id from daditos where estado='jugando'), 2, 1);
-\echo '74) Chori sale de ases con 4 seises (falla: hace falta 5); canta 5 seises (vale)'
-select as_user(5); select daditos_cantar((select id from daditos where estado='jugando'), 4, 6);
-select daditos_cantar((select id from daditos where estado='jugando'), 5, 6);
-select apuesta_q, apuesta_v, (select nick from members where id = jugadores[turno]) as turno from daditos where estado='jugando';
-\echo '75) Taladro: ¡Desconfío! Hay 4 seises + 2 ases = 6 (cantaron 5): pierde Taladro (queda con 4), ronda 2 la empieza él'
-select as_user(1); select daditos_desconfio((select id from daditos where estado='jugando'));
-select ultima->>'cuenta' as cuenta, (select nick from members where id = (ultima->>'perdio')::uuid) as perdio, dados, ronda, (select nick from members where id = jugadores[turno]) as turno from daditos where estado='jugando';
-select cardinality(dados) as mis_dados from daditos_dados;
-\echo '76) Se vence el tiempo sin cantar: Raka (no es su turno) llama a vencido y se canta 1 dos por Taladro'
-reset role; update daditos set vence = now() - interval '1 second' where estado='jugando'; set role authenticated;
-select as_user(4); select daditos_vencido((select id from daditos where estado='jugando'));
-select apuesta_q, apuesta_v, (select nick from members where id = jugadores[apuesta_de]) as canto from daditos where estado='jugando';
-\echo '77) Chori y Raka abandonan: gana Taladro y la mesa termina'
-select as_user(5); select daditos_salir((select id from daditos where estado='jugando'));
-select as_user(4); select daditos_salir((select id from daditos where estado='jugando'));
-select estado, (select nick from members where id = ganador) as ganador, (select count(*) from daditos_dados) as dados_quedan from daditos order by updated_at desc limit 1;
-\echo '78) Queda una sola mesa en la base'
-reset role; select count(*) as mesas from daditos;
+\echo '70) Daditos: Taladro invita a Raka y Chori (solo Raka tiene avisos): sale 1 aviso a Raka con link a la mesa'
+reset role; delete from avisos; set role authenticated; select as_user(1);
+select avisar_daditos(array[(select id from members where nick='Raka'), (select id from members where nick='Chori'), me()], 'dd-abc123') as avisados;
+reset role; select (select nick from members where id = member_id) as a, kind, body, url from avisos where kind = 'daditos';
+\echo '71) Daditos: invitarlo otra vez enseguida no le manda otro (anti-spam: 1 cada 2 min)'
+set role authenticated; select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as avisados;
+reset role; select count(*) as avisos_raka from avisos where kind = 'daditos';
+\echo '72) Daditos: mesa con nombre raro (falla) y un pendiente no puede avisar (0)'
+set role authenticated; select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'x''); drop table members; --');
+select as_user(2); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as pendiente;
+\echo '73) Daditos: Raka apaga "daditos": tomar avisos no se lo manda'
+reset role; update avisos set created_at = now() - interval '5 minutes'; delete from avisos where sent_at is not null;
+set role authenticated; select as_user(4); update aviso_prefs set off = '{daditos}';
+select as_user(1); select avisar_daditos(array[(select id from members where nick='Raka')], 'dd-abc123') as avisados;
+reset role; select count(*) as tomados from avisos_tomar() where kind = 'daditos';

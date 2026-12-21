@@ -1077,3 +1077,54 @@ a.mybal::after{margin-left:0}
 .ddinvp{display:flex;align-items:center;gap:6px;padding:4px;border-radius:8px;cursor:pointer}
 .ddinvp input{width:20px;height:20px;flex:none}.ddinvp .av{width:28px;height:28px;flex:none}.ddinvp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ddinv>.btn.small{width:auto;align-self:flex-start}
+
+/* ---------- desplegable con la estética del tema (no el select del sistema) ---------- */
+.desp{position:relative;margin-bottom:8px}
+.desp-b{width:100%;display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 12px;font:inherit;text-align:left;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer}
+.desp-b i{margin-left:auto;font-style:normal;color:var(--a1);transition:transform .15s}
+.desp.open .desp-b i{transform:rotate(180deg)}
+.desp-v{display:flex;align-items:center;gap:8px;min-width:0}
+.desp-v b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.desp-l{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:min(55vh,360px);overflow-y:auto;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:0 10px 24px rgba(0,0,0,.45)}
+.desp-l button{width:100%;display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 8px;font:inherit;text-align:left;background:none;color:var(--ink);border:0;border-radius:var(--r);cursor:pointer}
+.desp-l button span{display:flex;flex-direction:column;min-width:0}
+.desp-l small{color:var(--mute);font-size:.8em;line-height:1.15}
+.desp-l li[aria-selected=true] button{background:var(--a1);color:var(--bg)}
+.desp-l li[aria-selected=true] small{color:inherit;opacity:.8}
+.desp-l button:disabled{opacity:.45;cursor:default}
+.desp-l button:not(:disabled):hover{outline:2px solid var(--a2)}
+.desp .av{flex:none}
+.app[data-skin=arcade] .desp-b,.app[data-skin=arcade] .desp-l{border:2px solid #000;box-shadow:3px 3px 0 #000}
+.syncrow .libro{flex:none;display:flex;align-items:center;gap:4px;min-height:30px;padding:0 8px;margin-block:2px;background:#231a33;color:#fff6e0;border:2px solid #000;border-radius:5px;box-shadow:inset 1px 1px 0 #6b5a98;font:400 8px "Press Start 2P",monospace;cursor:pointer}
+.syncrow .libro span{font-size:15px;line-height:1}
+
+/* ---------- ficha de carta ---------- */
+.ficha{position:fixed;inset:0;z-index:60;max-width:560px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg);color:var(--ink)}
+.ficha-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:var(--bw) solid var(--line);background:var(--panel)}
+.ficha-h b{flex:1;font-family:var(--disp);font-size:calc(1.1em*var(--dsz));overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ficha-c{flex:1;overflow-y:auto;padding:12px 12px 40px;display:flex;flex-direction:column;gap:10px}
+.ficha-img{display:block;width:min(80vw,330px);margin:0 auto;border-radius:14px;box-shadow:0 0 0 3px #000,6px 6px 0 #000;transition:transform .25s}
+.ficha-img.atras{animation:ficha-giro .3s}
+@keyframes ficha-giro{from{transform:rotateY(90deg)}to{transform:none}}
+.ficha .sec{margin:8px 0 0}
+.fo-cara+.fo-cara{margin-top:10px;padding-top:10px;border-top:1px dashed var(--mute)}
+.fo-cara p{margin:6px 0 0;line-height:1.3}
+.fo-cara small{display:block}
+.fo-rel{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.fo-rel button{flex:0 0 96px;display:flex;flex-direction:column;gap:4px;align-items:center;padding:0;font:inherit;background:none;color:var(--ink);border:0;cursor:pointer}
+.fo-rel img{width:96px;border-radius:6px;box-shadow:0 0 0 2px #000}
+.fo-rel small{font-size:.78em;line-height:1.1;text-align:center}
+.fo-es,.fo-ayuda{font-size:.95em}
+.mazm{display:flex;flex-direction:column;gap:8px}
+.mazm-t{margin:0}
+.mazm p{margin:0}
+.mazm-fila{display:flex;gap:6px;justify-content:center}
+.sala{flex:1 1 0;max-width:50%;min-height:64px;display:flex;flex-direction:column;gap:3px;padding:6px;font:inherit;font-size:.85em;text-align:left;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer;opacity:.7}
+.sala b{font-size:1.05em;line-height:1.1}
+.sala small{color:var(--mute);line-height:1.15}
+.sala.sig{opacity:1;outline:3px dashed var(--a2);outline-offset:1px}
+.sala.en{opacity:1;background:var(--a1);color:var(--bg)}
+.sala.en small{color:inherit}
+.rul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.rul li{padding:8px 10px;background:var(--panel);border-left:4px solid var(--a3);border-radius:var(--r)}
+.rul p{margin:4px 0 0;line-height:1.3}

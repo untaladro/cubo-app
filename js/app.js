@@ -3,6 +3,7 @@ import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscri
 import * as L from './logic.js';
 import { libre } from './libre.js';
 import * as DD from './daditos.js';
+import * as FI from './fichas.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
 import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound } from './ui.js';
@@ -315,6 +316,96 @@ const cardImg = (id, size = 'small') => `https://cards.scryfall.io/${size}/front
 const cubeCache = {};
 const loadJson = u => (cubeCache[u] ||= fetch(u).then(r => { if (!r.ok) throw new Error('No se pudo cargar ' + u); return r.json(); }));
 
+// ---------- desplegable con la estética del tema (en vez del <select> del sistema) ----------
+// Se cierra tocando afuera, con Escape o con el botón de atrás del celu.
+function Desplegable({ label, value, options, onChange, placeholder = 'Elegí…', cls = '' }) {
+  const [open, setOpen] = useState(false), ref = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const fuera = e => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    const tecla = e => { if (e.key === 'Escape') setOpen(false); };
+    const atras = () => setOpen(false);
+    history.pushState({ desp: 1 }, ''); addEventListener('popstate', atras);
+    document.addEventListener('pointerdown', fuera); document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('pointerdown', fuera); document.removeEventListener('keydown', tecla); removeEventListener('popstate', atras); if (history.state?.desp) history.back(); };
+  }, [open]);
+  const cur = options.find(o => o.v === value);
+  return html`<div class=${'desp ' + cls + (open ? ' open' : '')} ref=${ref}>
+    <button type="button" class="desp-b" aria-haspopup="listbox" aria-expanded=${open} aria-label=${label} onClick=${() => setOpen(!open)}>
+      ${cur ? html`<span class="desp-v">${cur.av && html`<${Av} m=${cur.av} />`}<b>${cur.l}</b></span>` : html`<span class="desp-v mute">${placeholder}</span>`}<i aria-hidden="true">▾</i></button>
+    ${open && html`<ul class="desp-l" role="listbox" aria-label=${label}>${options.map(o => html`<li role="option" aria-selected=${o.v === value}>
+      <button type="button" disabled=${o.off} onClick=${() => { onChange(o.v); setOpen(false); play('tick'); }}>${o.av && html`<${Av} m=${o.av} />`}<span><b>${o.l}</b>${o.sub && html`<small>${o.sub}</small>`}</span></button></li>`)}</ul>`}
+  </div>`;
+}
+
+// ---------- ficha de carta: todo oficial (Scryfall), nada escrito a mano ----------
+const imgCara = (id, atras, size = 'normal') => `https://cards.scryfall.io/${size}/${atras ? 'back' : 'front'}/${id[0]}/${id[1]}/${id}.jpg`;
+const Oracle = ({ caras, nombre }) => html`${caras.map(f => html`<div class="fo-cara">${(nombre || caras.length > 1) && html`<b>${f.n}</b>`}<small class="mute">${f.t}${f.m ? ' · ' + f.m : ''}</small>
+  ${f.o.split('\n').map(l => html`<p>${l}</p>`)}</div>`)}`;
+
+function Mazmorra({ d }) {
+  const k = 'cubo-mazmorra:' + d.n, ss = FI.salas(d.f[0].o);
+  const [en, setEn] = useState(pref.get(k, ''));
+  const marcar = n => { setEn(n); pref.set(k, n); play('tick'); };
+  const actual = ss.find(s => s.n === en), sig = new Set(actual ? actual.sig : [ss[0]?.n]);
+  const niveles = [...new Set(ss.map(s => s.nivel))].map(n => ss.filter(s => s.nivel === n));
+  const otra = d.f[1]; // Undercity // The Initiative: la otra cara explica la iniciativa
+  return html`<div class="mazm">
+    <p class="mazm-t"><b>${d.f[0].n}</b> <a class="mute" href=${d.u} target="_blank" rel="noopener">Scryfall ↗</a></p>
+    ${otra && html`<div class="card fo-ayuda"><${Oracle} caras=${[otra]} nombre /></div>`}
+    ${d.f[0].o.split('\n').filter(l => !/ — /.test(l)).map(l => html`<p class="mute">${l}</p>`)}
+    <p class="hint">${actual ? `Estás en ${actual.n}. ${actual.sig.length ? 'Las que siguen están marcadas.' : 'Es la última sala: la mazmorra se completa.'}` : 'Tocá la sala en la que estás (queda guardado en este celu).'}</p>
+    ${niveles.map(fila => html`<div class="mazm-fila">${fila.map(s => html`<button class=${'sala' + (s.n === en ? ' en' : '') + (sig.has(s.n) ? ' sig' : '')} aria-pressed=${s.n === en} onClick=${() => marcar(s.n)}>
+      <b>${s.n}</b><small>${s.t}</small></button>`)}</div>`)}
+    ${en && html`<button class="btn ghost small" onClick=${() => marcar('')}>Empezar de nuevo</button>`}
+  </div>`;
+}
+
+function Rulings({ id }) {
+  const [r, setR] = useState(null), [err, setErr] = useState(null);
+  useEffect(() => { let ok = true; setR(null); setErr(null); FI.rulings(id).then(x => ok && setR(x)).catch(e => ok && setErr(e.message)); return () => { ok = false; }; }, [id]);
+  if (err) return html`<p class="hint">No se pudieron traer (¿sin internet?). Probá de nuevo en un rato.</p>`;
+  if (!r) return html`<p class="hint">Trayendo rulings…</p>`;
+  if (!r.length) return html`<p class="hint">Esta carta no tiene rulings oficiales.</p>`;
+  return html`<ul class="rul">${r.map(x => html`<li><small class="mute">${x.d}${x.s === 'wotc' ? ' · Wizards' : ' · Scryfall'}</small><p>${x.c}</p></li>`)}</ul>`;
+}
+
+function TextoEs({ n }) {
+  const [t, setT] = useState(undefined), [cargando, setC] = useState(false);
+  const traer = () => { setC(true); FI.textoEs(n).then(setT).catch(() => setT(false)).finally(() => setC(false)); };
+  if (t === undefined) return html`<button class="btn ghost small" disabled=${cargando} onClick=${traer}>${cargando ? 'Buscando…' : 'Ver texto impreso en castellano'}</button>`;
+  if (!t) return html`<p class="hint">${t === null ? 'No hay impresión en castellano con texto.' : 'No se pudo traer (¿sin internet?).'}</p>`;
+  return html`<div class="card fo-es"><small class="mute">Impreso en ${t.set}. Puede estar desactualizado: el que vale es el texto Oracle.</small><${Oracle} caras=${t.caras} /></div>`;
+}
+
+function Ficha({ id, nombre, ficha, ayudas, onClose }) {
+  const [atras, setAtras] = useState(false), [sub, setSub] = useState(null), subR = useRef(null);
+  subR.current = sub;
+  useEffect(() => { setAtras(false); }, [id]);
+  useEffect(() => {
+    // Con una sub-ficha abierta, el "atrás" del celu cierra sólo la de arriba.
+    history.pushState({ ficha: 1 }, ''); const atrasF = () => { if (!subR.current) onClose(); }; addEventListener('popstate', atrasF);
+    return () => { removeEventListener('popstate', atrasF); if (history.state?.ficha) history.back(); };
+  }, []);
+  const rel = (ficha?.r || []).map(r => [r, ayudas?.[r]]).filter(([, a]) => a && !/Dungeon/.test(a.f[0].t));
+  const mazs = FI.mazmorrasDe(ficha, ayudas);
+  if (sub) return html`<${Ficha} id=${sub} nombre=${ayudas[sub].n} ficha=${{ ...ayudas[sub], k: [], r: [] }} ayudas=${ayudas} onClose=${() => setSub(null)} />`;
+  return html`<div class="ficha" role="dialog" aria-label=${'Carta ' + nombre}>
+    <div class="ficha-h"><b>${nombre}</b><button class="btn ghost small" onClick=${onClose} aria-label="Cerrar">✕</button></div>
+    <div class="ficha-c">
+      <img class=${'ficha-img' + (atras ? ' atras' : '')} src=${imgCara(id, atras)} alt=${nombre} />
+      ${ficha?.d && html`<button class="btn ghost" onClick=${() => { setAtras(!atras); play('up'); }}>↻ ${atras ? 'Ver el frente' : 'Ver el dorso'}</button>`}
+      ${!ficha ? html`<p class="hint">Cargando la ficha…</p>` : html`
+        <h4 class="sec">Texto oficial (Oracle)</h4><div class="card"><${Oracle} caras=${ficha.f} /></div>
+        <${TextoEs} n=${nombre} />
+        ${rel.length > 0 && html`<h4 class="sec">Fichas y cartas relacionadas</h4><div class="fo-rel">${rel.map(([r, a]) => html`<button onClick=${() => setSub(r)} aria-label=${'Ver ' + a.n}>
+          <img src=${imgCara(r, false, 'small')} alt="" loading="lazy" /><small>${a.n}</small></button>`)}</div>`}
+        ${mazs.length > 0 && html`<h4 class="sec">${mazs.length > 1 ? 'Mazmorras' : 'Mazmorra'}</h4>${mazs.map(d => html`<${Mazmorra} d=${d} />`)}`}
+        <h4 class="sec">Rulings oficiales <small class="mute">(en inglés)</small></h4><${Rulings} id=${id} />
+        <p class="hint">Fuente: <a href=${ficha.u} target="_blank" rel="noopener">Scryfall ↗</a>. Cada ruling dice si es de Wizards (Gatherer) o una nota de Scryfall.</p>`}
+    </div></div>`;
+}
+
 function PoolTab({ S, arg }) {
   const [idx, setIdx] = useState(null);
   const [cube, setCube] = useState(null);
@@ -325,6 +416,12 @@ function PoolTab({ S, arg }) {
   const setMode = m => { pref.set('cubo-poolmode', m); setModeS(m); play('tick'); };
   const sel = arg || pref.get('cubo-cartas', 'mtgo-vintage');
   useEffect(() => { loadJson('data/cubos/index.json').then(setIdx).catch(e => toast(e.message, true)); }, []);
+  const [fichas, setFichas] = useState(null), [ayudas, setAyudas] = useState(null), buscar = useRef(null);
+  useEffect(() => { loadJson('data/fichas/ayudas.json').then(setAyudas).catch(() => {}); }, []);
+  useEffect(() => { setFichas(null); loadJson(`data/fichas/${sel}.json`).then(setFichas).catch(() => {}); }, [sel]);
+  // Desde la partida (📖): directo al buscador.
+  useEffect(() => { if (sessionStorage.getItem('cubo-buscar')) { sessionStorage.removeItem('cubo-buscar'); setMode('ver'); setTimeout(() => { buscar.current?.focus(); buscar.current?.scrollIntoView({ block: 'center' }); }, 300); } }, []);
+  const textos = useMemo(() => fichas && ayudas ? new Map((cube?.cards || []).map(c => [c.i, FI.textoBusqueda(fichas[c.i], ayudas)])) : null, [fichas, ayudas, cube]);
   useEffect(() => { setCube(null); setCat(''); setQ(''); pref.set('cubo-cartas', sel); loadJson(`data/cubos/${sel}.json`).then(setCube).catch(e => toast(e.message, true)); }, [sel]);
   // Mazo: se guarda en el servidor (uno por persona y por lista), con un respiro para no escribir en cada toque.
   const saved = (S.decks || []).find(d => d.member_id === S.me.id && d.cube === sel);
@@ -346,9 +443,9 @@ function PoolTab({ S, arg }) {
   const cards = useMemo(() => {
     if (!cube) return [];
     const t = q.trim().toLowerCase();
-    return cube.cards.filter(c => (!cat || c.k === cat) && (!t || c.n.toLowerCase().includes(t) || (c.t || '').toLowerCase().includes(t)))
+    return cube.cards.filter(c => (!cat || c.k === cat) && (!t || FI.coincide(textos?.get(c.i) || (c.n + ' ' + (c.t || '')).toLowerCase(), t)))
       .sort((a, b) => (a.v - b.v) || a.n.localeCompare(b.n));
-  }, [cube, cat, q]);
+  }, [cube, cat, q, textos]);
   const p9 = cube ? POWER9.map(n => cube.cards.find(c => c.n === n)).filter(Boolean) : [];
   const counts = cube ? Object.fromEntries(CATS.map(([k]) => [k, cube.cards.filter(c => c.k === k).length])) : {};
   const building = mode === 'mazo';
@@ -362,8 +459,8 @@ function PoolTab({ S, arg }) {
   return html`<${Bar} title="Pool" sub=${cube ? cube.name : 'Colecciones'} />
     <div class="body">
       <div class="seg2 poolmode"><button aria-pressed=${!building} onClick=${() => setMode('ver')}><b>Ver el cubo</b></button><button aria-pressed=${building} onClick=${() => setMode('mazo')}><b>Mi mazo${total ? ' ' + total : ''}</b></button></div>
-      <div class="chips scroll">${(idx || []).map(x => html`<a class=${'chip ' + (x.id === sel ? 'on' : '')} href=${'#pool/' + x.id}>${x.name}</a>`)}
-        ${['Cubo Original', 'Cuchori', 'Cubreas'].map(n => html`<span class="chip off" title="Todavía sin lista">${n}</span>`)}</div>
+      <${Desplegable} label="Cubo" cls="cubosel" value=${sel} onChange=${v => { location.hash = 'pool/' + v; }}
+        options=${[...(idx || []).map(x => ({ v: x.id, l: x.name, sub: `${x.count} cartas · ${x.desc}` })), ...['Cubo Original', 'Cuchori', 'Cubreas'].map(n => ({ v: 'x-' + n, l: n, sub: 'Todavía sin lista', off: true }))]} />
       ${!cube ? html`<p class="lbl">Cargando cartas…</p>` : html`
         ${building ? html`<div class="deckbox">
           <div class="dhead"><p class="dcount"><b class=${total === 40 ? 'ok' : total > 40 ? 'over' : ''}>${total}</b>/40</p><p class="mute">${picked.length} hechizos y tierras del cubo + ${nLands} básicas</p>
@@ -381,13 +478,13 @@ function PoolTab({ S, arg }) {
         ${!building && p9.length > 0 && !cat && !q && html`<div class="p9"><p class="p9t">POWER ${p9.length}</p><div class="p9r">${p9.map(c => html`${card(c)}`)}</div></div>`}
         <div class="cfil">
           <div class="pips"><button aria-pressed=${!cat} onClick=${() => setCat('')}>Todas</button>${CATS.filter(([k]) => counts[k]).map(([k, l, col]) => html`<button aria-pressed=${cat === k} onClick=${() => setCat(cat === k ? '' : k)} title=${l} aria-label=${l}><i style=${'background:' + col}></i>${counts[k]}</button>`)}</div>
-          <input type="search" placeholder="Buscar carta o tipo (ej: Mox, Planeswalker)" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Buscar carta" />
+          <input type="search" ref=${buscar} placeholder="Carta, tipo, texto o mecánica (ej: iniciativa, monarca)" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Buscar carta" />
         </div>
         ${CATS.filter(([k]) => cards.some(c => c.k === k)).map(([k, l, col]) => html`<h3 class="sec csec"><i style=${'background:' + col}></i>${l} · ${cards.filter(c => c.k === k).length}</h3>
           <div class="mgrid">${cards.filter(c => c.k === k).map(c => html`${card(c)}`)}</div>`)}
         ${cards.length === 0 && html`<p class="hint">No hay cartas con ese filtro.</p>`}`}
     </div>
-    ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${cardImg(zoom.i, 'normal')} alt=${zoom.n} /><p><b>${zoom.n}</b></p><p class="mute">${zoom.t} · ${zoom.r || ''}</p><p class="mute">Tocá para cerrar</p></div>`}`;
+    ${zoom && html`<${Ficha} id=${zoom.i} nombre=${zoom.n} ficha=${fichas?.[zoom.i]} ayudas=${ayudas} onClose=${() => setZoom(null)} />`}`;
 }
 
 // Costo de maná con circulitos de color: "{2}{U}{R/G}".
@@ -1007,7 +1104,7 @@ function FreeMatches({ S }) {
     ${live.map(m => html`<div class="frow"><a class="aslink" href=${'#partida/' + m.id}><b>${S.name(m.p1)} vs ${S.name(m.p2)}</b><small>en juego ▶</small></a>
       ${html`<button class="del" aria-label="Terminar partida" onClick=${() => drop(m)}>✕</button>`}</div>`)}
     <form class="freeq" onSubmit=${start}>
-      <select aria-label="Jugador 2" value=${p2} ref=${sv(p2)} onChange=${e => setP2(e.target.value)}><option value="">Contra…</option>${people.map(m => html`<option value=${m.id}>${m.nick}</option>`)}</select>
+      <${Desplegable} label="Jugador 2" placeholder="Contra…" value=${p2} onChange=${setP2} options=${people.map(m => ({ v: m.id, l: m.nick, av: m }))} />
       <button class="btn" type="submit">▶ Jugar</button>
     </form>
     <p class="hint">Contador de vidas y veneno compartido: cada uno lo ve en su celu, aunque jueguen a distancia. No suma para nada y no se guarda en ningún lado.</p>
@@ -1411,6 +1508,7 @@ function Live({ S, m, c }) {
           : html`<button class="tool ok" onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado"><b>${games[0]}-${games[1]}</b><small>CARGAR</small></button>`}
       </div>
       <div class="syncrow"><span class=${'dot ' + (sync === false || queued > 3 ? 'off' : '')}>${queued > 3 ? `${queued} POR MANDAR` : sync === false ? 'SIN SEÑAL' : 'EN VIVO'}</span>
+        <button class="libro" onClick=${() => { sessionStorage.setItem('cubo-buscar', '1'); location.hash = 'pool'; }} aria-label="Buscar una carta y sus reglas"><span aria-hidden="true">📖</span> REGLAS</button>
         <span class=${'ev ' + (evAlert ? 'alert' : '')} aria-live="polite">${evTxt ? `${ev.by === me ? 'Vos' : S.name(ev.by)}: ${evTxt}` : vista === 'mesa' ? 'Un celu en el medio' : 'Cada uno ve lo mismo en su celu'}</span></div>
       ${side(low, false)}
     </div>`;

@@ -87,7 +87,26 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button[aria-label="Una Montaña más"]'); await p.waitForTimeout(900);
       const d = await p.evaluate(() => window.__fakeDb().t.decks[0]);
       if (!d || d.cards.length !== 3 || d.lands.R !== 1) throw new Error('mazo no guardado: ' + JSON.stringify(d));
-      await shot('04d-mazo'); await p.click('.tabs a:has-text("iasejuega")');
+      await shot('04d-mazo');
+    });
+    await step('ficha', async () => {
+      await p.route('**/api.scryfall.com/cards/*/rulings', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ data: [{ source: 'wotc', published_at: '2024-02-02', comment: 'Ruling de prueba.' }] }) }));
+      await p.click('button:has-text("Ver el cubo")').catch(() => {});
+      await p.click('button[aria-label="Cubo"]'); await p.waitForSelector('.desp-l'); await shot('04f-cubos');
+      await p.click('.desp-l button:has-text("wtwlf")'); await p.waitForFunction(() => location.hash === '#pool/wtwlf123');
+      await p.fill('input[aria-label="Buscar carta"]', 'iniciativa'); await p.waitForTimeout(400);
+      if ((await p.$$('.mgrid .mcard')).length < 3) throw new Error('buscar "iniciativa" no encontró cartas');
+      await p.fill('input[aria-label="Buscar carta"]', 'white plume'); await p.waitForTimeout(300);
+      await p.click('.mgrid .mcard >> nth=0'); await p.waitForSelector('.ficha .mazm', { timeout: 5000 });
+      if ((await p.$$('.ficha .sala')).length !== 9) throw new Error('la Undercity debería tener 9 salas');
+      await p.click('.sala:has-text("Secret Entrance")'); if ((await p.$$('.sala.sig')).length !== 2) throw new Error('después de la entrada siguen 2 salas');
+      await p.waitForSelector('.rul li:has-text("Ruling de prueba")', { timeout: 4000 }); await shot('04g-ficha');
+      await p.evaluate(() => document.querySelector('.ficha .mazm').scrollIntoView()); await shot('04h-mazmorra');
+      await p.goBack(); await p.waitForSelector('.ficha', { state: 'detached', timeout: 3000 });
+      if (!(await p.evaluate(() => location.hash)).startsWith('#pool')) throw new Error('atrás no debería salir del Cubo');
+      await p.fill('input[aria-label="Buscar carta"]', 'fable of the mirror'); await p.waitForTimeout(300);
+      const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button:has-text("Ver el dorso")'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h button[aria-label="Cerrar"]'); }
+      await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a:has-text("iasejuega")');
     });
     let badPin = false;
     const signAll = async () => {
@@ -136,6 +155,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.ctl button[aria-label^="Cambiar a cada uno"]'); await p.waitForSelector('.pside.opp');
       await p.click('.ctl button[aria-label="Tirar d20"]'); await p.waitForSelector('.roll3d.done', { timeout: 6000 }); await shot('07-dado');
       await p.click('.rbar button[aria-label="Cerrar"]'); await p.waitForTimeout(300); await shot('08-partida');
+      await p.click('.syncrow button[aria-label="Buscar una carta y sus reglas"]'); await p.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Buscar carta', null, { timeout: 3000 });
+      await p.goBack(); await p.waitForSelector('.ctl', { timeout: 3000 });
       await p.click('.tabs a:has-text("Partida")'); await p.waitForTimeout(250);
       for (let r = 1; r <= 3; r++) {
         await scoreRound(() => 0);
@@ -252,7 +273,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('14d-partida');
       await p.click('.free button:text-is("▶ Jugar")'); await p.waitForSelector('.toast:has-text("contra quién")', { timeout: 2000 });
       const p2 = await ctx.newPage(); await p2.goto('http://localhost:8765/#torneo'); await p2.waitForSelector('.tabs'); await p2.waitForTimeout(300); // otro celu
-      await p.selectOption('select[aria-label="Jugador 2"]', { label: 'Manu' }); await p.click('.free button:text-is("▶ Jugar")');
+      await p.click('button[aria-label="Jugador 2"]'); await shot('14z-contra'); await p.click('.desp-l button:has-text("Manu")'); await p.click('.free button:text-is("▶ Jugar")');
       await p.waitForTimeout(700); await closeOverlay();
       await p.waitForSelector('.pside', { timeout: 4000 }); await p.click('.pside:not(.opp) .lb >> nth=0'); await p.waitForTimeout(300); await shot('15a-libre');
       // El otro celu la ve por el canal en vivo (sin pasar por la base) con la vida ya restada.

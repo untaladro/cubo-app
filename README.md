@@ -33,11 +33,15 @@ Sin build: módulos ES, Preact + htm y supabase-js vendorizados en `vendor/`.
 
 ```
 python3 -m http.server 8765        # servir la raíz
+node tests/version.test.mjs        # antes de publicar: ¿subió el número de versión?
 node tests/logic.test.mjs          # pairings, posiciones, copa
 node tests/e2e.cjs /tmp/capturas   # flujo completo con un Supabase falso (Playwright)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)
 ```
+
+**Versiones.** El número está en `js/app.js` (`VERSION`) y en `version.json`, junto con una línea que dice qué trae: es lo que muestra el cartel de versión nueva.
+El tercer número sube con arreglos y el segundo con cosas nuevas; la 1.0.0 queda para cuando esté bien probada entre varios. Los cambios chicos se juntan en una misma versión.
 
 | Carpeta | Qué hay |
 | --- | --- |

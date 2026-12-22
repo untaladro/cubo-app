@@ -19,7 +19,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   { const d = new Date(); d.setHours(17, 0, 0, 0); await p.clock.setFixedTime(process.env.NOW ? new Date(process.env.NOW) : d); }
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/version\.json$/.test(m.location().url) && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.TEMA) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
@@ -366,10 +366,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('15b-deudas-viejas');
       await p.click('.olddebts .xf.me:has-text("14/3") .xpay'); await p.click('.olddebts button:text-is("Sí, pagado")'); await p.waitForTimeout(300);
       if ((await p.locator('.olddebts .xf:has-text("14/3")').count()) !== 1) throw new Error('la deuda vieja pagada no se fue');
-      // Versión nueva publicada: al volver a la pestaña aparece el cartel para actualizar.
-      await p.route('**/js/app.js', r => r.request().method() === 'HEAD' ? r.fulfill({ status: 200, headers: { etag: '"nueva"' }, body: '' }) : r.continue());
-      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-      await p.waitForSelector('.newver', { timeout: 4000 }); await shot('15c-version-nueva'); await p.unroute('**/js/app.js');
+      // Versión nueva: el cartel sale solo si el número publicado es más alto (ni con otra firma, ni con una más vieja, ni con un error).
+      const V = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version, [v1, v2, v3] = V.split('.').map(Number);
+      const publicada = async r => { await p.unroute('**/version.json'); await p.route('**/version.json', x => x.fulfill({ contentType: 'application/json', ...r })); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(350); return p.$('.newver'); };
+      const con = version => ({ body: JSON.stringify({ version, trae: 'cartelitos sin cortes' }) });
+      if (await p.$('.newver')) throw new Error('cartel de versión nueva sin que haya una');
+      for (const [caso, r] of [['otra firma', { ...con(V), headers: { etag: '"otra"' } }], ['una más vieja', con('0.8.99')], ['un error del servidor', { status: 404, body: 'x' }], ['una página que no es', { body: '<html>' }]])
+        if (await publicada(r)) throw new Error('cartel de versión nueva con ' + caso);
+      for (const n of [`${v1}.${v2}.${v3 + 1}`, `${v1}.${v2}.${v3 + 10}`, `${v1}.${v2 + 1}.0`, `${v1 + 1}.0.0`]) if (!await publicada(con(n))) throw new Error('faltó el cartel de la ' + n);
+      if (!(await p.textContent('.newver')).includes(`Versión ${v1 + 1}.0.0: cartelitos sin cortes`)) throw new Error('cartel: ' + await p.textContent('.newver'));
+      await p.waitForSelector('.toast', { state: 'detached', timeout: 5000 }); await shot('15c-version-nueva'); if (await publicada(con(V))) throw new Error('el cartel quedó pegado'); await p.unroute('**/version.json');
+      await p.goto('http://localhost:8765/#ajustes'); await p.waitForSelector(`.vers:has-text("Versión ${V}")`); await p.locator('.vers').scrollIntoViewIfNeeded(); await shot('15d-ajustes-version');
       await p.setViewportSize({ width: 1280, height: 800 }); await p.goto('http://localhost:8765/#historial'); await p.waitForTimeout(500); await shot('15-desktop');
     });
     await step('tema-ia', async () => {

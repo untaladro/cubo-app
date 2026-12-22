@@ -46,15 +46,22 @@ const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
 // Estado del canal de tiempo real, para el indicador "EN VIVO".
 const syncState = { ok: null, was: null, subs: new Set() };
-// Aviso de versión nueva: compara la firma (ETag) de los archivos de la app con la que había al abrir.
-// Se revisa al volver a la pestaña y cada 15 minutos; si cambió, aparece el cartel para recargar.
-const APP_FILES = ['js/app.js', 'js/db.js', 'js/logic.js', 'js/libre.js', 'css/app.css', 'index.html'];
-const sig = () => Promise.all(APP_FILES.map(f => fetch(f, { method: 'HEAD', cache: 'no-store' }).then(r => r.ok ? (r.headers.get('etag') || r.headers.get('last-modified') || '') : '').catch(() => null)))
-  .then(xs => xs.includes(null) ? null : xs.join('|'));
+// Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
+// 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
+const VERSION = '0.9.0';
+const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
+// Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
+// (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
 function useNewVersion() {
-  const [nv, setNv] = useState(false), base = useRef(null);
+  const [nv, setNv] = useState(null);
   useEffect(() => {
-    const check = async () => { if (document.visibilityState !== 'visible') return; const s = await sig(); if (!s) return; if (base.current == null) base.current = s; else if (s !== base.current) setNv(true); };
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const r = await fetch('version.json', { cache: 'no-store' }), n = r.ok && await r.json();
+        if (n && /^\d+\.\d+\.\d+$/.test(n.version)) setNv(masNueva(n.version, VERSION) ? n : null);
+      } catch {} // sin señal o respuesta rara: no se avisa nada
+    };
     check(); const id = setInterval(check, 15 * 60e3); document.addEventListener('visibilitychange', check);
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', check); };
   }, []);
@@ -214,7 +221,7 @@ function App() {
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
   const newVer = useNewVersion();
-  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${corte != null && html`<div class="sincon" role="status"><span>Sin conexión · ves lo de ${horaDe(corte)}</span><button onClick=${() => reloadAll()}>Reintentar</button></div>`}${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status" onClick=${() => setToast(null)}>${t.msg}</div>`}</div>`;
+  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${corte != null && html`<div class="sincon" role="status"><span>Sin conexión · ves lo de ${horaDe(corte)}</span><button onClick=${() => reloadAll()}>Reintentar</button></div>`}${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Versión ${newVer.version}${newVer.trae ? ': ' + newVer.trae : ''} · <u>tocá para actualizar</u></button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status" onClick=${() => setToast(null)}>${t.msg}</div>`}</div>`;
 
   if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p><${Lento} /></div>`);
   if (!session) return shell(html`<${Login} />`);
@@ -1958,6 +1965,7 @@ function AjustesTab({ S, mode, setMode }) {
       </div>
       <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>
       <button class="btn ghost" onClick=${logout}>Salir</button>
+      <p class="hint vers">Versión ${VERSION}</p>
     </div>`;
 }
 

@@ -66,6 +66,12 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
       ok((await p.evaluate(() => window.__fakeDb().t.drafts.length)) === 0, 'arrancó un draft desde una copia vieja');
       await corte(p, null); await p.click('.sincon button'); await p.waitForFunction(() => window.__fakeDb().t.drafts.length === 1, null, { timeout: 9000 });
     },
+    async 'un cambio que llega mientras se relee todo no se pierde'() {
+      const p = await celu(); await p.waitForTimeout(600); await corte(p, '1200');
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300);
+      await p.evaluate(() => window.supabase.createClient().from('venues').insert({ name: 'Sede nueva' }).select()); await p.waitForTimeout(2600);
+      ok(await p.evaluate(() => JSON.parse(localStorage.getItem('cubo-copia')).d.venues.some(v => v.name === 'Sede nueva')), 'la lectura vieja pisó el cambio');
+    },
     async 'al salir se borra la copia'() {
       const p = await celu(); await p.evaluate(() => window.supabase.createClient().auth.signOut()); await p.waitForSelector('.plgrid');
       ok((await p.evaluate(() => localStorage.getItem('cubo-copia'))) === null, 'quedó la copia guardada'); await p.reload(); await p.waitForSelector('.plgrid');

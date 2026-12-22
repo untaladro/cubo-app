@@ -1,0 +1,39 @@
+#!/bin/bash
+# Dos celus haciendo lo mismo en el mismo instante: dos sesiones de verdad, la segunda llega con la primera sin terminar.
+# Uso: bash tests/db/carreras.sh "-h CARPETA -p 5498 -U postgres -d cubo"   (lo llama correr.sh)
+q() { psql $C -q -tA -v ON_ERROR_STOP=1 -c "$1" 2>&1; }
+C="$1"; mal=0; dice() { if [ "$2" = "$3" ]; then echo "ok · $1"; else echo "FALLA · $1: esperaba $3 y dio $2"; mal=1; fi; }
+U() { echo "aaaaaaaa-0000-0000-0000-00000000000$1"; }
+q "begin; set local session_replication_role = replica;
+  delete from matches; delete from drafts; delete from signups; delete from cubos;
+  insert into auth.users (id) select ('aaaaaaaa-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 4) g;
+  insert into members (id, user_id, nick, status) select ('aaaaaaaa-0000-0000-0000-00000000000' || g)::uuid, ('aaaaaaaa-0000-0000-0000-00000000000' || g)::uuid, 'Carrera ' || g, 'active' from generate_series(1, 4) g;
+  insert into cubos (id, status, is_test, created_by) values ('$(U 9)', 'open', true, '$(U 1)');
+  insert into signups (cubo_id, member_id) select '$(U 9)', ('aaaaaaaa-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 4) g; commit"
+
+# READY: de los dos últimos, uno solo se entera de que completó la mesa.
+q "begin; set local session_replication_role = replica; update signups set ready_at = now() where member_id in ('$(U 1)', '$(U 2)'); commit"
+listo() { q "begin; select set_config('request.jwt.claim.sub', '$(U $1)', true); select 'listos=' || (marcar_listo('$(U 9)') ->> 'listos'); select pg_sleep(1); commit" | grep listos=; }
+r=$( (listo 3 & sleep .3; listo 4; wait) | grep -c "listos=4"); dice "READY a la vez: lo completa uno solo" "$r" 1
+
+# Sortear: el segundo encuentra la ronda ya sorteada.
+q "begin; set local session_replication_role = replica; update cubos set status = 'playing'; insert into drafts (id, cubo_id, n, rounds, pairing_mode, seats, current_round) select '$(U 8)', '$(U 9)', 1, 2, 'random', array_agg(member_id), 1 from signups; commit"
+sortea() { q "begin; insert into matches (cubo_id, draft_id, round, p1, p2) values ('$(U 9)', '$(U 8)', 1, '$(U $1)', '$(U $2)'), ('$(U 9)', '$(U 8)', 1, '$(U $3)', '$(U $4)'); select pg_sleep(1); commit"; }
+(sortea 1 2 3 4 & sleep .3; sortea 1 3 2 4; wait) >/dev/null; dice "sortear a la vez: no se duplican los cruces" "$(q 'select count(*) from matches')" 2
+
+# La final: igual.
+final() { q "begin; insert into matches (cubo_id, round, is_final, p1, p2) values ('$(U 9)', 0, true, '$(U 1)', '$(U 2)'); select pg_sleep(1); commit"; }
+(final & sleep .3; final; wait) >/dev/null; dice "armar la final a la vez: queda una" "$(q 'select count(*) from matches where is_final')" 1
+
+# La ronda siguiente no se sortea si falta una partida, ni se firma un resultado que cambió.
+como="select set_config('request.jwt.claim.sub', '$(U 1)', true)"
+r=$(q "begin; $como; select next_round('$(U 8)', 1); commit" | grep -c "Falta jugar o firmar"); dice "no se sortea con partidas sin terminar" "$r" 1
+q "begin; set local session_replication_role = replica; update matches set g1 = 2, g2 = 1, p2_ok = true where not is_final; commit"
+M=$(q "select id from matches where not is_final and p1 = '$(U 1)'")
+r=$(q "begin; $como; select p1_ok from sign_match('$M', p_g1 => 2, p_g2 => 0); commit" | grep -c "El resultado cambió a 2-1"); dice "no se firma un resultado que cambió" "$r" 1
+r=$(q "begin; $como; select 'firma=' || p1_ok from sign_match('$M', p_g1 => 2, p_g2 => 1); commit" | grep -c "firma=true"); dice "el que se ve, sí" "$r" 1
+r=$(q "begin; $como; select 'firma=' || p1_ok from sign_match('$M'); commit" | grep -c "firma=true"); dice "la app vieja (sin mandar el resultado) sigue firmando" "$r" 1
+
+# Deshacer el arranque borra los READY.
+q "begin; $como; select reset_cubo('$(U 9)'); commit" >/dev/null; dice "deshacer el arranque borra los READY" "$(q 'select count(*) from signups where ready_at is not null')" 0
+exit $mal

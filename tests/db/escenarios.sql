@@ -186,6 +186,7 @@ reset role; select set_config('cubo.auto','1',false) x \g /dev/null
 update cubos set status='playing', created_by=(select id from members where nick='Taladro') where title='trampa';
 insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title='trampa' and m.nick in ('Taladro','Raka') on conflict do nothing;
 insert into drafts (cubo_id, n, current_round, seats) select id, 1, 1, array[(select id from members where nick='Chori'), (select id from members where nick='Taladro'), (select id from members where nick='Raka')] from cubos where title='trampa';
+insert into matches (cubo_id, draft_id, round, p1, p2, g1, g2, p1_ok, p2_ok) select c.id, d.id, 1, (select id from members where nick='Raka'), (select id from members where nick='Taladro'), 2, 0, true, true from cubos c join drafts d on d.cubo_id=c.id where c.title='trampa';
 select set_config('cubo.auto','',false) x \g /dev/null
 set role authenticated; select as_user(5);
 select next_round((select id from drafts where cubo_id=(select id from cubos where title='trampa')), 1);

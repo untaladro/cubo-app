@@ -65,8 +65,10 @@ export async function loadTable(t) {
 
 // Avisa qué tabla cambió; la app la vuelve a leer (los datos son pocos).
 // onStatus recibe true/false según el canal esté conectado.
-export function subscribe(onChange, onStatus = () => {}) {
+// onListo: el canal recién ahora manda los cambios de la base (tarda un poco más que en conectarse).
+export function subscribe(onChange, onStatus = () => {}, onListo = () => {}) {
   const ch = sb.channel('db');
+  ch.on('system', {}, p => { if (p?.extension === 'postgres_changes' && p.status === 'ok') onListo(); });
   for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
@@ -116,10 +118,10 @@ export const api = {
   liveAddQuiet: (match, key, delta) => q(sb.rpc('live_add', { p_match: match, p_key: key, p_delta: delta })),
   echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),
   // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
-  signWithPin: async (matchId, member, pin) => {
-    const r = await q(sb.rpc('sign_match', { p_match: matchId, p_member: member.id, p_pass: pin }));
+  signWithPin: async (m, member, pin) => {
+    const r = await q(sb.rpc('sign_match', { p_match: m.id, p_member: member.id, p_pass: pin, p_g1: m.g1, p_g2: m.g2 }));
     if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
-    await refetch('matches', matchId);
+    await refetch('matches', m.id);
   },
   async uploadPhoto(cuboId, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';

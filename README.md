@@ -38,6 +38,7 @@ node tests/logic.test.mjs          # pairings, posiciones, copa
 node tests/e2e.cjs /tmp/capturas   # flujo completo con un Supabase falso (Playwright)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)
+bash tests/db/correr.sh              # la base: permisos, reglas y dos celus haciendo lo mismo a la vez (Postgres local)
 ```
 
 **Versiones.** El número está en `js/app.js` (`VERSION`) y en `version.json`, junto con una línea que dice qué trae: es lo que muestra el cartel de versión nueva.

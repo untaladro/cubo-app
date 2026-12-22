@@ -53,7 +53,8 @@
     return {
       select: () => {
         if (corte() === 'no') return err('Failed to fetch');
-        const all = lento().then(() => ({ data: db.t[t].map(r => ({ ...r })), error: null }));
+        const foto = db.t[t].map(r => ({ ...r })); // como la base: contesta lo que había al preguntar, aunque tarde en llegar
+        const all = lento().then(() => ({ data: foto, error: null }));
         all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all;
       },
       insert(rows) {
@@ -130,6 +131,7 @@
     }
     if (fn === 'sign_match') {
       const m = db.t.matches.find(x => x.id === a.p_match); if (!m) return err('No existe esa partida');
+      if (a.p_g1 != null && (a.p_g1 !== m.g1 || a.p_g2 !== m.g2)) return err(`El resultado cambió a ${m.g1}-${m.g2}: miralo antes de firmar`);
       const who = a.p_member || meId(), me = meId();
       if (who !== me) {
         const t = M.find(x => x.id === who), u = db.users.find(x => x.id === t?.user_id);
@@ -143,6 +145,7 @@
     }
     if (fn === 'reset_cubo') {
       const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c || c.status !== 'playing') return err('Ese cubo no está en juego');
+      db.t.signups.filter(s => s.cubo_id === c.id && s.ready_at).forEach(s => { const old = { ...s }; s.ready_at = null; emit('signups', 'UPDATE', { ...s }, old); });
       for (const t of ['matches', 'drafts']) { const gone = db.t[t].filter(r => r.cubo_id === c.id); db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id); gone.forEach(r => emit(t, 'DELETE', {}, r)); }
       const old = { ...c }; c.status = !c.is_test && c.day && c.venue_id ? 'confirmed' : 'open'; save(); emit('cubos', 'UPDATE', { ...c }, old); return res(c.status);
     }

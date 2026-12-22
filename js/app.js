@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.9.1';
+const VERSION = '0.9.2';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -123,6 +123,17 @@ function derive(D, userId) {
   return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, puntaje, players: signups.map(s => s.member_id) };
 }
 
+// Aplica un cambio (llegado en vivo o recién escrito) sobre los datos.
+function aplicar(D, table, p) {
+  if (!D || !D[table]) return D;
+  const keys = KEYS[table] || ['id'];
+  const same = r => keys.every(k => r[k] === (p.old?.[k] ?? p.new?.[k]));
+  const was = D[table].find(same);
+  let rows = D[table].filter(r => !same(r));
+  if (p.eventType !== 'DELETE') rows = [...rows, { ...was, ...p.new }];
+  return { ...D, [table]: rows };
+}
+
 // ---------- app ----------
 function App() {
   const [session, setSession] = useState(undefined);
@@ -147,16 +158,19 @@ function App() {
     if (!session) { setD(null); setCorte(null); return; }
     const uid = session.user.id, c = copia.leer(uid);
     let live = true, hay = !!c, visto = c?.t || 0, pide = 0, otra;
+    // Cambios que llegan mientras se está leyendo todo: la lectura pudo salir antes de que existieran, así que se
+    // aplican encima. Sin esto se perdían (un celu se quedó sin ver su partida y otro sorteó la ronda siguiente).
+    let durante = [];
     if (c) setD({ ...c.d, viejo: true }); // hasta que conteste el servidor, "viejo": nada se dispara solo
     // Si el servidor no contesta en 5 segundos (o falla), se avisa que lo que se ve es lo último guardado y se reintenta.
     const load = async () => {
       const n = ++pide, lento = setTimeout(() => live && n === pide && hay && setCorte(visto), 5000);
-      clearTimeout(otra);
+      clearTimeout(otra); durante = [];
       try {
         if (!await haySesion()) throw new Error('Sin conexión: probá de nuevo en un rato');
         const d = await loadAll();
         if (!live || n !== pide) return;
-        hay = true; visto = Date.now(); setD(d); setCorte(null);
+        hay = true; visto = Date.now(); setD(durante.reduce((x, a) => aplicar(x, ...a), d)); setCorte(null);
       } catch (e) {
         if (!live || n !== pide) return;
         if (hay) setCorte(visto); else toast(e.message, true);
@@ -165,15 +179,7 @@ function App() {
     };
     reloadAll = load;
     load();
-    const apply = (table, p) => setD(prev => {
-      if (!prev || !prev[table]) return prev;
-      const keys = KEYS[table] || ['id'];
-      const same = r => keys.every(k => r[k] === (p.old?.[k] ?? p.new?.[k]));
-      const was = prev[table].find(same);
-      let rows = prev[table].filter(r => !same(r));
-      if (p.eventType !== 'DELETE') rows = [...rows, { ...was, ...p.new }];
-      return { ...prev, [table]: rows };
-    });
+    const apply = (table, p) => { durante.push([table, p]); setD(prev => aplicar(prev, table, p)); };
     onEcho(apply);
     // La señal se cortó con la app abierta: hasta recién lo de la pantalla estaba al día, así que vale la hora de ahora.
     const alDia = () => { if (syncState.ok) visto = Date.now(); };
@@ -184,7 +190,7 @@ function App() {
       if (ok && syncState.was === false) load();
       if (live && !ok && syncState.was) { alDia(); load(); }
       syncState.was = ok; syncState.ok = ok; syncState.subs.forEach(f => f(ok));
-    });
+    }, load); // lo que cambió entre la primera lectura y este momento no llegó por el canal: se relee
     const onVis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVis);
     addEventListener('online', load); addEventListener('offline', seCorto);
@@ -204,7 +210,7 @@ function App() {
     if (meId && S.me.status === 'active') DD.dd.start(sb, meId, by => { toast(`${nameRef.current?.(by) || 'Alguien'} armó una mesa de Daditos`); play('coin'); }); }, [meId]);
   const myStatus = S?.me?.status;
   const wasStatus = useRef(myStatus);
-  useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') loadAll().then(setD); wasStatus.current = myStatus; }, [myStatus]);
+  useEffect(() => { if (wasStatus.current && wasStatus.current !== 'active' && myStatus === 'active') reloadAll(); wasStatus.current = myStatus; }, [myStatus]);
   const [tour, setTour] = useState(() => pref.get('cubo-tour', '') !== 'visto');
   useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
   // Tema: la prueba de este aparato (si hay) o el tema hecho con IA que eligió el grupo.
@@ -715,6 +721,14 @@ const puedeListo = c => c.status === 'confirmed' || (c.is_test && c.status === '
 
 // Arranca un draft con lo elegido en el cubo (modo y rondas). Si dos celus lo intentan a la vez, la base deja uno solo (draft n único).
 let arrancando = false;
+// Otro celu hizo lo mismo un instante antes: no es un error, se muestra lo que ya quedó.
+const siOtroGano = async f => {
+  try { await f(); } catch (e) {
+    if (!/ya estaba cargado|ya está sorteada|ya está armada/i.test(e.message)) throw e;
+    toast('Otro celu lo hizo recién'); await reloadAll();
+  }
+};
+
 async function arrancarDraft(S, c, n = 1) {
   if (arrancando) return; arrancando = true;
   try {
@@ -744,7 +758,7 @@ function Mesa8({ S, c, dia, onJoin }) {
     if (extra.p_listo === false) { play('down'); return; }
     play('coin'); toast(id === me ? '¡Listo!' : S.name(id) + ' está listo');
     // El que completa la mesa arranca el torneo.
-    if (r && r.total >= 2 && r.listos === r.total && sinDraft) { await arrancarDraft(S, c); location.hash = 'torneo'; }
+    if (r && r.total >= 2 && r.listos === r.total && sinDraft) { await siOtroGano(() => arrancarDraft(S, c)); location.hash = 'torneo'; }
   });
   // Por si el que completó la mesa se quedó sin señal: cualquiera anotado lo arranca a los pocos segundos.
   useEffect(() => {
@@ -840,7 +854,7 @@ function CuboView({ S, c, arg }) {
   const resetCubo = run(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); });
   const settingsBox = html`<details class="more cfgbox" open=${cfgOpen} onToggle=${e => setCfgOpen(e.target.open)}><summary id="cfg-h">⚙ Ajustes del cubo</summary>
     <div class="form">
-      ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
+      ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan. Los READY se borran: para arrancar de nuevo, todos lo tocan otra vez.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
       ${day && html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>
         ${venue?.address && html`<p class="hint">📍 ${venue.name}: ${venue.address}</p>`}
         <button class="btn ghost" onClick=${share}>Compartir el cubo</button>`}
@@ -1164,7 +1178,7 @@ function Tourney({ S, c }) {
   const startDraft = run(async () => {
     if (players.length < 2) throw new Error('Faltan jugadores');
     if (notYet || cantStart) throw new Error(notYet || cantStart);
-    await arrancarDraft(S, c, drafts.length + 1);
+    await siOtroGano(() => arrancarDraft(S, c, drafts.length + 1));
   });
   // Draft 1: arranca solo cuando todos marcan READY (ver Mesa8).
   const conListos = !drafts.length && puedeListo(c);
@@ -1177,8 +1191,8 @@ function Tourney({ S, c }) {
   const createFinal = run(async () => {
     const seed = L.seedCode();
     const row = (p1, p2, kind) => ({ cubo_id: c.id, round: 0, is_final: true, kind, label: kind === 'triangular' ? 'Triangular' : 'Final', p1, p2, seed, live: { ...LIVE0 } });
-    if (ws.length === 2) await api.insert('matches', row(ws[0], ws[1], 'final'));
-    else await api.insert('matches', [row(ws[0], ws[1], 'triangular'), row(ws[1], ws[2], 'triangular'), row(ws[2], ws[0], 'triangular')]);
+    await siOtroGano(() => ws.length === 2 ? api.insert('matches', row(ws[0], ws[1], 'final'))
+      : api.insert('matches', [row(ws[0], ws[1], 'triangular'), row(ws[1], ws[2], 'triangular'), row(ws[2], ws[0], 'triangular')]));
     play('vs');
   });
 
@@ -1534,11 +1548,14 @@ function DraftView({ S, c, d, matches, players }) {
   };
   const nextRound = run(async () => {
     if (needVol && !vol && !boss) throw new Error('Falta que se ofrezca un eliminado para bajar ganador');
-    const ok = await api.rpc('next_round', { p_draft: d.id, p_expected: d.current_round });
+    let ok; try { ok = await api.rpc('next_round', { p_draft: d.id, p_expected: d.current_round }); } catch (e) { reloadAll(); throw e; } // a este celu le puede faltar una partida
     if (!ok) { toast('Otro celu ya sorteó esta ronda'); reloadAll(); return; }
     await insertRound(d.current_round + 1);
   });
-  const redraw = run(() => insertRound(d.current_round));
+  const redraw = run(() => siOtroGano(() => insertRound(d.current_round)));
+  // Entre que se crea la ronda y llegan los cruces pasa un instante: recién a los 5 s sin cruces se ofrece sortear de nuevo.
+  const [trabada, setTrabada] = useState(false);
+  useEffect(() => { setTrabada(false); if (round.length) return; const t = setTimeout(() => setTrabada(true), 5000); return () => clearTimeout(t); }, [d.id, d.current_round, !round.length]);
   const winner = elim ? st.winner : (tie.length ? dado : table[0]?.id);
   const closeDraft = run(async () => { await api.update('drafts', { id: d.id }, { status: 'done', winner_id: winner }); play('win'); });
   const drop = run(async () => {
@@ -1554,7 +1571,8 @@ function DraftView({ S, c, d, matches, players }) {
       : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
     ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${seats.map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
-    ${!round.length && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
+    ${!round.length && !trabada && html`<div class="card"><p>Sorteando la ronda ${d.current_round}…</p></div>`}
+    ${!round.length && trabada && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
     ${round.length > 0 && html`<p class="hint">Sorteo #${round[0]?.seed || '----'}</p>`}
     ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
     ${allIn && !lastRound && needVol && html`<div class="card"><p class="lbl">Sobra uno en carrera: ¿qué eliminado se ofrece para bajar ganador?</p>
@@ -1602,9 +1620,9 @@ function Sign({ S, m }) {
   const [pinFor, setPinFor] = useState(null), [pin, setPin] = useState('');
   if (m.g1 == null || !m.p2 || m.p1_ok === undefined) return null;
   const boss = S.adminId === me || isModOf(S);
-  const self = run(async () => { await api.rpc('sign_match', { p_match: m.id }); play('ding'); toast('Firmaste ' + m.g1 + '-' + m.g2); });
-  const withPin = run(async e => { e.preventDefault(); await api.signWithPin(m.id, S.mem.get(pinFor), pin.trim()); toast('Firmó ' + S.name(pinFor)); setPinFor(null); setPin(''); play('ding'); });
-  const force = run(async id => { await api.rpc('sign_match', { p_match: m.id, p_member: id }); toast('Firmado por ' + S.name(id)); });
+  const self = run(async () => { await api.rpc('sign_match', { p_match: m.id, p_g1: m.g1, p_g2: m.g2 }); play('ding'); toast('Firmaste ' + m.g1 + '-' + m.g2); });
+  const withPin = run(async e => { e.preventDefault(); await api.signWithPin(m, S.mem.get(pinFor), pin.trim()); toast('Firmó ' + S.name(pinFor)); setPinFor(null); setPin(''); play('ding'); });
+  const force = run(async id => { await api.rpc('sign_match', { p_match: m.id, p_member: id, p_g1: m.g1, p_g2: m.g2 }); toast('Firmado por ' + S.name(id)); });
   const sides = [[m.p1, m.p1_ok], [m.p2, m.p2_ok]];
   return html`<div class=${'sign ' + (signed(m) ? 'done' : '')}>
     <p class="sgt">${signed(m) ? `✓ Firmada ${m.g1}-${m.g2}` : `Resultado ${m.g1}-${m.g2}: falta firmar`}</p>

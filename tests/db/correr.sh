@@ -10,4 +10,6 @@ P="psql -h $D -p 5498 -U postgres -q"
 as_pg "$P -c 'create database cubo'"
 for f in supabase-stub $(cd $R/supabase/migrations && ls *.sql | sed "s/.sql$//"); do as_pg "$P -v ON_ERROR_STOP=1 -d cubo -f $D/$f.sql" 2>&1 | grep -v -e NOTICE -e wal_level -e HINT || true; done
 as_pg "$P -d cubo -tA -f $D/escenarios.sql" 2>&1 | grep -v -e '^$' -e CONTEXT | sed 's/^psql:[^ ]* //'
+bash $R/tests/db/carreras.sh "-h $D -p 5498 -U postgres -d cubo" || M=1
 as_pg "$PG/pg_ctl -D $D/data stop >/dev/null"
+exit ${M:-0}

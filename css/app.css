@@ -1315,3 +1315,47 @@ button.pl:disabled{cursor:default}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) .plup{color:#fff}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.tabs,.mymatch,.attract,.hiscore){--ink:#fff6e0;--mute:#c3b7d6;--a1t:#ff8a7f;--a2t:#ffd23f;--a3:#41e0ff;--a3t:#41e0ff;--okt:#7ee07a}
+
+/* ---------- Torneo y Mesa: que se lea ----------
+   Igual que en Arcade claro, el color de letra (--a1t, --a2t, --a3t, --okt) va aparte del color de los botones (--a1, --a2, --a3), que no cambia.
+   --s1, --s2 y --s3 son la letra que va encima de cada uno. Arcade y los temas con data-tema no entran acá.
+   Se mide con la foto de la pantalla (fondo incluido): el mínimo es 4,5. */
+.app[data-skin=torneo][data-mode=dark]:not([data-tema]){--a1t:#ff6a13;--a2t:#ffcc33;--a3t:#e8e3dc;--okt:#5fd35a;--s1:#160b07;--s2:#160b07;--s3:#160b07}
+.app[data-skin=torneo][data-mode=light]:not([data-tema]){--a1t:#a83c00;--a2t:#755200;--a3t:#4a3a33;--okt:#1b661a;--s1:#000;--s2:#000;--s3:#fff}
+.app[data-skin=mesa][data-mode=dark]:not([data-tema]){--a1t:#c9a24a;--a2t:#e7c873;--a3t:#7fb0d8;--okt:#5fd35a;--s1:#1e1610;--s2:#1e1610;--s3:#1e1610}
+.app[data-skin=mesa][data-mode=light]:not([data-tema]){--mute:#665236;--a1t:#755312;--a2t:#6e4c0e;--a3t:#245a84;--okt:#1b661a;--s1:#fff;--s2:#000;--s3:#fff}
+/* Lo que va sobre un panel oscuro usa la letra del modo oscuro */
+.app[data-skin=torneo][data-mode=light]:not([data-tema]) :is(.czoom,.ph b,.wadmin,.ddfin,.ddfelt,.kot,.clk.out,span.crown){--a1t:#ff6a13;--a2t:#ffcc33;--a3t:#e8e3dc}
+.app[data-skin=mesa][data-mode=light]:not([data-tema]) :is(.czoom,.ph b,.wadmin,.ddfin,.ddfelt,.kot,.clk.out,span.crown){--a1t:#c9a24a;--a2t:#e7c873;--a3t:#7fb0d8}
+/* Letra encima de un color pleno */
+.app:not([data-skin=arcade]):not([data-tema]) :is(.btn:not(.ghost,.dddesc,:disabled),.scores .aslink,.mmgo,.hpend,.clk.act,.attract .cta,.rk .bars i:not(.f,.comillas,.cupanchito),.tabs .dot,.barico .dot,.sala.en,.tour-ic,.desp-l li[aria-selected=true] button){color:var(--s1)}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.attract .marq,.attract .marq i,.barico a.on,.crown:not(span)){color:var(--s2)}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.trait button,.pendnote,.rk .bars i.comillas:not(.f)){color:var(--s3)}
+.app:not([data-skin=arcade]):not([data-tema]) .plup{color:#fff}
+/* Letra de color sobre el fondo o un panel */
+.app:not([data-skin=arcade]):not([data-tema]) :is(.timer strong,.neg,.mybal.neg,.err,.st .kick,.st-unavailable,.jp.neg small,.mmv i,.desp:not(.crown) .desp-b i,.temaest .bad,.kot,.clk.out,.girar){color:var(--a1t)}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.tabs a.on,.ticker i,.tour-c h3,.vh .hr,.hiscore .hr.top b,.ddcuenta b,.ph b,.wadmin,.ddfin b,span.crown){color:var(--a2t)}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.lbl,.link:not(.kick,.rm,.mute),.mtag,.more:not(.cfgbox[open])>summary,.attract .credit,.hiscore .hh a,:is(p,li) a:not([class]),.aliasok small,.ddj.yo b,.probando :is(a,button),.rk .bars i.f.comillas){color:var(--a3t)}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.st-available,.mybal.pos,ul.bd .pos,.temaest .ok,.rk .bars i.f.cupanchito){color:var(--okt)}
+.app[data-skin=torneo]:not([data-tema]) .vs,.app[data-skin=mesa]:not([data-tema]) :is(.vsn,.wword){color:var(--a2t)}
+.app:not([data-skin=arcade]):not([data-tema]) ::placeholder{color:var(--mute);opacity:1}
+/* Lo apagado se apaga con el color, no con transparencia */
+.app:not([data-skin=arcade]):not([data-tema]) :is(.card.vote.gone,.hrow.cx,.sala:not(.sig,.en),.ddj.afuera){opacity:1;color:var(--mute)}
+.app:not([data-skin=arcade]):not([data-tema]) .ddj.afuera .av{opacity:.4}
+.app:not([data-skin=arcade]):not([data-tema]) .btn.btn:disabled{opacity:1;color:var(--mute);background:var(--panel);border-color:color-mix(in srgb,var(--line) 45%,transparent)}
+.app:not([data-skin=arcade]):not([data-tema]) .btn.ghost:disabled{background:none}
+.app:not([data-skin=arcade]):not([data-tema]) :is(.attract .credit,.desp-l li[aria-selected=true] small){opacity:1}
+.app:not([data-skin=arcade]):not([data-tema]) .attract .ready{animation-name:pstitila}
+/* Fondos que no son de la paleta: rayos del ganador, paño, reloj, asiento vacío, sello */
+.app:not([data-skin=arcade]):not([data-tema]) .wx .hint{color:var(--ink)}
+.app:not([data-skin=arcade]):not([data-tema]) .ddcanto small{color:#fff}
+.app:not([data-skin=arcade]):not([data-tema]) .ddcanto.mio>b{color:#fff0b8}
+.app:not([data-skin=arcade]):not([data-tema]) .led small{color:#b07a8a}
+.app:not([data-skin=arcade]):not([data-tema]) .plq{color:#8d8d8d}
+.app[data-mode=light]:not([data-skin=arcade]):not([data-tema]) .ddsello{background:#000e}
+.app[data-mode=light]:not([data-skin=arcade]):not([data-tema]) .ddcuenta b{text-shadow:none}
+/* Paneles de jugadores: la leyenda pasa por encima del dibujo, así que lleva un contorno del color del fondo. En claro, los colores de letra */
+.app:not([data-skin=arcade]):not([data-tema]) .plps{text-shadow:1px 0 var(--bg),-1px 0 var(--bg),0 1px var(--bg),0 -1px var(--bg),1px 1px var(--bg),-1px -1px var(--bg),1px -1px var(--bg),-1px 1px var(--bg)}
+.app[data-mode=light]:not([data-skin=arcade]):not([data-tema]) .plps{color:var(--a2t);animation-name:pstitila}
+.app[data-mode=light]:not([data-skin=arcade]):not([data-tema]) .pl:nth-child(even) .plps{color:var(--a3t)}
+.app[data-mode=light]:not([data-skin=arcade]):not([data-tema]) :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}

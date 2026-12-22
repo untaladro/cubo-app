@@ -12,6 +12,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 } });
   const p = await ctx.newPage();
   if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
+  if (process.env.MODO) await p.addInitScript(m => localStorage.setItem('cubo-mode', m), process.env.MODO); // MODO=light: todo en modo claro
   // TEMA=starcraft corre todo con esa ficha de ejemplo puesta (para ver cada pantalla con el tema).
   if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>.probando{display:none!important}</style>'))); }
   // La hora es siempre la misma (hoy a las 17): el READY se abre 2 horas antes del cubo y a la mañana la prueba fallaba.

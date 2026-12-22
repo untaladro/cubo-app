@@ -1,5 +1,8 @@
 // Ingreso con apodo + PIN. El PIN se verifica acá (en el servidor), con bloqueo tras 5 errores en 15 minutos.
-// La contraseña real de Supabase es aleatoria y se renueva en cada ingreso: nadie puede probar PINs directo.
+// La contraseña real de Supabase es aleatoria y nadie la conoce: no se pueden probar PINs directo contra Supabase.
+// La sesión se abre con un enlace de un solo uso que se genera y se gasta acá mismo (no se manda ningún mail).
+// Ojo: NO cambiar la contraseña al entrar. Supabase cierra todas las sesiones de la cuenta cuando cambia,
+// y entrar en la compu te sacaba del celu.
 // Recibe { nick, pin } y devuelve { access_token, refresh_token } o { error }.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -33,19 +36,20 @@ Deno.serve(async req => {
   if (r.res === 'bloqueado') return out({ error: 'Demasiados PIN errados: esperá 15 minutos' });
   if (r.res === 'mal') return out({ error: r.quedan > 0 ? `PIN incorrecto (te quedan ${r.quedan} intentos)` : 'PIN incorrecto: esperá 15 minutos' });
 
-  const pass = rnd();
-  let userId: string, userMail: string;
+  let userMail = r.email as string;
   if (r.res === 'nuevo') {
-    const { data, error: e } = await svc.auth.admin.createUser({ email: mail, password: pass, email_confirm: true });
+    const { data, error: e } = await svc.auth.admin.createUser({ email: mail, password: rnd(), email_confirm: true });
     if (e || !data.user) return out({ error: 'No se pudo crear la cuenta, probá de nuevo' });
-    userId = data.user.id; userMail = mail;
-    await svc.rpc('pin_save', { p_user: userId, p_pin: pin });
-  } else {
-    userId = r.user_id; userMail = r.email;
-    const { error: e } = await svc.auth.admin.updateUserById(userId, { password: pass });
-    if (e) return out({ error: 'No se pudo entrar, probá de nuevo' });
+    userMail = mail;
+    await svc.rpc('pin_save', { p_user: data.user.id, p_pin: pin });
   }
-  const { data: s, error: e2 } = await anon.auth.signInWithPassword({ email: userMail, password: pass });
-  if (e2 || !s.session) return out({ error: 'No se pudo entrar, probá de nuevo' });
-  return out({ access_token: s.session.access_token, refresh_token: s.session.refresh_token });
+  // Dos aparatos entrando en el mismo instante se pisan el enlace: se intenta de nuevo.
+  for (let i = 0; i < 5; i++) {
+    if (i) await new Promise(ok => setTimeout(ok, 80 + Math.random() * 250 * i));
+    const { data: l, error: e1 } = await svc.auth.admin.generateLink({ type: 'magiclink', email: userMail });
+    if (e1 || !l.properties?.hashed_token) continue;
+    const { data: s, error: e2 } = await anon.auth.verifyOtp({ type: 'magiclink', token_hash: l.properties.hashed_token });
+    if (!e2 && s.session) return out({ access_token: s.session.access_token, refresh_token: s.session.refresh_token });
+  }
+  return out({ error: 'No se pudo entrar, probá de nuevo' });
 });

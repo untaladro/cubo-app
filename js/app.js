@@ -1,5 +1,5 @@
 import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
-import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscribe, onEcho, api } from './db.js';
+import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscribe, onEcho, api, copia, sesionGuardada, haySesion } from './db.js';
 import * as L from './logic.js';
 import { libre } from './libre.js';
 import * as DD from './daditos.js';
@@ -31,6 +31,7 @@ const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new D
 const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => isoDay(new Date());
+const horaDe = t => { const d = new Date(t), h = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return isoDay(d) === today() ? 'las ' + h : `${fmtDay(isoDay(d))} a las ${h}`; };
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 // Tema hecho con IA: la ficha de prueba de este aparato (luego, la del grupo).
 let temaIA = null;
@@ -118,6 +119,7 @@ function derive(D, userId) {
 function App() {
   const [session, setSession] = useState(undefined);
   const [D, setD] = useState(null);
+  const [corte, setCorte] = useState(null); // hora de los datos que se ven cuando el servidor no contesta
   const [route, setRoute] = useState(location.hash.slice(1) || 'cubo');
   const [mode, setMode] = useState(pref.get('cubo-mode', 'dark'));
   const [t, setToast] = useState(null);
@@ -126,14 +128,33 @@ function App() {
   useEffect(() => { const f = () => setRoute(location.hash.slice(1) || 'cubo'); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   useEffect(() => { if (t) { const id = setTimeout(() => setToast(null), 3500); return () => clearTimeout(id); } }, [t]);
   useEffect(() => {
-    sb.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data } = sb.auth.onAuthStateChange((_e, s) => setSession(s));
+    // Sin señal, Supabase no puede renovar la sesión y dice que no hay: mientras siga guardada en el aparato, vale.
+    const poner = s => { const x = s || sesionGuardada(); if (!x) copia.borrar(); setSession(x); };
+    const g = sesionGuardada(); if (g && copia.leer(g.user.id)) setSession(g); // abre al toque con la última copia
+    sb.auth.getSession().then(({ data }) => poner(data.session)).catch(() => poner(null));
+    const { data } = sb.auth.onAuthStateChange((_e, s) => poner(s));
     return () => data.subscription.unsubscribe();
   }, []);
   useEffect(() => {
-    if (!session) { setD(null); return; }
-    let live = true;
-    const load = () => loadAll().then(d => live && setD(d)).catch(e => toast(e.message, true));
+    if (!session) { setD(null); setCorte(null); return; }
+    const uid = session.user.id, c = copia.leer(uid);
+    let live = true, hay = !!c, visto = c?.t || 0, pide = 0, otra;
+    if (c) setD({ ...c.d, viejo: true }); // hasta que conteste el servidor, "viejo": nada se dispara solo
+    // Si el servidor no contesta en 5 segundos (o falla), se avisa que lo que se ve es lo último guardado y se reintenta.
+    const load = async () => {
+      const n = ++pide, lento = setTimeout(() => live && n === pide && hay && setCorte(visto), 5000);
+      clearTimeout(otra);
+      try {
+        if (!await haySesion()) throw new Error('Sin conexión: probá de nuevo en un rato');
+        const d = await loadAll();
+        if (!live || n !== pide) return;
+        hay = true; visto = Date.now(); setD(d); setCorte(null);
+      } catch (e) {
+        if (!live || n !== pide) return;
+        if (hay) setCorte(visto); else toast(e.message, true);
+        otra = setTimeout(load, 15e3);
+      } finally { clearTimeout(lento); }
+    };
     reloadAll = load;
     load();
     const apply = (table, p) => setD(prev => {
@@ -154,8 +175,11 @@ function App() {
     const onVis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVis);
     addEventListener('online', load);
-    return () => { live = false; unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); };
+    return () => { live = false; clearTimeout(otra); unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); };
   }, [session?.user?.id]);
+
+  // Se guarda la última copia cada vez que cambian los datos (no la que recién se leyó del aparato).
+  useEffect(() => { if (!D || D.viejo || !session) return; const id = setTimeout(() => copia.guardar(session.user.id, D, Date.now()), 800); return () => clearTimeout(id); }, [D, session?.user?.id]);
 
   const [lv, setLv] = useState(0);
   useEffect(() => libre.sub(() => setLv(x => x + 1)), []);
@@ -184,7 +208,7 @@ function App() {
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
   const newVer = useNewVersion();
-  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status">${t.msg}</div>`}</div>`;
+  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${corte != null && html`<div class="sincon" role="status"><span>Sin conexión · ves lo de ${horaDe(corte)}</span><button onClick=${() => reloadAll()}>Reintentar</button></div>`}${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Hay una versión nueva · tocá para actualizar</button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status" onClick=${() => setToast(null)}>${t.msg}</div>`}</div>`;
 
   if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p><${Lento} /></div>`);
   if (!session) return shell(html`<${Login} />`);
@@ -711,10 +735,10 @@ function Mesa8({ S, c, dia, onJoin }) {
   });
   // Por si el que completó la mesa se quedó sin señal: cualquiera anotado lo arranca a los pocos segundos.
   useEffect(() => {
-    if (!dia || !todos || !sinDraft || !(inList || boss) || c.status === 'playing') return;
+    if (S.viejo || !dia || !todos || !sinDraft || !(inList || boss) || c.status === 'playing') return; // nunca desde una copia vieja
     const t = setTimeout(() => arrancarDraft(S, c).catch(() => {}), 4000 + Math.random() * 3000);
     return () => clearTimeout(t);
-  }, [dia, todos, sinDraft, inList, boss, c.status]);
+  }, [S.viejo, dia, todos, sinDraft, inList, boss, c.status]);
   const toca = id => {
     if (!abierto) return undefined;
     if (id === me) return () => marcar(me, listos.has(me) ? { p_listo: false } : {});
@@ -2053,6 +2077,9 @@ function Lento() {
   const [v, setV] = useState(false);
   useEffect(() => { const t = setTimeout(() => setV(true), 12000); return () => clearTimeout(t); }, []);
   const reintentar = async () => {
+    // Sin señal no se borra nada: lo guardado es lo único que hay para abrir la app (HEAD no pasa por el service worker).
+    const red = await fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false);
+    if (!red) { location.reload(); return; }
     try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
     try { for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch {}
     location.reload();

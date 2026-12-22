@@ -14,7 +14,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   if (process.env.NOLIVE) await p.addInitScript(() => { window.__noLive = true; });
   // TEMA=starcraft corre todo con esa ficha de ejemplo puesta (para ver cada pantalla con el tema).
   if (process.env.TEMA) { const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')); await p.addInitScript(f => localStorage.setItem('cubo-tema-prueba', f), JSON.stringify(EJEMPLOS[process.env.TEMA])); await p.addInitScript(() => addEventListener('DOMContentLoaded', () => document.head.insertAdjacentHTML('beforeend', '<style>.probando{display:none!important}</style>'))); }
-  if (process.env.NOW) await p.clock.setFixedTime(new Date(process.env.NOW)); // p. ej. NOW=2026-12-30T12:00 para probar fin de año
+  // La hora es siempre la misma (hoy a las 17): el READY se abre 2 horas antes del cubo y a la mañana la prueba fallaba.
+  // Con NOW=2026-12-30T12:00 se prueba otra fecha, p. ej. fin de año.
+  { const d = new Date(); d.setHours(17, 0, 0, 0); await p.clock.setFixedTime(process.env.NOW ? new Date(process.env.NOW) : d); }
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
   p.on('console', m => { if (m.type() === 'error' && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });

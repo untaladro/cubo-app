@@ -21,6 +21,11 @@
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
   const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'] };
+  // Cortes de señal que sobreviven a recargar: localStorage 'fake-corte' = 'no' (el servidor no contesta y la sesión
+  // no se puede renovar) o un número (tarda esos milisegundos en contestar).
+  const corte = () => localStorage.getItem('fake-corte');
+  const lento = () => new Promise(ok => +corte() ? setTimeout(ok, +corte()) : ok());
+  const guardarSesion = () => { if (db.session) localStorage.setItem('cubo-auth', JSON.stringify(db.session)); else localStorage.removeItem('cubo-auth'); };
   const handlers = [], files = {};
   const emit = (table, eventType, nw, old) => !window.__noLive && setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
@@ -46,7 +51,11 @@
   function from(t) {
     if (!db.t[t]) db.t[t] = [];
     return {
-      select: () => { const all = res(db.t[t].map(r => ({ ...r }))); all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all; },
+      select: () => {
+        if (corte() === 'no') return err('Failed to fetch');
+        const all = lento().then(() => ({ data: db.t[t].map(r => ({ ...r })), error: null }));
+        all.match = m => res(db.t[t].filter(r => match(r, m)).map(r => ({ ...r }))); return all;
+      },
       insert(rows) {
         const list = (Array.isArray(rows) ? rows : [rows]).map(r => defaults(t, r));
         for (const r of list) {
@@ -80,9 +89,9 @@
 
   const auth = {
     listeners: [],
-    getSession: () => res({ session: db.session }),
+    getSession: () => corte() === 'no' ? Promise.resolve({ data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } }) : res({ session: db.session }),
     onAuthStateChange(cb) { this.listeners.push(cb); return { data: { subscription: { unsubscribe() {} } } }; },
-    fire() { this.listeners.forEach(cb => cb('x', db.session)); },
+    fire() { guardarSesion(); this.listeners.forEach(cb => cb('x', db.session)); },
     signUp({ email, password }) {
       if (db.users.some(u => u.email === email)) return err('User already registered');
       const u = { id: uid(), email, password }; db.users.push(u); db.session = { user: { id: u.id } }; save(); this.fire(); return res({});

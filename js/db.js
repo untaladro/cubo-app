@@ -25,7 +25,8 @@ export async function login(nick, pin) {
   if (e2) throw new Error(nice(e2.message));
 }
 
-export const logout = () => sb.auth.signOut();
+// Sale solo de este aparato (sin "local", Supabase cierra la cuenta también en los demás).
+export const logout = () => sb.auth.signOut({ scope: 'local' });
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
   'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs'];
@@ -40,6 +41,21 @@ export async function loadAll() {
   if (res[TABLES.indexOf('cubo_photos')].error) out.cubo_photos = null;
   return out;
 }
+
+// Última copia de los datos en este aparato: la app abre al toque y también sin señal (en modo "lo último que vi").
+// Es de una sola cuenta: se borra al salir. Si cambian las tablas de la app, la copia vieja no se usa.
+const COPIA = 'cubo-copia', FORMA = TABLES.join();
+export const copia = {
+  leer(uid) { try { const c = JSON.parse(localStorage.getItem(COPIA) || 'null'); return c && c.uid === uid && c.forma === FORMA ? c : null; } catch { return null; } },
+  guardar(uid, d, t) { try { localStorage.setItem(COPIA, JSON.stringify({ uid, forma: FORMA, t, d })); } catch {} },
+  borrar() { try { localStorage.removeItem(COPIA); } catch {} },
+};
+
+// La sesión guardada en este aparato, aunque esté vencida. Sin señal no se puede renovar y Supabase contesta "no hay
+// sesión": no es que la persona salió. Si de verdad se cerró, Supabase la borra de acá.
+export const sesionGuardada = () => { try { const s = JSON.parse(localStorage.getItem('cubo-auth') || 'null'); return s?.user?.id ? s : null; } catch { return null; } };
+// Sin sesión vigente la base contesta "vacío" en vez de dar error: nunca leer los datos así.
+export async function haySesion() { try { return !!(await sb.auth.getSession()).data.session; } catch { return false; } }
 
 export async function loadTable(t) {
   const { data, error } = await sb.from(t).select('*');

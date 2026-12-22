@@ -360,7 +360,11 @@ input,select,textarea{background:var(--panel);color:var(--ink);border:var(--bw) 
 .tabs a.on{color:var(--a2)}
 .tabs a svg{display:block;width:20px;height:20px;margin:0 auto 3px;fill:currentColor}
 .tabs .dot{position:absolute;top:4px;right:calc(50% - 18px);background:var(--a1);color:var(--c-hi);border-radius:9px;font-size:10px;min-width:16px;padding:0 4px;line-height:16px}
-.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--c-ol);color:var(--c-hi);border:2px solid var(--a2);padding:8px 14px;max-width:90%;z-index:60;font-size:16px;border-radius:var(--r)}
+/* Arriba, sobre el título: abajo tapaba los botones que se estaban usando (el PIN de la firma, por ejemplo). Se cierra tocándolo. */
+.toast{cursor:pointer;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--c-ol);color:var(--c-hi);border:2px solid var(--a2);padding:10px 14px;width:max-content;max-width:min(92%,520px);z-index:61;font-size:16px;border-radius:var(--r);box-shadow:0 4px 14px #0009;animation:tbaja .18s ease-out}
+@keyframes tbaja{from{transform:translate(-50%,-120%)}}
+.sincon{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px;background:var(--c-ol);color:var(--c-hi);font-size:15px;border-bottom:2px solid var(--a1)}
+.sincon button{flex:none;min-height:36px;padding:0 6px;font:inherit;color:var(--a3);background:none;border:0;cursor:pointer;text-decoration:underline}
 .toast.bad{border-color:var(--a1)}
 .pinbox{display:flex;gap:12px}
 .pinbox span{width:22px;height:22px;border:3px solid var(--line);background:transparent}
@@ -479,7 +483,7 @@ div.pl{cursor:default}
 .zoomfit #app{max-width:none}
 .overlay{max-width:min(100%,1040px)}
 .plgrid{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
-.toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+
 .tabs{padding-bottom:env(safe-area-inset-bottom)}
 @media (min-width:600px){
   html:not(.zoomfit) .plgrid{grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:26px 14px}

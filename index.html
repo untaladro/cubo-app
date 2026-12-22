@@ -46,10 +46,11 @@ setTimeout(function () {
   a.innerHTML = '<div style="padding:32px 20px;font:16px system-ui,sans-serif;color:#fff6e0;text-align:center"><p>La app no arrancó.</p><button id="reboot" style="font:700 16px system-ui;padding:14px 20px;background:#ffd23f;border:0;border-radius:6px">Reintentar</button></div>';
   document.getElementById('reboot').onclick = function () {
     var fin = function () { location.reload(); };
-    Promise.all([
+    // Sin señal no se borra lo guardado: es lo único que hay para abrir la app.
+    fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; }).then(function () { return Promise.all([
       window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : 0,
       navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }) : 0
-    ]).then(fin, fin);
+    ]); }).then(fin, fin);
   };
 }, 12000);
 </script>

@@ -35,6 +35,8 @@ Sin build: módulos ES, Preact + htm y supabase-js vendorizados en `vendor/`.
 python3 -m http.server 8765        # servir la raíz
 node tests/logic.test.mjs          # pairings, posiciones, copa
 node tests/e2e.cjs /tmp/capturas   # flujo completo con un Supabase falso (Playwright)
+node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
+node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)
 ```
 
 | Carpeta | Qué hay |

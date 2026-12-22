@@ -16,7 +16,8 @@ export const CATALOGO = [
     ['input, textarea', 'Campos de texto.'],
     ['.desp-b', 'Desplegable (el botón). Su lista abierta es .desp-l, con opciones button (la elegida tiene aria-selected=true).'],
     ['.overlay', 'Fondo oscuro de las ventanas que se abren encima.'],
-    ['.toast', 'Aviso que aparece abajo un ratito (.toast.bad = error).'],
+    ['.toast', 'Aviso que aparece arriba un ratito (.toast.bad = error).'],
+    ['.sincon', 'Franja de arriba cuando no hay conexión y se ve lo último guardado.'],
     ['.meter', 'Barra de progreso hecha de rayitas (span; span.f = lleno).'],
   ]],
   ['Barra de arriba y pestañas', [

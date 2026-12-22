@@ -90,7 +90,8 @@ function derive(D, userId) {
   const bump = (id, k) => { if (!id) return; const s = stats.get(id) || { w: 0, f: 0 }; s[k]++; stats.set(id, s); };
   for (const h of D.hist_results || []) bump(h.member_id, h.result === 'ganador' ? 'w' : h.result === 'finalista' ? 'f' : 'x');
   for (const c of closed) { bump(c.winner_id, 'w'); if (c.finalist_id && c.finalist_id !== c.winner_id) bump(c.finalist_id, 'f'); }
-  const statTxt = id => { const s = stats.get(id); return s && (s.w || s.f) ? `♛${s.w} ★${s.f}` : ''; };
+  // Puntaje de la Liga eterna para el cartelito de cada jugador (vacío hasta que tenga partidas en la liga).
+  let liga; const puntaje = id => { liga = liga || ligaDe(D); return String(liga.rows.find(r => r.id === id)?.r || ''); };
   const alias = new Map(signups.filter(s => s.alias).map(s => [s.member_id, s.alias]));
   const name = id => alias.get(id) || mem.get(id)?.nick;
   const year = new Date().getFullYear();
@@ -112,7 +113,7 @@ function derive(D, userId) {
   const oldDebts = [...owed].flatMap(([id, r]) => r.transfers.map(t => ({ ...t, cubo: [...closed, ...cancelled].find(c => c.id === id) })))
     .sort((a, b) => (a.cubo.day || '').localeCompare(b.cubo.day || ''));
   const carry = new Map(); for (const t of oldDebts) carry.set(t.from, (carry.get(t.from) || 0) + t.amount);
-  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, statTxt, players: signups.map(s => s.member_id) };
+  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, puntaje, players: signups.map(s => s.member_id) };
 }
 
 // ---------- app ----------
@@ -759,7 +760,7 @@ function Mesa8({ S, c, dia, onJoin }) {
   const armadoToggle = !dia && !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
     <div class="plgrid">${Array.from({ length: Math.max(8, tot) }, (_, i) => { const m = S.mem.get(ids[i]);
-      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.statTxt(m.id)} onClick=${toca(m.id)}
+      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
           label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
         : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? txt('press_start') : txt('insert_coin')} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
     ${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}
@@ -1848,11 +1849,13 @@ function Historico({ S, years, onYear }) {
 
 // Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
 const LIGA_DESDE = '2027-01-01';
+function ligaDe({ cubos: todos, matches }) {
+  const cubos = new Map(todos.filter(c => !c.is_test && c.day && c.day >= LIGA_DESDE).map(c => [c.id, c]));
+  return L.league(matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day })));
+}
 function Liga({ S }) {
   const me = S.me.id;
-  const cubos = new Map(S.cubos.filter(c => !c.is_test && c.day && c.day >= LIGA_DESDE).map(c => [c.id, c]));
-  const ms = S.matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day }));
-  const { rows, vs } = L.league(ms);
+  const { rows, vs } = ligaDe(S);
   const how = html`<details class="more how"><summary>¿Cómo funciona?</summary>
     <p>Usa <b>Glicko-2</b> (de Mark Glickman), una mejora del Elo: además del puntaje guarda cuánta confianza hay en él. Todos arrancan en 1500.</p>
     <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan.</p>

@@ -55,6 +55,7 @@ async function main() {
     while ((x = await p.$$('.scores button')).length) { await x[Math.floor(Math.random() * x.length)].click(); await p.waitForTimeout(120); }
     await firmar();
   };
+  p.setDefaultTimeout(8000);
   let paso = 'entrar';
   try {
     await p.goto('http://localhost:8765/'); await p.click('.pl:has-text("Taladro")');
@@ -92,6 +93,19 @@ async function main() {
     await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(900); await shot('e5-ganador');
     const c = await p.evaluate(() => window.__fakeDb().t.cubos.at(-1));
     ok(c.status === 'closed' && c.winner_id, 'el cubo no cerró: ' + c.status); ok(!errs.length, 'errores en la página');
+    // En el cubo siguiente, el cartelito muestra el puntaje de la Liga (cuenta desde 2027; antes va vacío).
+    paso = 'cartelitos';
+    await cerrar();
+    await p.evaluate(armar, { n: N + 1, dia: iso(new Date(+ahora + 7 * 864e5)), hora: '13:00' }); await p.reload(); await p.waitForSelector('.mesa8 .plgrid'); await p.waitForTimeout(500); await cerrar(); await p.locator('.mesa8 .plgrid').scrollIntoViewIfNeeded(); await shot('e6-proximo');
+    const carteles = await p.$$eval('.mesa8 .pl:not(.empty)', x => x.map(e => [e.querySelector('.plnm').textContent, e.querySelector('.plst').textContent, e.querySelector('.plst').scrollWidth <= e.querySelector('.plst').clientWidth]));
+    ok(carteles.length === N + 1 && carteles.every(c => c[2]), 'un cartelito se pasa del borde: ' + JSON.stringify(carteles));
+    if (ahora.getFullYear() < 2027) ok(carteles.every(c => c[1] === ''), 'antes de 2027 no hay puntajes: ' + JSON.stringify(carteles));
+    else {
+      await p.evaluate(() => { location.hash = 'copa'; }); await p.click('.cuptabs button:has-text("Liga")'); await p.waitForSelector('.liga .st'); await shot('e7-liga');
+      const liga = Object.fromEntries(await p.$$eval('.liga .st', x => x.map(e => [e.querySelector('.nm').firstChild.textContent, e.querySelector('b').textContent])));
+      ok(Object.keys(liga).length === N && carteles.every(c => c[1] === (liga[c[0]] || '')), 'no coincide con la Liga: ' + JSON.stringify({ carteles, liga }));
+    }
+    ok(!errs.length, 'errores en la página');
     console.log(`ok · cubo completo con ${N} jugadores (2 drafts${f ? ' y final' : ', los dos del mismo ganador'})`);
   } catch (e) {
     await shot('e-falla'); process.exitCode = 1;

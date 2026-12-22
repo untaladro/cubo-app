@@ -364,7 +364,7 @@ input,select,textarea{background:var(--panel);color:var(--ink);border:var(--bw) 
 .toast{cursor:pointer;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--c-ol);color:var(--c-hi);border:2px solid var(--a2);padding:10px 14px;width:max-content;max-width:min(92%,520px);z-index:61;font-size:16px;border-radius:var(--r);box-shadow:0 4px 14px #0009;animation:tbaja .18s ease-out}
 @keyframes tbaja{from{transform:translate(-50%,-120%)}}
 .sincon{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px;background:var(--c-ol);color:var(--c-hi);font-size:15px;border-bottom:2px solid var(--a1)}
-.sincon button{flex:none;min-height:36px;padding:0 6px;font:inherit;color:var(--a3);background:none;border:0;cursor:pointer;text-decoration:underline}
+.sincon button{flex:none;min-height:36px;padding:0 6px;font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-decoration:underline}
 .toast.bad{border-color:var(--a1)}
 .pinbox{display:flex;gap:12px}
 .pinbox span{width:22px;height:22px;border:3px solid var(--line);background:transparent}

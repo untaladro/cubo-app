@@ -209,7 +209,7 @@
         port.onmessage = e => (bc[e.data.event] || []).forEach(cb => cb({ payload: e.data.payload }));
         const ch = { on(e, f, cb) { if (e === 'broadcast') (bc[f.event] = bc[f.event] || []).push(cb); else handlers.push({ table: f.table, cb }); return ch; },
           send(msg) { port.postMessage({ event: msg.event, payload: JSON.parse(JSON.stringify(msg.payload)) }); return Promise.resolve('ok'); },
-          subscribe(st) { st && setTimeout(() => st('SUBSCRIBED'), 0); return ch; } }; return ch; },
+          subscribe(st) { if (st) { setTimeout(() => st('SUBSCRIBED'), 0); if (name === 'db') window.__canal = st; } return ch; } }; return ch; },
       removeChannel() {},
       storage: { from: () => ({
         async upload(path, blob) { files[path] = await new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); return { data: { path }, error: null }; },

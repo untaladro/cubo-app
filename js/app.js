@@ -167,15 +167,20 @@ function App() {
       return { ...prev, [table]: rows };
     });
     onEcho(apply);
+    // La señal se cortó con la app abierta: hasta recién lo de la pantalla estaba al día, así que vale la hora de ahora.
+    const alDia = () => { if (syncState.ok) visto = Date.now(); };
+    const seCorto = () => { alDia(); if (hay) setCorte(visto); load(); };
     const unsub = subscribe(apply, ok => {
       // Si el canal se cayó y volvió (celu dormido, wifi), se relee todo para no perder cambios.
+      // Al caerse también: si es que no hay conexión (wifi sin internet), la lectura falla y aparece la franja.
       if (ok && syncState.was === false) load();
+      if (live && !ok && syncState.was) { alDia(); load(); }
       syncState.was = ok; syncState.ok = ok; syncState.subs.forEach(f => f(ok));
     });
     const onVis = () => document.visibilityState === 'visible' && load();
     document.addEventListener('visibilitychange', onVis);
-    addEventListener('online', load);
-    return () => { live = false; clearTimeout(otra); unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); };
+    addEventListener('online', load); addEventListener('offline', seCorto);
+    return () => { live = false; clearTimeout(otra); unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); removeEventListener('offline', seCorto); };
   }, [session?.user?.id]);
 
   // Se guarda la última copia cada vez que cambian los datos (no la que recién se leyó del aparato).

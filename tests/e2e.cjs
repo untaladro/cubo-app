@@ -180,6 +180,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     await step('cartel-avisos', async () => {
       if (process.env.TEMA) return; // con un tema en prueba, en su lugar va la franja "Probando"
       // Anotado al cubo y sin avisos: aparece el cartel; "Ahora no" lo calla (y sigue callado al volver).
+      // Se parte de una pantalla sin cartel, ya dibujada: si no, a veces el cartel se armaba antes de borrar el "Ahora no".
+      await p.click('.tabs a[href="#pool"]'); await p.waitForFunction(() => document.querySelector('.app').dataset.sec === 'cubo'); await p.waitForTimeout(200);
       // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
       await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
       await p.click('.tabs a[href="#torneo"]'); await p.click('.tabs a[href="#cubo"]');

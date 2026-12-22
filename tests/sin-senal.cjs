@@ -37,6 +37,18 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
       await corte(p, null); await p.click('.sincon button'); await p.waitForSelector('.sincon', { state: 'detached', timeout: 3000 });
       ok(!p.errs.length, p.errs.join());
     },
+    async 'se corta con la app abierta: avisa en el momento'() {
+      const p = await celu(); await p.waitForTimeout(600); await corte(p, 'no'); await p.context().setOffline(true);
+      await p.waitForSelector('.sincon', { timeout: 1500 }); await p.waitForTimeout(1500); await p.shot('s2-app-abierta');
+      await corte(p, null); await p.context().setOffline(false); await p.waitForSelector('.sincon', { state: 'detached', timeout: 2500 });
+      ok(!p.errs.length, p.errs.join());
+    },
+    async 'wifi sin internet: avisa cuando se cae el canal'() {
+      const p = await celu(); await p.waitForTimeout(600);
+      await p.evaluate(() => window.__canal('CHANNEL_ERROR')); await p.waitForTimeout(700); ok(!await p.$('.sincon'), 'el servidor contesta: no tenía que avisar');
+      await p.evaluate(() => window.__canal('SUBSCRIBED')); await corte(p, 'no'); await p.evaluate(() => window.__canal('TIMED_OUT')); await p.waitForSelector('.sincon', { timeout: 1500 });
+      await corte(p, null); await p.evaluate(() => window.__canal('SUBSCRIBED')); await p.waitForSelector('.sincon', { state: 'detached', timeout: 2500 });
+    },
     async 'con señal lenta muestra la copia al toque'() {
       const p = await celu(); await corte(p, '7000'); const t = Date.now(); await p.reload(); await p.waitForSelector('.tabs', { timeout: 3000 });
       ok(Date.now() - t < 3000, 'tardó ' + (Date.now() - t)); ok(!await p.$('.sincon'), 'avisa demasiado pronto');

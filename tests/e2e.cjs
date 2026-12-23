@@ -24,7 +24,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.TEMA) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
-  const shot = n => p.screenshot({ path: path.join(OUT, n + '.png') });
+  // Cada captura controla que nada con texto haya quedado aplastado (como los accesos rápidos, que eran cinco rayitas).
+  const shot = async n => {
+    const mal = await p.evaluate(() => [...document.querySelectorAll('.body *')].filter(e => e.clientHeight < 10 && e.scrollHeight > e.clientHeight + 4 && e.getClientRects().length && getComputedStyle(e).display !== 'inline' && getComputedStyle(e).overflowY !== 'visible' && e.textContent.trim()).map(e => e.className || e.tagName));
+    if (mal.length) errs.push(`aplastado en ${n}: ${[...new Set(mal)].join(', ')}`);
+    await p.screenshot({ path: path.join(OUT, n + '.png') });
+  };
   // Desplegables propios (no <select>): abrir por su nombre y tocar la opción exacta.
   const elegir = async (label, txt) => { await p.click(`.desp-b[aria-label="${label}"]`); await p.click(`.desp-l button:has(b:text-is("${txt}"))`); };
   const closeOverlay = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
@@ -77,6 +82,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('no se quitó la fecha');
       await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
       if (!(await p.textContent('.dchosen b')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.dchosen b'));
+      if (!/Para confirmar falta: elegir la sede/.test(await p.textContent('.body'))) throw new Error('falta decir qué hace falta para confirmar');
       await p.click('button:has-text("+ Proponer sede")'); await p.click('button:text-is("Proponer")'); await p.waitForSelector('.toast:has-text("nombre de la sede")', { timeout: 2000 });
       await elegir('Dueño', 'Chori'); if ((await p.inputValue('#vn')) !== 'Casa de Chori') throw new Error('elegir dueño no completó el nombre');
       await elegir('Dueño', 'Chori'); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
@@ -84,7 +90,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
       await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(200);
       if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('sin confirmar no debería poder arrancarse');
-      if (!/Confirmar cubo/.test(await p.textContent('.body'))) throw new Error('falta explicar qué hace falta para arrancar');
+      if (!/todavía no está confirmado/.test(await p.textContent('.bar'))) throw new Error('Partida debería avisar que el cubo no está confirmado');
       await p.click('.tabs a[href="#cubo"]'); await p.waitForTimeout(200);
       await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
       // Confirmado: la grilla de 8 sigue, ahora con el READY del día del cubo.
@@ -265,7 +271,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (!(await p.locator('.pgrid .ph.admin').count())) throw new Error('la Copa debería mostrar la foto del admin');
       // Diciembre: la Copa avisa que cierra sola y se vota el nombre de la edición siguiente.
       if (new Date(await p.evaluate(() => Date.now())).getMonth() === 11) {
-        await p.waitForSelector('.hint:has-text("cierra sola")', { timeout: 3000 });
+        await p.waitForSelector('details.how:has-text("Cierra sola")', { timeout: 3000 });
         if (await p.locator('button:has-text("Cerrar Copa"), button:has-text("Tirar el dado")').count()) throw new Error('la Copa ya no se cierra a mano');
         await p.click('.desp-b[aria-label="Año"]'); await p.waitForSelector('.desp-l'); await shot('12x-anio'); await p.click('.desp-l button:has(b:text-is("2027"))');
         await p.fill('input[aria-label="Nombre propuesto"]', 'testcup'); await p.click('button:text-is("Proponer")');
@@ -321,7 +327,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
       const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
       if (left.st !== 'open' || left.d) throw new Error('deshacer arranque no limpió: ' + JSON.stringify(left));
-      await p.click('.tabs a[href="#cubo"]'); await p.click('.jumps button:has-text("Ajustes")'); await p.waitForSelector('.cfgbox[open]');
+      await p.click('.tabs a[href="#cubo"]'); if (!(await p.$('.cfgbox[open]'))) await p.click('#cfg-h'); await p.waitForSelector('.cfgbox[open]', { timeout: 3000 });
       await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
       if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
       await shot('14b-prueba-borrada');

@@ -321,7 +321,7 @@ function Login() {
         html`<button type="button" class=${hit === d ? 'hit' : ''} disabled=${busy} onClick=${() => press(d)} aria-label=${d === 'del' ? 'Borrar' : d}>${d === 'del' ? '⌫' : d}</button>`)}</div>
       ${!pick.claimed && html`<p class="hint">Con este apodo y PIN vas a entrar siempre. Alguien del grupo te tiene que aprobar.</p>`}
     </div>`;
-  return html`<${Bar} title="Elegí tu cubero" sub="App del Cubo" chip=${''} />
+  return html`<${Bar} title="App del Cubo" />
     <div class="hud"><span class="up">1UP</span><span>CUBO ${new Date().getFullYear()}</span><span class="cr">CREDIT ${nicks ? nicks.filter(n => n.claimed).length : 0}</span></div>
     <div class="body">
       ${err && html`<p class="err">${err}</p>`}
@@ -590,7 +590,7 @@ function PoolTab({ S, arg }) {
     const lines = [...picked.map(c => '1 ' + c.n), ...L.BASICS.filter(([k]) => deck.lands[k]).map(([k, en]) => `${deck.lands[k]} ${en}`)].join('\n');
     navigator.clipboard?.writeText(lines).then(() => toast('Lista copiada'), () => toast('No se pudo copiar', true));
   };
-  return html`<${Bar} title="Pool" sub=${cube ? cube.name : 'Colecciones'} />
+  return html`<${Bar} title="Pool" sub=${cube ? cube.cards.length + ' cartas' : 'Colecciones'} />
     <div class="body">
       <div class="seg2 poolmode"><button aria-pressed=${!building} onClick=${() => setMode('ver')}><b>Ver el cubo</b></button><button aria-pressed=${building} onClick=${() => setMode('mazo')}><b>Mi mazo${total ? ' ' + total : ''}</b></button></div>
       <${Desplegable} label="Cubo" cls="cubosel" value=${sel} onChange=${v => { location.hash = 'pool/' + v; }}
@@ -607,8 +607,7 @@ function PoolTab({ S, arg }) {
             <div class="dlist">${xs.sort((a, b) => a.v - b.v).map(c => html`<button class="dli" onClick=${() => togglePick(c)} aria-label=${'Sacar ' + c.n}>${c.n}<${Mana} m=${c.m} v=${c.v} /><i>✕</i></button>`)}</div>`; })
             : html`<p class="hint">Tocá las cartas de abajo para sumarlas a tu mazo. Las tierras del cubo (duales, fetch) también se eligen tocándolas; las básicas, con los botones.</p>`}
           ${total > 0 && html`<${Confirm2} label="Vaciar mazo" onYes=${() => change({ cards: [], lands: {} })} />`}
-        </div>` : html`<div class="card cubeinfo"><p><b>${cube.name}</b> · ${cube.cards.length} cartas</p><p class="mute">${cube.desc}</p>
-          <p class="mute">Actualizado ${fmtDay(cube.updated)} · <a href=${cube.source} target="_blank" rel="noopener">lista en CubeCobra ↗</a> · imágenes de Scryfall</p></div>`}
+        </div>` : html`<p class="mute fuente">Actualizado ${fmtDay(cube.updated)} · <a href=${cube.source} target="_blank" rel="noopener">lista en CubeCobra ↗</a> · imágenes de Scryfall</p>`}
         ${!building && p9.length > 0 && !cat && !q && html`<div class="p9"><p class="p9t">POWER ${p9.length}</p><div class="p9r">${p9.map(c => html`${card(c)}`)}</div></div>`}
         <div class="cfil">
           <div class="pips"><button aria-pressed=${!cat} onClick=${() => setCat('')}>Todas</button>${CATS.filter(([k]) => counts[k]).map(([k, l, col]) => html`<button aria-pressed=${cat === k} onClick=${() => setCat(cat === k ? '' : k)} title=${l} aria-label=${l}><i style=${'background:' + col}></i>${counts[k]}</button>`)}</div>
@@ -773,17 +772,15 @@ function Mesa8({ S, c, dia, onJoin }) {
     return () => { setPinFor(pinFor === id ? null : id); setPin(''); };
   };
   const sub = (m, i) => {
-    if (!dia) return S.alias.has(m.id) ? m.nick : m.id === me ? 'PLAYER 1' : 'ANOTADO';
-    if (listos.has(m.id)) return txt('ready');
-    if (!abierto) return S.alias.has(m.id) ? m.nick : 'ANOTADO';
-    return m.id === me ? txt('listo') : txt('esperando');
+    if (abierto && sinDraft && m.id === me && !listos.has(me)) return txt('listo'); // los demás: con sello o sin sello
+    return S.alias.has(m.id) ? m.nick : '';
   };
   const armadoToggle = !dia && !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
     <div class="plgrid">${Array.from({ length: Math.max(8, tot) }, (_, i) => { const m = S.mem.get(ids[i]);
-      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
+      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && sinDraft && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
           label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
-        : html`<${Panel} i=${i} top="—" sub=${dia ? '' : i === tot ? txt('press_start') : txt('insert_coin')} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
+        : html`<${Panel} i=${i} top="—" sub=${armadoToggle && i === tot ? txt('press_start') : ''} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
     ${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}
     ${pinFor && html`<form class="pinrow" onSubmit=${e => { e.preventDefault(); marcar(pinFor, { p_pin: pin.trim() }); }}>
       <label class="lbl" for="pin-listo">¿${S.name(pinFor)} está en la mesa? Su PIN</label>
@@ -791,7 +788,6 @@ function Mesa8({ S, c, dia, onJoin }) {
       <button class="btn small" type="submit" disabled=${pin.trim().length < 4}>Listo</button>
       ${boss && html`<button type="button" class="link small" onClick=${() => marcar(pinFor)}>Marcarlo sin PIN (sos ${S.adminId === me ? 'Admin' : 'jefe del cubo'})</button>`}</form>`}
     ${abierto && sinDraft && html`<div class="listos">
-      <div class="meter">${ids.map(i => html`<span class=${listos.has(i) ? 'f' : ''}></span>`)}</div>
       <p class=${'ready ' + (todos ? 'go' : '')}>${todos ? '¡TODOS LISTOS! Arrancando…' : `${listos.size} de ${tot} listos`}</p>
       ${!todos && boss && listos.size >= 2 && html`<${Confirm2} label=${`Arrancar con los ${listos.size} que están`} onYes=${run(async () => { await api.rpc('arrancar_con_listos', { p_cubo: c.id }); await reloadAll(); toast('Arrancando con los que están'); })} />`}
     </div>`}
@@ -834,15 +830,6 @@ function CuboView({ S, c, arg }) {
     if (dates.some(d => d.day === nd.day)) throw new Error(`El ${fmtDay(nd.day)} ya está propuesto`);
     await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, start_time: nd.time || null }); setNd({ ...nd, day: '' }); play('up'); });
   const day = c.status !== 'open';
-  // Accesos rápidos a las secciones de la pantalla, con un dato de cada una.
-  const exC = (S.expenses || []).filter(x => x.cubo_id === c.id), shC = (S.shop_items || []).filter(x => x.cubo_id === c.id);
-  const myBal = exC.length ? L.settle(exC, (S.settlements || []).filter(x => x.cubo_id === c.id), ids.length ? ids : [me], 10).balance.get(me) || 0 : 0;
-  const go = id => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const jumps = items => html`<nav class="jumps" aria-label="Ir a">${items.map(([id, l, x, cls]) => id.startsWith('#')
-    ? html`<a href=${id} class=${'jp ' + (cls || '')}>${l}${x && html`<small>${x}</small>`}</a>`
-    : html`<button type="button" class=${'jp ' + (cls || '')} onClick=${() => id === 'cfg' ? openCfg() : go(id)}>${l}${x && html`<small>${x}</small>`}</button>`)}</nav>`;
-  const jAsado = ['asado-h', 'Asado', shC.length ? `${shC.filter(x => x.done).length}/${shC.length}` : ''];
-  const jGastos = ['gastos-h', 'Gastos', !exC.length ? '' : myBal > 4 ? 'te deben ' + money(myBal) : myBal < -4 ? 'debés ' + money(-myBal) : 'al día', myBal < -4 ? 'neg' : ''];
   const statusTxt = (c.is_test ? '🧪 Prueba · ' : '') + { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
   const delCubo = run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo de prueba borrado'); location.hash = 'cubo'; });
 
@@ -872,7 +859,6 @@ function CuboView({ S, c, arg }) {
   // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
     <div class="body"><${PendNote} S=${S} /><${Instalar} home />
-      ${jumps([['cfg', '⚙ Ajustes', ''], ['#torneo', 'Cubo', c.status === 'playing' ? 'en juego' : ''], ...(S.cubo_photos ? [['fotos-' + c.id, 'Fotos', String(S.cubo_photos.filter(p => p.cubo_id === c.id).length || '')]] : []), jAsado, jGastos])}
       <${Mesa8} S=${S} c=${c} dia />
       <${Fotos} S=${S} c=${c} />
       <${Asado} S=${S} c=${c} />
@@ -885,23 +871,18 @@ function CuboView({ S, c, arg }) {
 
   // ---- En armado: inscripción, fecha y sede (y ya se puede ir armando el asado).
   return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
-    <div class="hud"><span class="up">${tot}/8 ANOTADOS</span><span>${c.clock_mode === 'chess' ? 'AJEDREZ ' + c.clock_minutes + "'" : 'RONDAS ' + c.clock_minutes + "'"}</span><span class="cr">${tot < 5 ? `FALTAN ${5 - tot}` : tot < 8 ? `${8 - tot} LUGARES` : 'LLENO'}</span></div>
     <div class="body">
-      ${jumps([['cfg', '⚙ Ajustes', ''], ['sec-fecha', 'Fecha', c.day ? fmtDay(c.day) : 'votando'], ['sec-sede', 'Sede', venue ? venue.name : ''], jAsado, jGastos])}
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
-      <p class="lbl">${tot} anotados · mínimo 5 · ideal 8</p>
       <${Mesa8} S=${S} c=${c} onJoin=${toggle} />
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
-      <div class="meter">${Array.from({ length: 8 }, (_, i) => html`<span class=${(i < Math.min(tot, 8) ? 'f ' : '') + (i >= 5 ? 'i' : '')}></span>`)}</div>
       ${fanBox}
       <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
       ${addOther}
 
-      <h3 class="sec" id="sec-fecha">Fecha y hora</h3>
+      <h3 class="sec">Fecha y hora</h3>
       ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en Ajustes del cubo.</p>`}
       ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button></div>`
-        : html`${dates.length === 0 && html`<p class="hint">No quedó ninguna fecha propuesta: proponé una abajo.</p>`}
-          ${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
+        : html`${dates.map(d => { const vs = S.date_votes.filter(v => v.date_id === d.id), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si');
           const gone = d.day < today(), canRm = gone || boss || d.proposed_by === me;
           return html`<div class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} pueden · ${vs.filter(v => v.answer === 'quizas').length} quizás`}</span></div>
             ${!gone && html`<div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
@@ -913,12 +894,12 @@ function CuboView({ S, c, arg }) {
           <details class="more" open=${dates.length === 0}><summary>Proponer otra fecha</summary>
             <form class="dtrow" onSubmit=${addDate}><${Fh} t="date" min=${today()} aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><${Fh} t="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit">+</button></form></details>`}
 
-      <h3 class="sec" id="sec-sede">Sede</h3>
+      <h3 class="sec">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
 
-      ${c.is_test && html`<p class="hint">🧪 Cubo de prueba: no hace falta confirmarlo. Con 2 anotados ya se arranca desde la pestaña Cubo.</p>`}
+      ${c.is_test && html`<p class="hint">🧪 Cubo de prueba: con 2 anotados ya se arranca desde Partida.</p>`}
       ${!c.is_test && canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
-      ${!c.is_test && !canConfirm && html`<p class="hint">Para confirmar: fecha elegida, sede y al menos 5 anotados. Al confirmar, esta pantalla pasa a ser la del día: torneo, asado y gastos.</p>`}
+      ${!c.is_test && !canConfirm && html`<p class="hint">Para confirmar falta: ${[!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', tot < 5 && `${5 - tot} ${tot === 4 ? 'anotado' : 'anotados'}`].filter(Boolean).join(', ')}.</p>`}
 
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
@@ -965,7 +946,6 @@ function Asado({ S, c }) {
       ${x.who ? html`<button class="whob" title=${x.who === me ? 'Tocá para soltarlo' : ''} onClick=${() => x.who === me && upd(x, { who: null })}><${Av} m=${S.mem.get(x.who)} />${x.who === me ? 'Yo' : S.name(x.who)}</button>`
         : html`<button class="btn ghost small" onClick=${() => { upd(x, { who: me }); play('coin'); }}>Lo llevo</button>`}
       <button class="del" aria-label=${'Borrar ' + x.item} onClick=${run(() => api.remove('shop_items', { id: x.id }))}>✕</button></li>`)}</ul>
-    ${items.length > 0 && html`<p class="hint">Con "$ Poner precio" queda cargado en Gastos como pagado por quien lo lleva, y se divide entre todos.</p>`}
     <form class="addrow" onSubmit=${add}><input placeholder="Agregar (ej: Fernet)" aria-label="Qué hace falta" maxlength="60" value=${it} onInput=${e => setIt(e.target.value)} /><input class="qty" placeholder="Cant." aria-label="Cantidad" maxlength="20" value=${q} onInput=${e => setQ(e.target.value)} /><button class="btn ghost small" type="submit" aria-label="Agregar a la lista">+</button></form>
   </section>`;
 }
@@ -1005,10 +985,9 @@ function Gastos({ S, c, players: pl }) {
       return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
         <button class="xpay" onClick=${() => setPayQ(payQ === t.from + t.to ? null : t.from + t.to)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
         ${payQ === t.from + t.to && html`<span class="rmq payq">¿${t.from === me ? 'Ya le pasaste' : `${S.name(t.from)} ya le pasó`} ${money(t.amount)}? <button class="link" onClick=${() => pay(t)}>Sí, pagado</button> <button class="link" onClick=${() => setPayQ(null)}>No</button></span>`}
-        ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>
-      <p class="hint">Montos redondeados a $10. Tocá ✓ cuando se haya hecho la transferencia.</p>`}
+        ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>`}
     ${ex.length > 0 && html`<details class="more how"><summary>¿Cómo se calcula?</summary>
-      <p>${allAll ? html`Total ${money(total)} entre los ${players.length} anotados: <b>${money(total / players.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también.</p>
+      <p>${allAll ? html`Total ${money(total)} entre los ${players.length} anotados: <b>${money(total / players.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también. Los montos se redondean a $10.</p>
       ${bd.outsiders.length > 0 && html`<p class="warn">${bd.outsiders.map(id => S.name(id)).join(', ')} pagó pero no está anotado: no entra en la división y se le devuelve todo. Si viene, anotalo.</p>`}
       <ul class="bd">${bd.rows.map(r => html`<li class=${r.id === me ? 'me' : ''}><span class="bdn"><b>${S.name(r.id)}</b><span class=${r.net > 4 ? 'pos' : r.net < -4 ? 'neg' : ''}>${Math.abs(r.net) <= 4 ? 'al día' : (r.net > 0 ? 'le deben ' : 'debe ') + money(Math.abs(r.net))}</span></span>
         <small>pagó ${money(r.paid)} · le toca ${money(r.share)}${r.sent ? ' · ya pasó ' + money(r.sent) : ''}${r.received ? ' · ya recibió ' + money(r.received) : ''}</small></li>`)}</ul>
@@ -1039,6 +1018,7 @@ function Pasados({ S }) {
   const me = S.me.id;
   let mine = 0; for (const r of S.owed.values()) mine += r.balance.get(me) || 0;
   const pend = S.owed.size;
+  if (!S.closed.length && !S.cancelled.length) return null;
   return html`<section class="dsec">
     <h3 class="sec">Cubos pasados</h3>
     ${Math.abs(mine) > 4 && html`<a class=${'mybal aslink ' + (mine > 0 ? 'pos' : 'neg')} href="#historial">${mine > 0 ? `De cubos pasados te deben ${money(mine)}` : `De cubos pasados debés ${money(-mine)}`}</a>`}
@@ -1126,7 +1106,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
   const st = { proposed: 'Falta que el dueño confirme', available: 'Disponible', unavailable: 'No disponible' };
   return html`
     ${cv.map(x => { const v = S.venues.find(v => v.id === x.venue_id); if (!v) return null; const own = S.mem.get(v.owner_id); const mine = v.owner_id === me || !own?.user_id || S.adminId === me;
-      return html`<div class="card vote"><div class="vh"><b>${v.name}</b><span class=${'mute st-' + x.state}>${st[x.state]}</span></div>
+      return html`<div class="card vote"><div class="vh"><b>${v.name}</b>${!mine && html`<span class=${'mute st-' + x.state}>${st[x.state]}</span>`}</div>
         ${mine && html`<div class="seg3">${[['available', 'Disponible'], ['unavailable', 'No disponible']].map(([k, l]) => html`<button aria-pressed=${x.state === k} onClick=${run(() => api.update('cubo_venues', { cubo_id: c.id, venue_id: v.id }, { state: k }))}>${l}</button>`)}</div>`}
         <div class="vfoot">${x.state === 'available' && html`<button class="link" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}
           ${(boss || x.proposed_by === me || mine) && (rmV === v.id
@@ -1146,14 +1126,8 @@ function TorneoTab({ S }) {
   const c = S.cubo;
   if (!c) return html`<${Bar} title="Partida" sub="Sin cubo en juego: partidas libres" /><div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
   if (c.status === 'open' && !c.is_test) {
-    const falta = [!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', S.players.length < 5 && `${5 - S.players.length} anotados más (hay ${S.players.length})`].filter(Boolean);
     return html`<${Bar} title="Partida" sub="El cubo todavía no está confirmado" />
-    <div class="body"><${MyMatch} S=${S} />
-      <div class="card"><p><b>El torneo se arranca con el cubo confirmado, el día del cubo.</b></p>
-        <p>${falta.length ? 'Falta: ' + falta.join(', ') + '. Después, confirmarlo en iasejuega.' : 'Ya está todo: falta tocar "Confirmar cubo" en iasejuega.'}</p>
-        <a class="btn ghost aslink" href="#cubo">Ir a iasejuega</a></div>
-      <${FreeMatches} S=${S} />
-      <${Tools} S=${S} /></div>`;
+    <div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
   }
   return html`<${Tourney} S=${S} c=${c} />`;
 }
@@ -1213,18 +1187,17 @@ function Tourney({ S, c }) {
       ${over && champ && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(champ)} onClose=${() => closeCubo(champ, second)} />`}`;
   };
 
-  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', elim ? 'Eliminación directa' : 'Suizo', c.collection, cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`].filter(Boolean).join(' · ')} chip=${html`<span class="crown">${players.length} jugadores</span>`} />
+  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`, !elim && 'Suizo', c.collection].filter(Boolean).join(' · ')} />
     <div class="body">
       <a class="cfg" href="#cubo/ajustes">⚙ Ajustes del cubo</a>
       <${MyMatch} S=${S} c=${c} />
-      ${done.map(d => html`<div class="card"><b>Draft ${d.n}</b> — ganó <b class="win">${nick(d.winner_id)}</b></div>`)}
+      ${done.length > 0 && html`<ul class="dlines">${done.map(d => html`<li>Draft ${d.n}<b>♛ ${nick(d.winner_id)}</b></li>`)}</ul>`}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
         ${!finals.length && done.length >= 2 && (ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó todos los drafts: es ganador directo y suma una final.</p><${CloseCubo} S=${S} c=${c} label="Cerrar cubo" onClose=${() => closeCubo(ws[0], ws[0])} /></div>`
           : html`<button class="btn" onClick=${createFinal}>${ws.length === 2 ? `Jugar la final: ${nick(ws[0])} vs ${nick(ws[1])}` : `Jugar el triangular: ${ws.map(nick).join(', ')}`}</button>`)}
         ${finals.length > 0 && finalBlock()}
         ${!finals.length && html`<div class="card form"><p class="lbl">Arrancar Draft ${drafts.length + 1}</p>
           ${!elim && html`<label class="lbl" for="rr">Rondas</label><${Desplegable} id="rr" label="Rondas" value=${cfg.rounds} onChange=${v => setCfg({ ...cfg, rounds: String(v) })} options=${[2, 3, 4, 5].filter(n => n < Math.max(players.length, 3)).map(n => ({ v: n, l: n + ' rondas' }))} />`}
-          ${elim && html`<p class="hint">Eliminación directa: el que pierde queda afuera. Si son impares, en la primera ronda uno pasa directo (bye); después, si sobra uno, se ofrece un eliminado para bajarlo.</p>`}
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
           ${conListos ? ''
@@ -1243,7 +1216,6 @@ function CloseCubo({ S, c, label, onClose }) {
   if (S.cubo_photos == null) return html`<button class="btn" onClick=${onClose}>${label}</button>`;
   const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin');
   if (!ph) return html`<div class="card adminph"><p><b>Antes de cerrar: la foto del nuevo admin</b></p>
-    <p class="hint">La de siempre, con el ganador al final. Queda en el registro del cubo y en la Copa.</p>
     <${PhotoUp} S=${S} c=${c} kind="admin" label="📷 Subir foto del nuevo admin" /></div>`;
   return html`<div class="adminok"><img src=${ph.url} alt="Foto del nuevo admin" /><button class="btn" onClick=${onClose}>${label}</button></div>`;
 }
@@ -1274,7 +1246,7 @@ function Fotos({ S, c, title = 'Fotos del día' }) {
   return html`<section class="dsec" aria-labelledby=${'fotos-' + c.id}>
     <h3 class="sec" id=${'fotos-' + c.id}>📷 ${title} ${ps.length > 0 && html`<span class="mute">· ${ps.length}</span>`}</h3>
     ${ps.length > 0 ? html`<div class="pgrid">${ps.map(p => html`<button class=${'ph ' + p.kind} onClick=${() => setZoom(p)} aria-label=${p.kind === 'admin' ? 'Foto del admin' : 'Foto'}><img loading="lazy" src=${p.url} alt="" />${p.kind === 'admin' && html`<b>♛ ADMIN</b>`}</button>`)}</div>`
-      : html`<p class="hint">La foto de antes de arrancar a draftear y las que vayan sacando: todas quedan acá.</p>`}
+      : ''}
     <${PhotoUp} S=${S} c=${c} />
     ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${zoom.url} alt="" /><p class="mute">${zoom.kind === 'admin' ? '♛ Foto del admin · ' : ''}subió ${S.name(zoom.uploaded_by) || '—'}</p>
       ${zoom.uploaded_by === me && html`<button class="link" onClick=${run(async e => { e.stopPropagation(); await api.remove('cubo_photos', { id: zoom.id }); setZoom(null); })}>Borrar foto</button>`}<p class="mute">Tocá para cerrar</p></div>`}
@@ -1282,10 +1254,11 @@ function Fotos({ S, c, title = 'Fotos del día' }) {
 }
 
 // Tu partida en juego, arriba de todo en Torneo: un toque y abre el contador a pantalla completa.
+const porFirmar = (S, c) => S.matches.find(x => x.p2 && (x.p1 === S.me.id || x.p2 === S.me.id) && (x.is_free || !c || x.cubo_id === c.id) && x.g1 != null && !signed(x));
 function MyMatch({ S, c }) {
   const me = S.me.id;
   const mine = x => x.p2 && (x.p1 === me || x.p2 === me) && (x.is_free || !c || x.cubo_id === c.id);
-  const toSign = S.matches.find(x => mine(x) && x.g1 != null && !signed(x));
+  const toSign = porFirmar(S, c);
   if (toSign) return html`<div class="mymatch sigcard"><span class="mmt">FIRMÁ EL RESULTADO</span><${Sign} S=${S} m=${toSign} /></div>`;
   const m = S.matches.filter(x => mine(x) && x.g1 == null).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
   if (!m) return null;
@@ -1320,7 +1293,6 @@ function FreeMatches({ S }) {
       <${Desplegable} label="Jugador 2" placeholder="Contra…" value=${p2} onChange=${setP2} options=${people.map(m => ({ v: m.id, l: m.nick, av: m }))} />
       <button class="btn" type="submit">▶ Jugar</button>
     </form>
-    <p class="hint">Contador de vidas y veneno compartido: cada uno lo ve en su celu, aunque jueguen a distancia. No suma para nada y no se guarda en ningún lado.</p>
   </section>`;
 }
 
@@ -1397,7 +1369,7 @@ function DaditosTab({ S, arg }) {
   const armar = () => { const id = m.crear(); play('coin'); location.hash = 'daditos/' + id; };
   const sumarme = b => { m.unirme(b.id); play('coin'); location.hash = 'daditos/' + b.id; };
   const noms = b => b.jugadores.map(j => S.name(j)).join(', ');
-  return html`<${Bar} title="Daditos" sub="Cantá, mentí y desconfiá" />
+  return html`<${Bar} title="Daditos" sub="Cantá, mentí y desconfiá" chip=${html`<a class="crown" href="#torneo">◀ Volver</a>`} />
   <div class="body dd">
     ${mia ? html`<a class="btn aslink ddgo" href=${'#daditos/' + mia.id}>🎲 Volver a tu mesa</a>` : html`<button class="btn ddgo" onClick=${armar}>🎲 Armar mesa</button>`}
     ${esperando.length > 0 && html`<h3 class="sec">Mesas esperando gente</h3>${esperando.map(b => html`<div class="card ddmesa">
@@ -1405,7 +1377,7 @@ function DaditosTab({ S, arg }) {
       ${!mia && b.jugadores.length < 6 && html`<button class="btn small" onClick=${() => sumarme(b)}>Sumarme</button>`}</div>`)}`}
     ${jugando.length > 0 && html`<h3 class="sec">Jugando ahora</h3>${jugando.map(b => html`<a class="card aslink ddmesa" href=${'#daditos/' + b.id}>
       <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>${noms(b)}</b><small>Ronda ${b.ronda} · mirar</small></span></a>`)}`}
-    ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas. Armá una y avisale a la barra: la ven acá y en Partida (con la app abierta).</p>`}
+    ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas.</p>`}
     <details class="card ddreglas"><summary>Cómo se juega</summary><ul>
       <li>Cada uno arranca con 5 dados tapados. Solo ves los tuyos.</li>
       <li>Por turno se canta cuántos dados de un número hay <b>entre todos los de la mesa</b>: "hay 3 cuatros".</li>
@@ -1414,7 +1386,6 @@ function DaditosTab({ S, arg }) {
       <li>El que pierde arranca la ronda siguiente con un dado menos. Sin dados, afuera. Gana el último que queda.</li>
       <li>No hay comodines. Tenés 45 segundos por turno: si se te pasan, la app desconfía por vos.</li>
       <li>No se guarda nada: es para pasar el rato. Dejá la app abierta mientras jugás.</li></ul></details>
-    <a class="btn ghost aslink" href="#torneo">← Volver a Partida</a>
   </div>`;
 }
 
@@ -1567,13 +1538,12 @@ function DraftView({ S, c, d, matches, players }) {
   const canDrop = seats.includes(me) && !dropped.includes(me) && (!elim || st.alive.includes(me)) && !(elim && st.winner);
   const lastRound = elim ? st.alive.length <= 1 : d.current_round >= d.rounds;
   return html`
-    ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p><small class="mute">Arrancó con la hora del servidor</small></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
+    ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
       : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
     ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${seats.map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
     ${!round.length && !trabada && html`<div class="card"><p>Sorteando la ronda ${d.current_round}…</p></div>`}
     ${!round.length && trabada && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
-    ${round.length > 0 && html`<p class="hint">Sorteo #${round[0]?.seed || '----'}</p>`}
     ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
     ${allIn && !lastRound && needVol && html`<div class="card"><p class="lbl">Sobra uno en carrera: ¿qué eliminado se ofrece para bajar ganador?</p>
       <div class="chips">${outs.map(([id]) => html`<button type="button" aria-pressed=${vol === id} onClick=${() => setVol(vol === id ? null : id)}>${S.name(id)}</button>`)}</div>
@@ -1601,11 +1571,11 @@ function MatchRow({ S, m }) {
   const reported = m.g1 != null;
   return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
       <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${S.name(m.p1)}</span></div>
-      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}` : 'en juego'}</div></div>
+      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}${signed(m) ? ' ✓' : ''}` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
-    ${(!reported || edit) ? (canEdit ? html`<div class="scores">${SCORES.filter(x => !noDraw || x[0] !== x[1]).map(x => html`<button onClick=${() => { report(x); setEdit(false); }}>${x[0]}-${x[1]}</button>`)}</div>` : html`<p class="hint">El resultado lo cargan los que juegan.</p>`)
-      : html`<${Sign} S=${S} m=${m} />${canEdit && html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`}`;
+    ${(!reported || edit) ? (canEdit ? html`<div class="scores">${SCORES.filter(x => !noDraw || x[0] !== x[1]).map(x => html`<button onClick=${() => { report(x); setEdit(false); }}>${x[0]}-${x[1]}</button>`)}</div>` : '')
+      : html`${!signed(m) && porFirmar(S, c)?.id !== m.id && html`<${Sign} S=${S} m=${m} />`}${canEdit && html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`}`;
 }
 
 // Una partida vale cuando la firman los dos (los byes y quienes no tienen la app firman solos).
@@ -1832,19 +1802,18 @@ function CopaTab({ S }) {
   const champs = y < nowY ? L.cupChampions(rank) : []; // cierra sola al pasar a enero
   const KIND = { cubo: 'Cubo', comillas: 'Cucomillas', cupanchito: 'Cupanchito' };
   const blk = (x, fin) => html`<i class=${(fin ? 'f ' : '') + (x.kind === 'cubo' ? '' : x.kind)} title=${(fin ? 'Final de ' : '') + KIND[x.kind] + ' de ' + x.n}>${x.n || ''}</i>`;
-  const admin = S.mem.get(S.adminId);
   return html`<${Bar} title=${liga ? 'Liga eterna' : hist ? 'Histórico' : 'Cucopa ' + y} sub=${hist ? 'Todas las copas, desde ' + years[years.length - 1] : season?.name ? 'Edición ' + season.name : 'Copa anual'} chip=${hist || liga ? null : html`<${Desplegable} cls="crown" label="Año" value=${y} onChange=${v => setY(+v)} options=${years.map(x => ({ v: x, l: String(x) }))} />`} />
     <div class="body">
       <div class="seg3 cuptabs">${[['copa', '🏆 Copa'], ['hist', '📜 Histórico'], ['liga', '📈 Liga']].map(([k, l]) => html`<button aria-pressed=${vista === k} onClick=${() => setVista(k)}><b>${l}</b></button>`)}</div>
       ${liga ? html`<${Liga} S=${S} />` : hist ? html`<${Historico} S=${S} years=${years.filter(x => x <= nowY)} onYear=${x => { setY(x); setVista('copa'); }} />` : html`
       ${champs.length > 0 && html`<div class="hero champ">${champs.map(id => html`<${Av} m=${S.mem.get(id)} cls="av56" />`)}<div><p class="t">🏆 ${champs.length > 1 ? 'Campeones' : 'Campeón'} ${y}</p><p>${champs.map(id => S.name(id)).join(' y ')}</p>${champs.length > 1 && html`<small class="mute">Empate en todo: título compartido</small>`}</div></div>`}
-      ${y === nowY && rank.length > 0 && html`<p class="hint">La Copa ${y} cierra sola el 31/12 a las 23:59. Gana quien más cubos ganó; si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales.</p>`}
-      ${y === nowY && admin && html`<div class="hero"><${Av} m=${admin} cls="av56" /><div><p class="t">♛ Admin del cubo</p><p>${admin.nick}</p><small class="mute">Tiene la corona hasta el próximo cubo</small></div></div>`}
-      ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`].filter(Boolean).join(' · ')}${sum.avg ? ` · ${sum.avg} jugadores en promedio (máx. ${sum.max})` : ''}</small></div>`}
+      ${sum.total > 0 && html`<div class="cupsum"><b>${sum.total}</b><span>cubos en ${y}</span><small>${[sum.cubo && sum.cubo < sum.total && `${sum.cubo} cubo${sum.cubo > 1 ? 's' : ''}`, sum.comillas && `${sum.comillas} cucomillas`, sum.cupanchito && `${sum.cupanchito} cupanchito${sum.cupanchito > 1 ? 's' : ''}`, sum.avg && `${sum.avg} jugadores en promedio (máx. ${sum.max})`].filter(Boolean).join(' · ')}</small></div>`}
       <div class="rank">${rank.map((r, i) => html`<div class="rk"><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><div class="nm"><span>${S.mem.get(r.id)?.nick}</span>
         <div class="bars">${r.won.map(x => blk(x))}${r.lost.map(x => blk(x, true))}</div></div><span class="w">${r.wins}</span></div>`)}</div>
       ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
       <div class="key"><span><i></i>Cubo</span><span><i class="comillas"></i>Cucomillas</span><span><i class="cupanchito"></i>Cupanchito</span><span><i class="f"></i>Final</span><small>El número es de cuántos era el cubo.</small></div>
+      ${y === nowY && rank.length > 0 && html`<details class="more how"><summary>¿Cómo se gana?</summary>
+        <p>Gana quien más cubos ganó. Si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales. Cierra sola el 31/12 a las 23:59.</p></details>`}
       <${CopaAdmin} S=${S} y=${y} season=${season} rank=${rank} />
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
       ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
@@ -1869,7 +1838,7 @@ function Historico({ S, years, onYear }) {
       <div class="hr hh" role="row"><span>#</span><span>Cubero</span><span title="Copas ganadas">🏆</span><span title="Cubos ganados">G</span><span title="Finales perdidas">P</span><span title="Finales jugadas">F</span></div>
       ${tabla.map((r, i) => html`<div class="hr" role="row"><span class="pos">${i + 1}</span><span class="nm"><${Av} m=${S.mem.get(r.id)} />${S.mem.get(r.id)?.nick || '?'}</span><span>${r.copas || ''}</span><b>${r.wins}</b><span>${r.finals}</span><span>${r.wins + r.finals}</span></div>`)}
     </div>
-    <p class="hint">G: cubos ganados · P: finales perdidas · F: finales jugadas · 🏆: copas ganadas. Ordenado por cubos ganados y después por finales. Tocá un año para ver esa copa.</p>`;
+    <p class="hint">G: cubos ganados · P: finales perdidas · F: finales jugadas</p>`;
 }
 
 // Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
@@ -1884,12 +1853,12 @@ function Liga({ S }) {
   const how = html`<details class="more how"><summary>¿Cómo funciona?</summary>
     <p>Usa <b>Glicko-2</b> (de Mark Glickman), una mejora del Elo: además del puntaje guarda cuánta confianza hay en él. Todos arrancan en 1500.</p>
     <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan.</p>
-    <p>Quien jugó poco o hace mucho que no viene tiene un "±" grande: sus partidas lo mueven más rápido. El orden usa el puntaje prudente (puntaje − 2 × incertidumbre), así nadie queda arriba con dos partidas de suerte.</p>
+    <p>Quien jugó poco o hace mucho que no viene tiene un "±" grande: sus partidas lo mueven más rápido. El orden usa el puntaje prudente (puntaje − 2 × incertidumbre), así nadie queda arriba con dos partidas de suerte. "vos 3-1" es cómo te fue contra esa persona.</p>
     <p>Fuente: <a href="http://www.glicko.net/glicko/glicko2.pdf" target="_blank" rel="noopener">glicko.net/glicko/glicko2.pdf</a></p></details>`;
   if (!rows.length) return html`<div class="card"><p><b>Arranca el 1/1/2027.</b> Desde ahí, cada partida firmada de un cubo mueve el puntaje de los dos.</p></div>${how}`;
   return html`<div class="stand liga">${rows.map((r, i) => { const [a, b] = vs(me, r.id);
       return html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}<small>${r.w}-${r.l}${r.id !== me && a + b ? ` · vos ${a}-${b}` : ''}</small></span><span class="mute">±${2 * r.rd}</span><b>${r.r}</b></div>`; })}</div>
-    <p class="hint">"vos 3-1": cómo te fue contra esa persona en la liga.</p>${how}`;
+    ${how}`;
 }
 
 // Nombre de la edición (propuesto y votado) y premio.
@@ -1937,11 +1906,10 @@ function GenteTab({ S }) {
         ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>
         ${kicking === m.id && html`<div class="card kickc"><p>¿Echar a <b>${m.nick}</b>? Se borra su usuario y el apodo queda libre, con su cubero, para que lo reclame el verdadero dueño con su PIN.</p>
           <div class="row2"><button class="btn" onClick=${() => kick(m)}>Sí, echarlo</button><button class="btn ghost" onClick=${() => setKicking(null)}>No</button></div></div>`}`)}</div>
-      ${(isAdmin || isMod) ? html`<p class="hint">Como ${isAdmin ? 'Admin del cubo' : 'moderador'} podés echar a cualquiera que se haya agarrado un apodo ajeno.</p>` : html`<p class="hint">Si alguien se agarró tu apodo, avisale al Admin del cubo o a un moderador: lo echan y el apodo vuelve a quedar libre.</p>`}
-      ${ghosts.length > 0 && html`<h3 class="sec">Del historial, todavía sin entrar</h3><p class="hint">Tocá uno para armarle el cubero hasta que entre.</p>
+      ${ghosts.length > 0 && html`<h3 class="sec">Todavía sin entrar</h3><p class="hint">Tocá uno para armarle el cubero.</p>
         <div class="ghosts">${ghosts.map(g => html`<button class=${'gh ' + (edit === g.id ? 'on' : '')} onClick=${() => setEdit(edit === g.id ? null : g.id)}><${Av} m=${g} /><span>${g.nick}</span></button>`)}</div>
         ${ghosts.some(g => g.id === edit) && html`<${AvatarEditor} m=${S.mem.get(edit)} onClose=${() => setEdit(null)} />`}`}
-      <p class="hint">Para sumar a alguien, mandale el link de la app: elige su apodo, pone un PIN y cualquiera lo aprueba acá.</p>
+      <p class="hint">Para sumar a alguien, mandale el link de la app. Cualquiera lo aprueba acá.</p>
     </div>`;
 }
 
@@ -1967,7 +1935,6 @@ function AjustesTab({ S, mode, setMode }) {
             <input id="al" value=${alias} placeholder="ej: taladro.mp" autocomplete="off" onInput=${e => setAlias(e.target.value)} /><button class="btn" type="submit">Guardar</button></form>
             ${me.pay_alias && html`<button class="link small" onClick=${() => { setAlias(me.pay_alias); setAliasEd(false); }}>Cancelar</button>`}`
           : html`<div class="aliasok"><span><small>✓ Guardado</small><b>${me.pay_alias}</b></span><button class="btn ghost small" onClick=${() => setAliasEd(true)}>Cambiar</button></div>`}
-        <p class="hint">Aparece cuando alguien te tiene que pasar plata en un cubo.</p>
       </div>
       <${Instalar} />
       <h3 class="sec">Avisos en el celu</h3>
@@ -1978,7 +1945,6 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
         <p class="lbl">Tema del grupo ${isAdmin || isModOf(S) ? '' : '(lo eligen el Admin y los mods)'}</p>
         <div class="seg3" style="grid-template-columns:repeat(2,1fr)">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa'], ...Object.entries(LISTOS).map(([k, t]) => [k, t.nombre]), ...(S.settings.tema_ia && S.settings.theme === 'ia' ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
-        <p class="hint">¿Quieren otro tema? Pedíselo al admin.</p>
         ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
       <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>
@@ -2091,8 +2057,7 @@ function Fondos({ S, puede }) {
       <button class=${'fo' + (!cur ? ' on' : '')} disabled=${!puede} aria-pressed=${!cur} aria-label="Ciudad" onClick=${run(() => guardar({ ...f, cur: null }))}><span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(false) }} /><small>Ciudad</small></button>
       ${f.list.map((u, i) => html`<span class=${'fo' + (cur === u ? ' on' : '')}><button disabled=${!puede} aria-pressed=${cur === u} aria-label=${'Fondo ' + (i + 1)} onClick=${run(() => guardar({ ...f, cur: u }))}><img src=${u} alt="" /></button>${puede && html`<button class="fx" aria-label="Borrar imagen" onClick=${() => sacar(u)}>✕</button>`}</span>`)}
       ${puede && html`<label class="fo fadd" for="fup">${busy ? '…' : '+ Imagen'}</label><input id="fup" type="file" accept="image/*" hidden disabled=${busy} onChange=${subir} />`}
-    </div>
-    ${puede && html`<p class="hint">Conviene una imagen apaisada (ancha). Se ve recortada a lo ancho, pegada abajo.</p>`}`;
+    </div>`;
 }
 
 // Fecha y hora siempre a la argentina (26/12/2026, 16:00), aunque el celu esté en inglés:
@@ -2214,7 +2179,6 @@ function Tour({ onClose }) {
         ${i > 0 ? html`<button class="link small" onClick=${() => { setI(i - 1); play('tick'); }}>Atrás</button>` : html`<button class="link small" onClick=${cerrar}>Saltear</button>`}
         <button class="btn small" onClick=${() => { if (ultimo) cerrar(); else { setI(i + 1); play('up'); } }}>${ultimo ? '¡A jugar!' : 'Siguiente'}</button>
       </div>
-      <p class="hint">${i + 1} de ${TOUR.length}</p>
     </div></div>`;
 }
 
@@ -2259,7 +2223,7 @@ function Avisos({ S }) {
     <p class="lbl">Silencio (no llegan avisos; se mandan después)</p>
     <div class="row2 quiet"><label>De <${Desplegable} label="Silencio desde" value=${prefs.quiet_from} onChange=${v => save({ quiet_from: +v })} options=${HORAS.map(h => ({ v: h, l: h + ':00' }))} /></label>
       <label>a <${Desplegable} label="Silencio hasta" value=${prefs.quiet_to} onChange=${v => save({ quiet_to: +v })} options=${HORAS.map(h => ({ v: h, l: h + ':00' }))} /></label></div>
-    <p class="hint">${prefs.quiet_from === prefs.quiet_to ? 'Sin horario de silencio.' : `Entre las ${prefs.quiet_from}:00 y las ${prefs.quiet_to}:00 no te llega nada.`}</p></details>
+    ${prefs.quiet_from === prefs.quiet_to && html`<p class="hint">Sin horario de silencio.</p>`}</details>
   </div>`;
 }
 
@@ -2295,7 +2259,7 @@ function Overlays({ S }) {
       <div class="vsmark"><span>VS</span></div>
       <div class="vsd r"><div class="vsav"><${Av} m=${b} /></div><p class="vsn">${S.name(b?.id)}</p></div>
       <p class="vsf">${txt('pelea')}</p>
-      <p class="vsseed">Sorteo #${vsM.seed || '----'} · tocá para seguir</p></div>`;
+      <p class="vsseed">Tocá para seguir</p></div>`;
   }
   return null;
 }

@@ -26,7 +26,7 @@ export const COLORES = {
 };
 export const BASES = ['arcade', 'torneo', 'mesa'];
 export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, asado, gastos)', partida: 'el torneo y la partida en vivo', cubo: 'las cartas del cubo' };
-export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", esperando: 'ESPERANDO', pelea: '¡FIGHT!',
+export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',
   press_start: 'PRESS START', insert_coin: 'INSERT COIN', nuevo_retador: 'NEW CHALLENGER', jugador_listo: 'PLAYER READY',
   elegi_cubero: 'SELECT YOUR CUBERO', ganador: 'WINNER!', lleno: 'Cubo lleno' };

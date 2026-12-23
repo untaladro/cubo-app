@@ -18,7 +18,6 @@ export const CATALOGO = [
     ['.overlay', 'Fondo oscuro de las ventanas que se abren encima.'],
     ['.toast', 'Aviso que aparece arriba un ratito (.toast.bad = error).'],
     ['.sincon', 'Franja de arriba cuando no hay conexión y se ve lo último guardado.'],
-    ['.meter', 'Barra de progreso hecha de rayitas (span; span.f = lleno).'],
   ]],
   ['Barra de arriba y pestañas', [
     ['.bar', 'Barra de arriba de cada pantalla.'],
@@ -48,7 +47,6 @@ export const CATALOGO = [
     ['.vote', 'Votación de fechas.'],
     ['.shop', 'Lista del asado (li.done = comprado; .chk = tilde).'],
     ['.xfers, .payq, .xpay', 'Gastos: quién le debe a quién y botón de pagado.'],
-    ['.jumps', 'Accesos rápidos del día del cubo (asado, gastos, fotos).'],
   ]],
   ['Partida (torneo y partida en vivo)', [
     ['.mymatch', 'Tarjeta de "mi partida" del torneo (.mmt título, .mmp jugadores, .mmgo botón).'],
@@ -70,7 +68,6 @@ export const CATALOGO = [
     ['.pgrid', 'Grilla de cartas del cubo.'],
     ['.mana', 'Filtros por color (botones con el número de cartas).'],
     ['.ficha', 'Ficha de una carta abierta (.ficha-h encabezado, .ficha-cara imagen, .girar botón de dar vuelta, .cerrar).'],
-    ['.cubeinfo', 'Recuadro con la info del cubo elegido.'],
   ]],
   ['Copa, Gente y Ajustes', [
     ['.cuptabs', 'Selector Copa / Histórico / Liga.'],

@@ -14,7 +14,7 @@ const consola = r => {
   const c = CONSOLA[r], u = k => `url(temas/starcraft/consola/${r}-${k}.webp)`;
   const bi = (k, [s, f]) => { const w = s.map(x => Math.round(x * f * 10) / 10 + 'px').join(' ');
     return `border-style:solid;border-width:${w};border-image:${u(k)} ${s.join(' ')} fill / ${w} / 0 round`; };
-  return `.card,.start.attract,.hiscore,.match,.deckbox,.cubeinfo,.p9{${bi('marco', c.m)};background:none;border-radius:0;clip-path:none;backdrop-filter:none}
+  return `.card,.start.attract,.hiscore,.match,.deckbox,.p9{${bi('marco', c.m)};background:none;border-radius:0;clip-path:none;backdrop-filter:none}
 .btn:not(.ghost),.scores button,.attract .cta{${bi('boton', c.b)};background:none;border-radius:0;clip-path:none;box-shadow:none}
 .tabs{border:0;border-radius:0;box-shadow:none;padding-top:${c.barra.arriba}px;background:${u('barra')} center top/100% auto no-repeat,linear-gradient(transparent ${c.barra.arriba}px,${c.barra.fondo} ${c.barra.arriba}px)}`;
 };
@@ -34,7 +34,7 @@ export const EJEMPLOS = {
   starcraft: { formato: 1, nombre: 'StarCraft', base: 'torneo', tamano_texto: 18,
     fuentes: { titulos: 'Michroma', texto: 'Rajdhani' },
     pestanas: { iasejuega: 'Terran', partida: 'Protoss', cubo: 'Zerg' },
-    textos: { ready: 'LISTO', listo: '¿LISTO?', esperando: 'EN CAMINO', pelea: 'GL HF',
+    textos: { ready: 'LISTO', listo: '¿LISTO?', pelea: 'GL HF',
       push_start: 'EN ESPERA', proponer: 'NUEVA MISIÓN', credit: 'MINERALES 50', free_play: 'GAS 0', hi_score: 'RANKING',
       press_start: 'RECLUTAR', insert_coin: 'VACANTE', nuevo_retador: 'NUEVO RECLUTA', jugador_listo: 'EN SERVICIO',
       elegi_cubero: 'ELEGÍ TU UNIDAD', ganador: 'VICTORIA', lleno: 'SUMINISTRO 8/8' },
@@ -149,10 +149,10 @@ ${consola('protoss')}
         estilo: `
 .app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--retrato:var(--img-kerrigan);--suministro:var(--img-sup-zerg)}
 ${consola('zerg')}
-.cubeinfo,.p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px}
-.card,.cubeinfo,.p9{animation:latido 3.2s ease-in-out infinite}
+.p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px}
+.card,.p9{animation:latido 3.2s ease-in-out infinite}
 @keyframes latido{0%,100%{filter:none}50%{filter:drop-shadow(0 0 7px rgba(155,47,174,.7))}}
-@media (prefers-reduced-motion:reduce){.card,.cubeinfo,.p9{animation:none}}
+@media (prefers-reduced-motion:reduce){.card,.p9{animation:none}}
 ` },
     } },
 };

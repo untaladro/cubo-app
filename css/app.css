@@ -1,3 +1,13 @@
+/* Fuentes de la app y de los temas que trae: van en la app para no depender de Google con mala señal. */
+@font-face{font-family:"Press Start 2P";font-weight:400;font-display:swap;src:url(../fuentes/press-start-2p.woff2) format("woff2")}
+@font-face{font-family:"Luckiest Guy";font-weight:400;font-display:swap;src:url(../fuentes/luckiest-guy.woff2) format("woff2")}
+@font-face{font-family:"VT323";font-weight:400;font-display:swap;src:url(../fuentes/vt323.woff2) format("woff2")}
+@font-face{font-family:"Bungee";font-weight:400;font-display:swap;src:url(../fuentes/bungee.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(../fuentes/barlow-condensed-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../fuentes/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:"Michroma";font-weight:400;font-display:swap;src:url(../fuentes/michroma.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(../fuentes/rajdhani-500.woff2) format("woff2")}
+@font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(../fuentes/rajdhani-700.woff2) format("woff2")}
 :root{color-scheme:dark}
 /* colores del tema: un tema puede redefinirlos */
 :root{--c-ol:#000;--c-hi:#fff;--c-gold:#ffd23f;--c-ok:#5fd35a;--c-alert:#ff3b30;--c-red:#e0322b;--c-pink:#e0004d;--c-cyan:#7fe3ff;--c-cream:#fff6e0;--c-dark:#1a1020;--c-live-edge:#3a2d55;--c-live-hi:#6b5a98;--c-live-lo:#150e22;--c-live-top:#1a1229;--c-live-bot:#0b0712;--c-live-btn:#45366a;--c-live-btn2:#2a1d45;--c-live-panel:#231a33;--c-live-mute:#b3a6c9;--c-live-card:#1b1430;--c-live-card2:#2c2142;--c-gbtn-top:#ffe066;--c-gbtn-bot:#f2a516;--c-gbtn-hi:#fff3b0;--c-gbtn-lo:#b86f00;--c-paper:#f4f1e8;--c-paper-bot:#c9c2b0;--c-paper-lo:#8c846f;--c-cupanchito:#3cb371}

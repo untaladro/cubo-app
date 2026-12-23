@@ -15,6 +15,9 @@ export const FUENTES = {
   'Merriweather': ['serif', 'Merriweather:wght@400;700'], 'Space Grotesk': ['sans-serif', 'Space+Grotesk:wght@400;700'],
 };
 
+// Las que ya vienen con la app (carpeta fuentes, declaradas en css/app.css): no se piden a Google.
+const PROPIAS = ['Press Start 2P', 'VT323', 'Luckiest Guy', 'Bungee', 'Barlow Condensed', 'Michroma', 'Rajdhani'];
+
 // Claves de color de la ficha -> variable CSS. Las que falten salen del estilo base.
 export const COLORES = {
   fondo: '--bg', panel: '--panel', texto: '--ink', apagado: '--mute', acento: '--a1', destacado: '--a2', info: '--a3', linea: '--line',
@@ -225,7 +228,7 @@ export function aplicar(f, sel = 'ia') {
   if (!f) { st?.remove(); return; }
   if (!st) { st = document.createElement('style'); st.id = 'tema-' + sel; document.head.append(st); }
   st.textContent = cssDe(f, sel);
-  const faltan = [f.fuentes.titulos, f.fuentes.texto, ...(f.fuentes.otras || [])].filter(n => n && !document.querySelector(`link[data-fuente="${n}"]`) && !/Press Start|VT323|Luckiest|Bungee|Barlow|Cinzel|Alegreya/.test(n));
+  const faltan = [f.fuentes.titulos, f.fuentes.texto, ...(f.fuentes.otras || [])].filter(n => n && !document.querySelector(`link[data-fuente="${n}"]`) && !PROPIAS.includes(n));
   for (const n of faltan) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.fuente = n; l.href = `https://fonts.googleapis.com/css2?family=${FUENTES[n]?.[1] || n.replace(/ /g, '+') + ':wght@400;700'}&display=swap`; document.head.append(l); }
 }
 export const textoDe = (f, k) => f?.textos?.[k] || TEXTOS[k];

@@ -1,4 +1,28 @@
 {
-  "version": "0.14.0",
-  "trae": "elegí entre tu avatar y las imágenes que ya subiste"
+ "version": "0.15.0",
+ "trae": "abre rápido aunque la señal sea mala",
+ "archivos": {
+  "index.html": "98c7bca91f22",
+  "css/app.css": "7bcedf58f9ae",
+  "js/app.js": "c7533ee55190",
+  "js/avatares-sf2-capas.js": "c090a929f073",
+  "js/avatares-sf2.js": "3a1697c680d9",
+  "js/avatares-tortugas-capas.js": "e137790ba679",
+  "js/avatares-tortugas.js": "265ed0843809",
+  "js/config.js": "f4db68d6a37d",
+  "js/daditos.js": "9bb15f645ebc",
+  "js/db.js": "4dfa7c06ac83",
+  "js/dice3d.js": "65367b41bc3a",
+  "js/fichas.js": "19c9e24c3c9f",
+  "js/libre.js": "719826327f71",
+  "js/logic.js": "d3e5092ac6f6",
+  "js/sprite.js": "e4dcbff9ad00",
+  "js/temas-catalogo.js": "f0a5051a18c1",
+  "js/temas-ejemplos.js": "40d6c3bd669c",
+  "js/temas-pedido.js": "d9276828fc4a",
+  "js/temas.js": "0f50c9fb8e07",
+  "js/ui.js": "d0a051c42773",
+  "vendor/preact-htm.js": "72284e8e9079",
+  "vendor/supabase.js": "8596965fe918"
+ }
 }

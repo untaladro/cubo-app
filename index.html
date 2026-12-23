@@ -13,8 +13,51 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png?v=caja">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=caja">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Luckiest+Guy&family=VT323&family=Bungee&family=Barlow+Condensed:wght@500;700&display=swap" rel="stylesheet">
+<script>
+// Va antes que todo lo demás, para que ande aunque falle el resto.
+// Anota los últimos errores en este celu (no se mandan a ningún lado) y los muestra si la app no arranca o se rompe.
+(function () {
+  var K = 'cubo-errores', L = []; try { L = JSON.parse(localStorage.getItem(K)) || []; } catch (e) {}
+  function hora() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getDate() + '/' + (d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+  window.cuboAnotar = function (m) { L.push(hora() + ' · ' + String(m).slice(0, 300)); L = L.slice(-10); try { localStorage.setItem(K, JSON.stringify(L)); } catch (e) {} };
+  addEventListener('error', function (e) {
+    var t = e.target;
+    if (t && t !== window) { if (/^(SCRIPT|LINK)$/.test(t.tagName)) cuboAnotar('No bajó ' + (t.src || t.href)); return; }
+    cuboAnotar((e.message || 'Error') + ' (' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || 0) + ')');
+  }, true);
+  addEventListener('unhandledrejection', function (e) { var r = e.reason; cuboAnotar((r && r.message) || r || 'Promesa sin respuesta'); });
+  function crear(t, txt, css) { var x = document.createElement(t); if (txt) x.textContent = txt; x.style.cssText = css || ''; return x; }
+  window.cuboEmergencia = function (a, titulo, borrar) {
+    a.textContent = '';
+    var c = crear('div', '', 'padding:32px 20px;font:16px/1.4 system-ui,sans-serif;color:#fff6e0;text-align:center;overflow:auto;max-height:100%;box-sizing:border-box');
+    var b = crear('button', 'Reintentar', 'font:700 16px system-ui;padding:14px 20px;background:#ffd23f;color:#1a1020;border:0;border-radius:6px;cursor:pointer');
+    var que = L.slice(-5).reverse().join('\n') || 'Sin errores anotados: puede ser la conexión.';
+    var p = crear('pre', que, 'margin:24px 0 8px;padding:12px;background:#1b1b26;color:#fff6e0;font:13px/1.4 ui-monospace,monospace;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere');
+    var k = crear('button', 'Copiar', 'font:16px system-ui;padding:10px 16px;background:none;color:#fff6e0;border:1px solid #fff6e0;border-radius:6px;cursor:pointer');
+    b.onclick = function () {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search); // vuelve al inicio, no a la pantalla rota
+      if (borrar) reintentar(); else location.reload();
+    };
+    k.onclick = function () { navigator.clipboard.writeText(que + '\n' + navigator.userAgent).then(function () { k.textContent = 'Copiado'; }, function () {}); };
+    [crear('p', titulo), b, p, k].forEach(function (x) { c.appendChild(x); }); a.appendChild(c);
+  };
+  // Borra lo guardado y arranca de cero, pero solo si hay señal: sin señal, lo guardado es lo único que hay para abrir la app.
+  function reintentar() {
+    var fin = function () { location.reload(); }, corte = window.AbortController ? new AbortController() : null;
+    setTimeout(function () { if (corte) corte.abort(); }, 4000);
+    fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store', signal: corte ? corte.signal : undefined }).then(function (r) { if (!r.ok) throw 0; }).then(function () { return Promise.all([
+      window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : 0,
+      navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }) : 0
+    ]); }).then(fin, fin);
+  }
+  // Si a los 12 segundos la app no dibujó nada, ofrece arrancar de cero. Un estilo a medio bajar no deja ver nada: se saca.
+  setTimeout(function () {
+    var a = document.getElementById('app'); if (!a || a.children.length) return;
+    [].forEach.call(document.querySelectorAll('link[rel=stylesheet]'), function (l) { if (!l.sheet) { l.remove(); window.cuboSinEstilo = true; } });
+    document.body.style.background = '#000'; cuboEmergencia(a, 'La app no arrancó.', true);
+  }, 12000);
+})();
+</script>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -39,21 +82,8 @@
 <script src="vendor/supabase.js"></script>
 <script type="module" src="js/app.js"></script>
 <script>window.__bip = null; addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); window.__bip = e; dispatchEvent(new Event('cubo-instalable')); }); addEventListener('appinstalled', function () { window.__bip = null; dispatchEvent(new Event('cubo-instalable')); });</script>
-<script>
-// Si a los 12 segundos la app no dibujó nada, ofrece arrancar de cero: borra lo guardado y recarga.
-setTimeout(function () {
-  var a = document.getElementById('app'); if (!a || a.children.length) return;
-  a.innerHTML = '<div style="padding:32px 20px;font:16px system-ui,sans-serif;color:#fff6e0;text-align:center"><p>La app no arrancó.</p><button id="reboot" style="font:700 16px system-ui;padding:14px 20px;background:#ffd23f;border:0;border-radius:6px">Reintentar</button></div>';
-  document.getElementById('reboot').onclick = function () {
-    var fin = function () { location.reload(); };
-    // Sin señal no se borra lo guardado: es lo único que hay para abrir la app.
-    fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(function (r) { if (!r.ok) throw 0; }).then(function () { return Promise.all([
-      window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : 0,
-      navigator.serviceWorker ? navigator.serviceWorker.getRegistrations().then(function (r) { return Promise.all(r.map(function (x) { return x.unregister(); })); }) : 0
-    ]); }).then(fin, fin);
-  };
-}, 12000);
-</script>
-<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});</script>
+<script>if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () {});
+// Le pasa al service worker lo que usó la página, para tenerlo guardado la próxima vez.
+if ('serviceWorker' in navigator) navigator.serviceWorker.ready.then(function (r) { setTimeout(function () { r.active.postMessage({ usados: performance.getEntriesByType('resource').map(function (x) { return x.name; }) }); }, 3000); });</script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect, useMemo, useRef } from '../vendor/preact-htm.js';
+import { html, render, useState, useEffect, useMemo, useRef, useErrorBoundary } from '../vendor/preact-htm.js';
 import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscribe, onEcho, api, copia, sesionGuardada, haySesion } from './db.js';
 import * as L from './logic.js';
 import { libre } from './libre.js';
@@ -48,10 +48,19 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.14.0';
+const VERSION = '0.15.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
+// Con mala señal el cartel espera (hasta un minuto) a que la nueva esté bajada: si no, tocarlo no cambiaría nada.
+async function bajada(v) {
+  const sw = navigator.serviceWorker?.controller, n = 'cubo-app-' + v;
+  for (let i = 0; sw && i < 20; i++) {
+    if (await caches.has(n) && await (await caches.open(n)).match('version.json')) return;
+    if (i % 5 === 0) sw.postMessage({ bajar: true });
+    await new Promise(r => setTimeout(r, 3000));
+  }
+}
 function useNewVersion() {
   const [nv, setNv] = useState(null);
   useEffect(() => {
@@ -59,7 +68,7 @@ function useNewVersion() {
       if (document.visibilityState !== 'visible') return;
       try {
         const r = await fetch('version.json', { cache: 'no-store' }), n = r.ok && await r.json();
-        if (n && /^\d+\.\d+\.\d+$/.test(n.version)) setNv(masNueva(n.version, VERSION) ? n : null);
+        if (n && /^\d+\.\d+\.\d+$/.test(n.version)) { const hay = masNueva(n.version, VERSION); if (hay) await bajada(n.version); setNv(hay ? n : null); }
       } catch {} // sin señal o respuesta rara: no se avisa nada
     };
     check(); const id = setInterval(check, 15 * 60e3); document.addEventListener('visibilitychange', check);
@@ -2197,7 +2206,7 @@ function Lento() {
   useEffect(() => { const t = setTimeout(() => setV(true), 12000); return () => clearTimeout(t); }, []);
   const reintentar = async () => {
     // Sin señal no se borra nada: lo guardado es lo único que hay para abrir la app (HEAD no pasa por el service worker).
-    const red = await fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false);
+    const red = await Promise.race([fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store' }).then(r => r.ok, () => false), new Promise(r => setTimeout(r, 4000, false))]);
     if (!red) { location.reload(); return; }
     try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch {}
     try { for (const r of await navigator.serviceWorker?.getRegistrations?.() || []) await r.unregister(); } catch {}
@@ -2395,4 +2404,11 @@ function Setup() {
     <div class="body"><p class="ready">INSERT COIN</p><p>La app está lista pero todavía no tiene los datos del proyecto de Supabase en <code>js/config.js</code>.</p><p><a href="mockups/">Ver los mockups</a></p></div></div>`;
 }
 
-render(configured ? html`<${App} />` : html`<${Setup} />`, document.getElementById('app'));
+// Si una pantalla se rompe al dibujarse, en vez de quedar trabada muestra qué pasó y deja reintentar (index.html).
+function Raiz() {
+  const [roto] = useErrorBoundary(e => { console.error(e); window.cuboAnotar?.((e?.message || e) + ' ' + String(e?.stack || '').split('\n').slice(0, 3).join(' ')); });
+  const caja = useRef(null);
+  useEffect(() => { if (roto && caja.current) window.cuboEmergencia?.(caja.current, 'Se rompió esta pantalla.'); }, [roto]);
+  return roto ? html`<div ref=${caja} style="height:100%"></div>` : configured ? html`<${App} />` : html`<${Setup} />`;
+}
+if (!window.cuboSinEstilo) render(html`<${Raiz} />`, document.getElementById('app')); // sin estilo no se entiende nada: queda la pantalla de emergencia

@@ -40,6 +40,8 @@ export const libre = {
     ch.on('broadcast', { event: 'who' }, ({ payload }) => { for (const m of Object.values(box)) if (m.p1 === payload.me || m.p2 === payload.me) share(m); });
     ch.subscribe(st => { if (st === 'SUBSCRIBED') { send('who', { me }); for (const m of Object.values(box)) share(m); } });
     addEventListener('online', () => send('who', { me }));
+    // Al desbloquear el celu se ponen al día los dos: pide lo del otro y manda lo propio.
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { send('who', { me }); for (const m of Object.values(box)) share(m); } });
   },
   create(p1, p2) {
     const id = 'libre-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), t = Date.now();

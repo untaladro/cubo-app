@@ -161,3 +161,33 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   const T = [{ member_id: 'a', result: 'ganador', participants: 6, kind: 'cubo' }, { member_id: 'b', result: 'ganador', participants: 6, kind: 'cubo' }];
   assert.equal(cupChampions(cupRanking(T)).length, 2);
   console.log('copa sin dado ok'); }
+
+// Quién jugó cuánto: llegar tarde (con sealed) o jugar un solo draft suma la parte que se jugó.
+{ const { conSealed, sealedDe, participacion, cupRanking, cubeValue, glickoPeriod, league } = await import('../js/logic.js');
+  const M = (draft_id, round, p1, p2, x = {}) => ({ draft_id, cubo_id: 'c', round, p1, p2, g1: 2, g2: 0, ...x });
+  const d1 = { id: 'd1', cubo_id: 'c', seats: ['a', 'b', 'x', 'y', 't'], winner_id: 't' }, d2 = { id: 'd2', cubo_id: 'c', seats: ['a', 'b', 'x', 'y', 't', 'z'], winner_id: 'a' };
+  const ms = [M('d1', 1, 'a', 'b'), M('d1', 1, 'x', 'y'), M('d1', 2, 'a', 't'), M('d1', 2, 'x', null), M('d2', 1, 'a', 'b'), M('d2', 1, 'x', 'y'), M('d2', 1, 't', 'z')];
+  assert.deepEqual([...conSealed(d1, ms)], ['t'], 'el que no está en la primera ronda llegó tarde'); assert.equal(conSealed(d2, ms).size, 0);
+  assert.equal(conSealed({ id: 'd9', seats: ['a', 'b'] }, ms).size, 0, 'recién sorteado y sin cruces: nadie llegó tarde');
+  const de = sealedDe([d1, d2], ms);
+  assert.deepEqual(de(ms[2]), ['t']); assert.deepEqual(de(ms[4]), []); assert.deepEqual(de(M(null, 0, 't', 'a', { is_final: true })), ['t'], 'ganó su draft con sealed: a la final va con sealed');
+  const p = participacion([d1, d2], ms); // a,b,x,y enteros; t = medio + uno; z = solo el segundo
+  assert.equal(p.gente, 6); assert.equal(p.parte.get('a'), 1); assert.equal(p.parte.get('t'), 0.75); assert.equal(p.parte.get('z'), 0.5); assert.equal(p.peso, 5.25);
+  const ocho = [...'abcdefgh'], r8 = (d, s) => s.flatMap((q, i) => i % 2 ? [] : [M(d, 1, q, s[i + 1])]);
+  for (const n of [1, 2, 3]) { const ds = Array.from({ length: n }, (_, i) => ({ id: 'q' + i, seats: ocho })); assert.equal(participacion(ds, ds.flatMap(d => r8(d.id, ocho))).peso, 8, '8 que juegan todo son 8 justos'); }
+  const siete = [{ id: 'q0', seats: ocho.slice(0, 7) }, { id: 'q1', seats: ocho }], w = participacion(siete, [...r8('q0', [...ocho.slice(0, 6), 'g', null]), ...r8('q1', ocho)]);
+  assert.equal(w.gente, 8); assert.equal(w.peso, 7.5); assert.ok(cubeValue(w.peso, 'cubo') < cubeValue(8, 'cubo') / 2, 'uno que viene a un solo draft no duplica el cubo');
+  const G = (id, x) => ({ member_id: id, result: 'ganador', participants: 8, kind: 'cubo', ...x });
+  assert.deepEqual(cupRanking([G('medio', { peso: 8, parte: 0.5 }), G('todo', { peso: 8, parte: 1 })]).map(r => [r.id, r.wins]), [['todo', 1], ['medio', 1]], 'el cubo ganado vale 1 igual; el peso desempata');
+  assert.equal(cupRanking([G('viejo')])[0].wv, cubeValue(8, 'cubo'), 'el historial viejo suma entero');
+  // Glicko con peso: 1 es el del paper, 2 es repetir la partida, 0.5 mueve menos que 1 y para el mismo lado.
+  const P = new Map([['a', { r: 1500, rd: 200, vol: 0.06 }], ['b', { r: 1400, rd: 30, vol: 0.06 }]]), g = x => glickoPeriod(P, x).get('a');
+  const uno = g([{ a: 'a', b: 'b', s: 1 }]), dos = g([{ a: 'a', b: 'b', s: 1 }, { a: 'a', b: 'b', s: 1 }]), medio = g([{ a: 'a', b: 'b', s: 1, w: 0.5 }]);
+  assert.ok(Math.abs(g([{ a: 'a', b: 'b', s: 1, w: 1 }]).r - uno.r) < 1e-9); assert.ok(Math.abs(g([{ a: 'a', b: 'b', s: 1, w: 2 }]).r - dos.r) < 1e-9);
+  assert.ok(medio.r > 1500 && medio.r < uno.r && medio.rd > uno.rd, 'media partida mueve menos y da menos confianza');
+  const lg = x => league([{ day: '2027-01-10', p1: 'a', p2: 'b', g1: 2, g2: 0, ...x }]).rows.find(r => r.id === 'a'); assert.ok(lg({ w: 0.5 }).r < lg({}).r); assert.equal(lg({ w: 0.5 }).w, 1);
+  // El libre no es para quien llegó tarde ni para quien ya lo tuvo, si hay otro.
+  const { elimRound, swissRound } = await import('../js/logic.js');
+  for (let i = 0; i < 200; i++) { assert.equal(elimRound(['a', 'b', 'c'], 2, null, new Set(['a', 'c'])).find(x => !x[1])[0], 'b'); assert.equal(elimRound(['a', 'b', 'c'], 2, null, new Set(['a', 'b', 'c'])).flat().filter(Boolean).length, 3);
+    const s = swissRound(['a', 'b', 'x', 'y', 't'], [M('d', 1, 'a', 'b'), M('d', 1, 'x', 'y')]); assert.notEqual(s.find(x => !x[1])[0], 't'); }
+  console.log('quién jugó cuánto ok'); }

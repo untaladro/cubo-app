@@ -44,7 +44,7 @@
     if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0, dropped: d.dropped || [] });
     return d;
   };
-  const match = (r, m) => Object.entries(m).every(([k, v]) => r[k] === v);
+  const match = (r, m) => Object.entries(m).every(([k, v]) => r[k] === v || (Array.isArray(r[k]) && v === `{${r[k].join(',')}}`)); // las listas se filtran como en PostgREST
   const res = data => Promise.resolve({ data, error: null });
   const err = msg => Promise.resolve({ data: null, error: { message: msg } });
 

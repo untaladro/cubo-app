@@ -330,3 +330,20 @@ delete from signups where cubo_id = (select id from cubos where title='finde') a
 select c.status, c.day - (now() at time zone 'America/Argentina/Buenos_Aires')::date as en_dias, (select string_agg(m.nick, ',' order by m.nick) from signups s join members m on m.id = s.member_id where s.cubo_id = c.id) as anotados,
   (select string_agg(m.nick, ',' order by m.nick) from cubo_dates d join date_votes v on v.date_id = d.id join members m on m.id = v.member_id where d.cubo_id = c.id and d.day = c.day + 1) as podian_antes from cubos c where title = 'finde';
 reset role;
+\echo '83) Avisos con hora: al confirmarse sale "Cubo confirmado" y a la mañana del cubo el recordatorio (los dos con 13:00)'
+set session_replication_role = replica;
+delete from avisos; update cubos set status = 'open', venue_id = (select id from venues limit 1) where title = 'finde';
+insert into signups (cubo_id, member_id) select (select id from cubos where title = 'finde'), id from members where status = 'active' on conflict do nothing;
+set session_replication_role = origin; select set_config('cubo.auto', '1', false);
+update cubos set status = 'confirmed' where title = 'finde' and status = 'open'; update cubos set status = 'confirmed' where title = 'finde' and status = 'open';
+select count(*) > 0 as sale, count(*) = count(distinct member_id) as uno_por_persona, bool_and(body like '%13:00%Anotate%') as con_hora from avisos where kind = 'confirmado';
+set session_replication_role = replica; update cubos set day = (now() at time zone 'America/Argentina/Buenos_Aires')::date where title = 'finde'; set session_replication_role = origin;
+select avisos_recordatorio(); select count(*) > 0 as sale, bool_and(body like '13:00%') as con_hora from avisos where kind = 'recordatorio';
+\echo '84) Llegar tarde: Chori (no jefe) se suma al draft en juego; con la lista vieja o la ronda ya sorteada no escribe nada'
+update cubos set status = 'playing' where title = 'finde'; select set_config('cubo.auto', '', false);
+insert into drafts (cubo_id, n, rounds, seats, current_round) select c.id, 1, 2, array(select id from members where nick in ('Raka', 'Taladro') order by nick), 1 from cubos c where c.title = 'finde';
+set role authenticated; select as_user(5);
+with v as (select id, seats from drafts where cubo_id = (select id from cubos where title = 'finde')), a as (update drafts d set seats = v.seats || me() from v where d.id = v.id and d.status = 'playing' and d.current_round = 1 and d.seats = v.seats::text::uuid[] returning 1) select count(*) as entra from a;
+with a as (update drafts set seats = '{}' where cubo_id = (select id from cubos where title = 'finde') and current_round = 1 and seats = array(select id from members where nick in ('Raka', 'Taladro') order by nick) returning 1) select count(*) as con_la_lista_vieja from a;
+with a as (update drafts set seats = '{}' where cubo_id = (select id from cubos where title = 'finde') and current_round = 0 returning 1) select count(*) as con_otra_ronda from a;
+reset role; select string_agg(m.nick, ',' order by o) as juegan from drafts d, unnest(d.seats) with ordinality u(id, o) join members m on m.id = u.id where d.cubo_id = (select id from cubos where title = 'finde');

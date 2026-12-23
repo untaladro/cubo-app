@@ -82,17 +82,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('no se quitó la fecha');
       await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
       if (!(await p.textContent('.dchosen b')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.dchosen b'));
-      if (!/Para confirmar falta: elegir la sede/.test(await p.textContent('.body'))) throw new Error('falta decir qué hace falta para confirmar');
+      if (!/Se confirma solo. Falta: elegir la sede/.test(await p.textContent('.body'))) throw new Error('falta decir qué hace falta para confirmar');
       await p.click('button:has-text("+ Proponer sede")'); await p.click('button:text-is("Proponer")'); await p.waitForSelector('.toast:has-text("nombre de la sede")', { timeout: 2000 });
       await elegir('Dueño', 'Chori'); if ((await p.inputValue('#vn')) !== 'Casa de Chori') throw new Error('elegir dueño no completó el nombre');
       await elegir('Dueño', 'Chori'); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
       await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
+      // Con fecha, sede y 5 anotados se confirma solo: se le saca gente para mirar cómo es antes, y después vuelve.
+      const guardados = await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')), c = db.t.cubos.at(-1), s = db.t.signups; c.status = 'open'; db.t.signups = s.slice(0, 4); localStorage.setItem('fake-db', JSON.stringify(db)); return s; });
+      await p.reload(); await p.waitForSelector('.mesa8 .plgrid');
       await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(200);
       if (await p.locator('button:has-text("Sortear y arrancar")').count()) throw new Error('sin confirmar no debería poder arrancarse');
       if (!/todavía no está confirmado/.test(await p.textContent('.bar'))) throw new Error('Partida debería avisar que el cubo no está confirmado');
       await p.click('.tabs a[href="#cubo"]'); await p.waitForTimeout(200);
-      await p.click('button:has-text("Confirmar cubo")'); await p.waitForTimeout(250);
+      await p.evaluate(s => { const db = JSON.parse(localStorage.getItem('fake-db')); db.t.signups = s; localStorage.setItem('fake-db', JSON.stringify(db)); }, guardados);
+      await p.reload(); await p.waitForSelector('.crown:has-text("Confirmado")', { timeout: 6000 }); await p.waitForTimeout(250);
       // Confirmado: la grilla de 8 sigue, ahora con el READY del día del cubo.
       await p.waitForSelector('.mesa8 .plgrid'); if (await p.$('.daycard')) throw new Error('la tarjeta del día repetía lo de arriba');
       await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04k-mesa-dia.png') });

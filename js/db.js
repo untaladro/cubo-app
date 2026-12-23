@@ -114,6 +114,18 @@ export const api = {
     if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');
     return data;
   },
+  fresco: async (t, id) => (mine(t, 'UPDATE', await q(sb.from(t).select('*').match({ id }))) || [])[0],
+  // Suma a alguien a un draft en juego, para la próxima ronda. Solo escribe si nadie sorteó ni tocó la lista en el medio;
+  // si otro se sumó a la vez, relee y prueba de nuevo, así no se pisan.
+  async sumarAlDraft(id, member, ronda) {
+    for (let i = 0; i < 5; i++) {
+      const d = await api.fresco('drafts', id), seats = d?.seats || [];
+      if (!d || d.status !== 'playing' || d.current_round !== ronda) throw new Error('Se acaba de sortear otra ronda: fijate si todavía podés entrar');
+      if (seats.includes(member)) return;
+      if ((await api.update('drafts', { id, status: 'playing', current_round: ronda, seats: `{${seats.join(',')}}` }, { seats: [...seats, member] })).length) return;
+    }
+    throw new Error('No se pudo sumar: probá de nuevo');
+  },
   // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).
   liveAddQuiet: (match, key, delta) => q(sb.rpc('live_add', { p_match: match, p_key: key, p_delta: delta })),
   echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),

@@ -1288,3 +1288,10 @@ button.pl:disabled{cursor:default}
 .avsf-b{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;image-rendering:pixelated}
 .plspr:has(.avsf-b){left:0;right:0;height:100%}
 :is(.vsav,.big) .avsf{image-rendering:pixelated}
+
+/* ---------- Llegar tarde: sumarse con el draft empezado, y la marca de sealed ---------- */
+.sld{font-size:.72em;color:var(--a3t,var(--a3));white-space:nowrap}
+.tarde{display:grid;gap:8px}.tarde p{margin:0}
+.tr2{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px}
+.tr2 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr2 .av svg,.tr2 .av img{width:28px;height:28px}

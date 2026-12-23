@@ -1,4 +1,4 @@
-// "¿Qué día podés?": con el cubo confirmado se tantean otros días sin tocarlo y, si uno junta 5, se pasa.
+// "¿Qué día podés?": con un día elegido se tantean otros sin tocarlo y, si uno junta 5, se pasa. El cubo se confirma solo y nunca cierra la inscripción.
 // Uso: python3 -m http.server 8765 (en la raíz) y luego: node tests/que-dia.cjs [carpeta de capturas]   (MODO=light, SKIN=starcraft)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
@@ -9,7 +9,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
 
 (async () => {
   const b = await chromium.launch(); let paso = 'entrar';
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(), errs = [];
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: +process.env.ESCALA || 1 }), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
   await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
@@ -30,6 +30,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
   const anotados = () => base("return { st: c.status, day: c.day, n: T.signups.filter(s => s.cubo_id === c.id).map(s => nick(s.member_id)).sort() }");
   const votan = (d, si, resto = {}) => base(`const f = T.cubo_dates.find(x => x.day === a.d); T.date_votes = T.date_votes.filter(v => v.date_id !== f.id);
     for (const n of a.si) T.date_votes.push({ date_id: f.id, member_id: id(n), answer: 'si' }); for (const [n, r] of Object.entries(a.resto)) T.date_votes.push({ date_id: f.id, member_id: id(n), answer: r });`, { d, si, resto });
+  const confirmado = async d => { for (let i = 0; i < 25; i++) { const e = await anotados(); if (e.st === 'confirmed' && e.day === d) { await p.waitForTimeout(300); return; } await p.waitForTimeout(200); } throw new Error('no se confirmó solo: ' + JSON.stringify(await anotados())); };
   try {
     await p.goto('http://localhost:8765/'); await p.click('.pl:has-text("Taladro")');
     for (let i = 0; i < 2; i++) { for (const d of '1234') await p.click(`.pad button:text-is("${d}")`); await p.waitForTimeout(150); }
@@ -52,7 +53,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     let e = await anotados(); ok(e.st === 'confirmed' && e.day === sab && e.n.length === 6, 'proponer otro día tocó el cubo: ' + JSON.stringify(e));
 
     paso = 'contestar';
-    const orden = await p.$$eval('.quedia .vh b', x => x.map(y => y.textContent.trim().split(' ').slice(0, 2).join(' '))); ok(orden.join() === [vie, sab, dom].map(corto).join(), 'los días van en orden: ' + orden);
+    const orden = await p.$$eval('.quedia .vh b', x => x.map(y => y.textContent.trim().split(' ').slice(0, 2).join(' '))); ok(orden.join() === [sab, vie, dom].map(corto).join(), 'el que más junta va arriba: ' + orden);
     ok((await p.textContent(tarjeta(sab))).includes('6 anotados'), 'el día del cubo muestra los anotados'); ok(!await p.$(tarjeta(sab) + ' button'), 'ya anotado: nada para tocar en el día del cubo');
     await p.click(tarjeta(vie) + ' button:text-is("Puedo")'); await p.waitForSelector(tarjeta(vie) + ' .vh:has-text("1 puede")', { timeout: 2000 });
     ok(!/Taladro/.test(await p.textContent('.quedia .hint')), 'ya contesté: no me falta contestar'); ok(/Chori/.test(await p.textContent('.quedia .hint')), 'Chori falta contestar');
@@ -61,34 +62,42 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     await votan(vie, ['Taladro', 'Chori', 'Raka', 'Ash']); await releer(); ok(!await p.$('button:has-text("Pasar el cubo")'), 'con 4 no alcanza');
     await votan(vie, ['Taladro', 'Chori', 'Raka', 'Ash', 'Bachi', 'Luggah', 'Turro'], { Manu: 'no' }); await votan(dom, ['Ash', 'Bachi'], { Manu: 'quizas' }); await releer(); await shot('1-encuesta');
     ok(await p.locator('button:has-text("Pasar el cubo")').count() === 1, 'solo el viernes junta 5');
+    ok((await p.textContent('.quedia .vh b >> nth=0')).startsWith(corto(vie)), 'con 7 el viernes pasa arriba');
 
     paso = 'compartir';
-    await p.click('.quedia > button:has-text("Compartir")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
+    await p.click('.quedia > button:has-text("Compartir la encuesta")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
     ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`${corto(sab)} 13:00 h: 6 anotados (`) && t.includes('quizás Manu') && /Faltan contestar: .*LR/.test(t) && t.includes('http'), 'el mensaje no está completo: ' + t);
 
     paso = 'avisa quién queda afuera; No no toca nada';
     await p.click('button:has-text("Pasar el cubo")'); const av = await p.textContent('.pasar'); await shot('2-pasar', '.quedia');
-    ok(/con los 7 que pueden/.test(av) && /Manu \(no puede\)/.test(av) && /LR \(no contestó\)/.test(av) && !/Chori/.test(av), 'el aviso no dice quién queda afuera: ' + av);
+    ok(/con los 7 que pueden/.test(av) && /Manu \(no puede\)/.test(av) && /LR \(no contestó\)/.test(av) && !/Chori/.test(av) && /sigue siendo Casa de prueba/.test(av), 'el aviso no dice quién queda afuera: ' + av);
     await p.click('.pasar button:text-is("No")'); e = await anotados(); ok(e.st === 'confirmed' && e.day === sab, 'decir que No no tiene que tocar nada');
 
     paso = 'pasar';
-    await p.click('button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await p.waitForSelector('.crown:has-text("En armado")', { timeout: 4000 }); await p.waitForTimeout(400); await shot('3-pasado');
-    e = await anotados(); ok(e.st === 'open' && e.day === vie && e.n.join() === 'Ash,Bachi,Chori,Luggah,Raka,Taladro,Turro', 'quedó mal el cambio: ' + JSON.stringify(e));
+    await p.click('button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await confirmado(vie); await shot('3-pasado');
+    e = await anotados(); ok( e.day === vie && e.n.join() === 'Ash,Bachi,Chori,Luggah,Raka,Taladro,Turro', 'quedó mal el cambio: ' + JSON.stringify(e));
     const antes = await base("const f = T.cubo_dates.find(x => x.day === a); return T.date_votes.filter(v => v.date_id === f.id && v.answer === 'si').map(v => nick(v.member_id)).sort()", sab);
     ok(antes.join() === 'Chori,LR,Manu,Raka,Taladro,Turro', 'la lista del sábado se perdió: ' + antes);
 
-    paso = 'confirmar y volver atrás';
-    await p.click('button:has-text("Confirmar cubo")'); await p.waitForSelector(tarjeta(sab), { timeout: 3000 }); ok((await p.textContent(tarjeta(sab))).includes('6 pueden'), 'el sábado conserva sus 6'); await shot('4-confirmado');
-    await p.click(tarjeta(sab) + ' button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await p.waitForSelector('.crown:has-text("En armado")', { timeout: 4000 }); await p.waitForTimeout(400);
+    paso = 'volver atrás';
+    await p.waitForSelector(tarjeta(sab), { timeout: 3000 }); ok((await p.textContent(tarjeta(sab))).includes('6 pueden'), 'el sábado conserva sus 6'); await shot('4-confirmado');
+    await p.click(tarjeta(sab) + ' button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await confirmado(sab);
     e = await anotados(); ok(e.day === sab && e.n.join() === 'Chori,LR,Manu,Raka,Taladro,Turro', 'volver al sábado no recuperó la lista: ' + JSON.stringify(e));
 
     paso = 'quien no maneja el cubo no lo puede pasar, y se puede sumar';
-    await p.click('button:has-text("Confirmar cubo")'); await p.waitForSelector('.quedia'); await base("T.settings.find(x => x.key === 'mods').value = []; T.signups = T.signups.filter(s => s.member_id !== id('Taladro'));"); await releer();
+    await base("T.settings.find(x => x.key === 'mods').value = []; T.signups = T.signups.filter(s => s.member_id !== id('Taladro'));"); await releer();
     ok(!await p.$('button:has-text("Pasar el cubo")'), 'no es jefe: no tiene que ver el botón'); ok(await p.locator('.quedia button.rm').count() === 2, 'puede quitar los días que propuso él, no más');
     await p.click(tarjeta(sab) + ' button:has-text("Me sumo")'); await p.waitForSelector(tarjeta(sab) + ' .vh:has-text("6 anotados")', { timeout: 2000 });
 
-    paso = 'el día del cubo no molesta';
-    await base("c.day = a", dia(0)); await releer(); ok(!await p.$('.quedia') && !await p.$('summary:has-text("Tantear")'), 'el día del cubo la encuesta no va');
+    ok(!await p.$('button:has-text("Confirmar cubo")') && await p.isVisible('.row2 button:has-text("Me bajo")'), 'confirmado, anotarse o bajarse sigue a la vista');
+    paso = 'cambiar el día vuelve a votar, conserva la lista y al elegir otra vez se confirma solo';
+    await base("T.settings.find(x => x.key === 'mods').value = ['Taladro']; for (const n of ['Chori', 'LR', 'Manu', 'Raka', 'Turro', 'Taladro']) if (!T.signups.some(s => s.member_id === id(n))) T.signups.push({ cubo_id: c.id, member_id: id(n), created_at: new Date().toISOString() });"); await releer();
+    await p.click('.cfgbox summary'); await p.click('.cfgbox button:has-text("Cambiar el día")'); await p.click('.cfgbox button:has-text("Sí, cambiar el día")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")', { timeout: 3000 });
+    e = await anotados(); ok(e.st === 'open' && !e.day && e.n.length === 6, 'cambiar el día tocó a los anotados: ' + JSON.stringify(e)); ok(/Falta: elegir la fecha/.test(await p.textContent('.body')), 'falta decir qué falta');
+    await p.click('.card.vote >> nth=0 >> button:has-text("Elegir esta fecha")'); await confirmado(vie); e = await anotados(); ok(['Ash', 'Bachi', 'Luggah'].every(n => e.n.includes(n)), 'los que podían ese día quedan anotados: ' + e.n);
+
+    paso = 'el día del cubo la encuesta va abajo de todo lo del día';
+    await base("c.day = a", dia(0)); await releer(); ok(await p.evaluate(() => { const q = document.querySelector('.quedia'), g = [...document.querySelectorAll('h3')].find(x => /Gastos/.test(x.textContent)); return !!(q && g && (g.compareDocumentPosition(q) & 4)); }), 'el día del cubo la encuesta va abajo');
     ok(!errs.length, 'errores en la página: ' + errs.join(' | ')); console.log('ok · ¿qué día podés?');
   } catch (e) { console.log(`FALLA · ${paso}: ${e.message.split('\n')[0]}${errs.length ? ' | ' + errs.join(' | ') : ''}`); if (OUT) await p.screenshot({ path: path.join(OUT, 'falla.png') }); process.exitCode = 1; }
   await b.close();

@@ -78,11 +78,12 @@ export function elimState(seats, matches, dropped = []) {
 
 // Cruces de la próxima ronda. volunteer: eliminado que se ofrece si sobra uno (rondas 2+).
 // Devuelve [[a, b], ...] con b null para bye y {bajar: true} marcado en la última pareja si hay voluntario.
-export function elimRound(alive, round, volunteer = null) {
+// yaPasaron: los que ya tuvieron un bye o llegaron tarde (no jugaron la primera): si se puede, el que sobra es otro.
+export function elimRound(alive, round, volunteer = null, yaPasaron = new Set()) {
   const list = shuffle(alive);
   const pairs = [];
   if (list.length % 2) {
-    const solo = list.pop();
+    const i = list.findIndex(id => !yaPasaron.has(id)), solo = list.splice(i < 0 ? 0 : i, 1)[0];
     if (round === 1 || !volunteer) pairs.push([solo, null]);
     else pairs.push([solo, volunteer, 'bajar']);
   }
@@ -126,7 +127,9 @@ export function firstRound(players, mode = 'random', seats = null, ratings = {})
 
 // Rondas siguientes: suizo. Agrupa por puntos, evita revancha, bye rotativo al de menos puntos que no lo tuvo.
 export function swissRound(players, prevMatches) {
-  const table = standings(players, prevMatches);
+  // Quien llegó tarde (no está en la primera ronda) cuenta como que ya tuvo un bye: vino a jugar.
+  const r1 = prevMatches.filter(m => m.round === 1), jugo1 = new Set(r1.flatMap(m => [m.p1, m.p2]));
+  const table = standings(players, prevMatches).map(r => r1.length && !jugo1.has(r.id) ? { ...r, byes: r.byes + 1 } : r);
   const met = new Set(prevMatches.filter(m => m.p2).flatMap(m => [m.p1 + '|' + m.p2, m.p2 + '|' + m.p1]));
   // Mezcla dentro de cada grupo de puntos para no repetir siempre el mismo orden.
   const groups = new Map();
@@ -167,6 +170,33 @@ function greedy(list) {
   return out;
 }
 
+// ---------- Quién jugó cuánto ----------
+// Quien se suma con el draft empezado juega con un sealed: está en la lista del draft pero no jugó la primera ronda.
+export function conSealed(draft, matches) {
+  const r1 = matches.filter(m => m.draft_id === draft.id && m.round === 1);
+  if (!r1.length) return new Set();
+  const desde = new Set(r1.flatMap(m => [m.p1, m.p2]));
+  return new Set((draft.seats || []).filter(id => !desde.has(id)));
+}
+
+// Quiénes de una partida juegan con sealed. A la final se va con el mazo del draft que ganó cada uno.
+export function sealedDe(drafts, matches) {
+  const cache = new Map(), en = d => { if (!cache.has(d.id)) cache.set(d.id, conSealed(d, matches)); return cache.get(d.id); };
+  return m => [m.p1, m.p2].filter(id => {
+    const ds = m.draft_id ? drafts.filter(d => d.id === m.draft_id) : m.is_final ? drafts.filter(d => d.cubo_id === m.cubo_id && d.winner_id === id) : [];
+    return id && ds.length > 0 && ds.every(d => en(d).has(id));
+  });
+}
+
+// La parte del cubo que jugó cada uno: cada draft entero vale 1, con sealed la mitad, sobre los drafts que hubo.
+// gente: cuántos jugaron; peso: la suma de las partes (8 personas donde una jugó un solo draft de dos son 7,5).
+export function participacion(drafts, matches) {
+  const puntos = new Map(); let total = 0;
+  for (const d of drafts) { const s = conSealed(d, matches);
+    for (const id of new Set(d.seats || [])) { const x = s.has(id) ? 0.5 : 1; puntos.set(id, (puntos.get(id) || 0) + x); total += x; } }
+  return { parte: new Map([...puntos].map(([id, x]) => [id, x / drafts.length])), gente: puntos.size, peso: drafts.length ? total / drafts.length : 0 };
+}
+
 // Categoría de un cubo cerrado.
 export function category(players, draftsPlayed) {
   if (players <= 5) return 'cupanchito';
@@ -177,15 +207,17 @@ export function category(players, draftsPlayed) {
 // un cubo de dos drafts vale más que un cucomillas (un draft), y el cupanchito (5) es lo que menos vale.
 export const cubeValue = (n, kind) => (n || 0) * (n >= 8 ? 2 : 1) * (kind === 'cubo' ? 1.5 : kind === 'comillas' ? 1 : 0.5);
 
-// Ranking de la copa. results: [{member_id, result, participants}]. Todo cubo ganado vale 1.
+// Ranking de la copa. results: [{member_id, result, participants, peso?, parte?}]. Todo cubo ganado vale 1; en el desempate,
+// quien jugó solo una parte del cubo suma esa parte (ver participacion). El historial viejo no trae peso ni parte: suma entero.
 export function cupRanking(results) {
   const by = new Map();
   for (const r of results) {
     if (!by.has(r.member_id)) by.set(r.member_id, { id: r.member_id, wins: 0, size: 0, wv: 0, fv: 0, finals: 0, fsize: 0, quotes: 0, panchos: 0, sanctions: 0, won: [], lost: [] });
     const x = by.get(r.member_id);
     const kind = r.kind === 'comillas' || r.kind === 'cupanchito' ? r.kind : 'cubo';
-    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; x.wv += cubeValue(r.participants, kind); if (kind === 'comillas') x.quotes++; if (kind === 'cupanchito') x.panchos++; x.won.push({ n: r.participants || 0, kind }); }
-    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; x.fv += cubeValue(r.participants, kind); x.lost.push({ n: r.participants || 0, kind }); }
+    const valor = cubeValue(r.peso ?? r.participants, kind) * (r.parte ?? 1);
+    if (r.result === 'ganador') { x.wins++; x.size += r.participants || 0; x.wv += valor; if (kind === 'comillas') x.quotes++; if (kind === 'cupanchito') x.panchos++; x.won.push({ n: r.participants || 0, kind }); }
+    else if (r.result === 'finalista') { x.finals++; x.fsize += r.participants || 0; x.fv += valor; x.lost.push({ n: r.participants || 0, kind }); }
     else x.sanctions++;
   }
   const order = { cubo: 0, comillas: 1, cupanchito: 2 }, byKind = (a, b) => order[a.kind] - order[b.kind] || b.n - a.n;
@@ -353,19 +385,20 @@ export function breakdown(expenses, settlements, players) {
 // Un "período" = un día de cubo: todas sus partidas se procesan juntas.
 const G2 = { tau: 0.5, scale: 173.7178, eps: 1e-6 };
 export function glickoPeriod(players, games) {
-  // players: Map id -> {r, rd, vol}; games: [{a, b, s}] con s = 1 si ganó a, 0 si ganó b, 0.5 empate.
+  // players: Map id -> {r, rd, vol}; games: [{a, b, s, w}] con s = 1 si ganó a, 0 si ganó b, 0.5 empate.
+  // w = cuánta información da la partida (1 si no se dice): multiplica su término en v y en delta, igual que repetirla w veces.
   const toMu = p => ({ mu: (p.r - 1500) / G2.scale, phi: p.rd / G2.scale, vol: p.vol });
   const g = phi => 1 / Math.sqrt(1 + 3 * phi * phi / (Math.PI * Math.PI));
   const E = (mu, muj, phij) => 1 / (1 + Math.exp(-g(phij) * (mu - muj)));
   const out = new Map();
   for (const [id, p] of players) {
     const me = toMu(p);
-    const mine = games.flatMap(x => x.a === id ? [[x.b, x.s]] : x.b === id ? [[x.a, 1 - x.s]] : []);
+    const mine = games.flatMap(x => x.a === id ? [[x.b, x.s, x.w ?? 1]] : x.b === id ? [[x.a, 1 - x.s, x.w ?? 1]] : []);
     if (!mine.length) { out.set(id, { ...p, rd: Math.min(350, Math.sqrt(me.phi ** 2 + me.vol ** 2) * G2.scale) }); continue; }
     let vInv = 0, dSum = 0;
-    for (const [oid, s] of mine) {
+    for (const [oid, s, w] of mine) {
       const o = toMu(players.get(oid)), e = E(me.mu, o.mu, o.phi), gg = g(o.phi);
-      vInv += gg * gg * e * (1 - e); dSum += gg * (s - e);
+      vInv += w * gg * gg * e * (1 - e); dSum += w * gg * (s - e);
     }
     const v = 1 / vInv, delta = v * dSum;
     // Nueva volatilidad (algoritmo de Illinois, paso 5 del paper).
@@ -382,7 +415,7 @@ export function glickoPeriod(players, games) {
   return out;
 }
 
-// Liga a partir de partidas firmadas de cubos: [{day, p1, p2, g1, g2}]. Devuelve ranking + cara a cara.
+// Liga a partir de partidas firmadas de cubos: [{day, p1, p2, g1, g2, w}]. Devuelve ranking + cara a cara.
 export function league(matches) {
   const days = [...new Set(matches.map(m => m.day))].sort();
   let P = new Map();
@@ -391,7 +424,7 @@ export function league(matches) {
   for (const d of days) {
     const ms = matches.filter(m => m.day === d && m.p2 && m.g1 != null && m.g1 !== m.g2);
     for (const m of ms) for (const id of [m.p1, m.p2]) if (!P.has(id)) P.set(id, { r: 1500, rd: 350, vol: 0.06 });
-    P = glickoPeriod(P, ms.map(m => ({ a: m.p1, b: m.p2, s: m.g1 > m.g2 ? 1 : 0 })));
+    P = glickoPeriod(P, ms.map(m => ({ a: m.p1, b: m.p2, s: m.g1 > m.g2 ? 1 : 0, w: m.w })));
     for (const m of ms) {
       const w = m.g1 > m.g2 ? m.p1 : m.p2, l = w === m.p1 ? m.p2 : m.p1;
       st(w).w++; st(l).l++;

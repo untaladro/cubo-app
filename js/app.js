@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.11.0';
+const VERSION = '0.12.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -83,6 +83,13 @@ const run = fn => async (...a) => {
 };
 
 // ---------- datos derivados ----------
+// Lo que suma a la Copa un cubo cerrado en la app: en el desempate, cada uno por la parte que jugó.
+const draftsDe = (D, c) => D.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
+const filasCopa = (D, c) => {
+  const p = L.participacion(draftsDe(D, c), D.matches);
+  const fila = (id, result) => ({ member_id: id, result, participants: c.players, kind: c.category, ...(p.gente ? { peso: p.peso, parte: p.parte.get(id) ?? 1 } : {}) });
+  return [fila(c.winner_id, 'ganador'), ...(c.finalist_id ? [fila(c.finalist_id, 'finalista')] : [])];
+};
 function derive(D, userId) {
   const mem = new Map(D.members.map(m => [m.id, m]));
   const me = D.members.find(m => m.user_id === userId);
@@ -103,12 +110,11 @@ function derive(D, userId) {
   const name = id => alias.get(id) || mem.get(id)?.nick;
   const year = new Date().getFullYear();
   const season = (D.seasons || []).find(x => x.year === year);
-  const cupFromApp = closed.filter(c => (c.day || c.closed_at || '').startsWith(String(year))).flatMap(c => [
-    { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
-    ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])]);
+  const cupFromApp = closed.filter(c => (c.day || c.closed_at || '').startsWith(String(year))).flatMap(c => filasCopa(D, c));
   const cupLeader = L.cupRanking([...(D.hist_results || []).filter(h => h.season === year), ...cupFromApp]).filter(r => r.wins)[0] || null;
   const cup = { year, name: season?.name || 'Cucopa', leader: cupLeader };
-  const playersOf = id => D.signups.filter(s => s.cubo_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(s => s.member_id);
+  // Los anotados y también quien jugó algún draft aunque después se haya bajado.
+  const playersOf = id => [...new Set([...D.signups.filter(s => s.cubo_id === id).sort((a, b) => a.created_at.localeCompare(b.created_at)).map(s => s.member_id), ...D.drafts.filter(d => d.cubo_id === id).flatMap(d => d.seats || [])])];
   // Gastos que quedaron sin saldar en cubos ya cerrados.
   const owed = new Map();
   for (const c of [...closed, ...cancelled]) {
@@ -120,7 +126,7 @@ function derive(D, userId) {
   const oldDebts = [...owed].flatMap(([id, r]) => r.transfers.map(t => ({ ...t, cubo: [...closed, ...cancelled].find(c => c.id === id) })))
     .sort((a, b) => (a.cubo.day || '').localeCompare(b.cubo.day || ''));
   const carry = new Map(); for (const t of oldDebts) carry.set(t.from, (carry.get(t.from) || 0) + t.amount);
-  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, puntaje, players: signups.map(s => s.member_id) };
+  return { ...D, mem, me, settings, cubo, closed, cancelled, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, puntaje, conSealed: L.sealedDe(D.drafts, D.matches), players: signups.map(s => s.member_id) };
 }
 
 // Aplica un cambio (llegado en vivo o recién escrito) sobre los datos.
@@ -779,7 +785,7 @@ function Mesa8({ S, c, dia, onJoin }) {
     if (abierto && sinDraft && m.id === me && !listos.has(me)) return txt('listo'); // los demás: con sello o sin sello
     return S.alias.has(m.id) ? m.nick : '';
   };
-  const armadoToggle = !dia && !inList ? onJoin : undefined;
+  const armadoToggle = !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
     <div class="plgrid">${Array.from({ length: Math.max(8, tot) }, (_, i) => { const m = S.mem.get(ids[i]);
       return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && sinDraft && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
@@ -825,17 +831,24 @@ function OtraFecha({ c, dates, label, abierto }) {
     <form class="dtrow" onSubmit=${add}><${Fh} t="date" min=${today()} aria-label="Nueva fecha" value=${nd.day} onInput=${e => setNd({ ...nd, day: e.target.value })} /><${Fh} t="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} /><button class="btn ghost small" type="submit" aria-label="Agregar la fecha">+</button></form></details>`;
 }
 
-// Con el cubo ya confirmado: tantear otros días sin tocarlo y, si otro junta más gente, pasarlo.
+// Antes de soltar o cambiar el día elegido, los anotados quedan como votos de ese día, por si hay que volver.
+async function guardarDia(c, dates, ids) {
+  let d = dates.find(x => x.day === c.day);
+  if (!d && c.day >= today()) [d] = await api.insert('cubo_dates', { cubo_id: c.id, day: c.day, start_time: c.start_time || null });
+  if (d && ids.length) await api.upsert('date_votes', ids.map(member_id => ({ date_id: d.id, member_id, answer: 'si' })));
+}
+
+// Con un día ya elegido: tantear otros sin tocarlo y, si otro junta más gente, pasar el cubo.
 function QueDia({ S, c, dates, boss, onJoin }) {
   const me = S.me.id, nick = id => S.mem.get(id)?.nick || '?', lista = ids => ids.map(nick).join(', ');
   const [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
   const otras = dates.filter(d => d.day !== c.day && d.day >= today());
   if (!otras.length) return html`<${OtraFecha} c=${c} dates=${dates} label="¿Y otro día? Tantear quiénes pueden" />`;
-  const ids = S.players, con = (d, a) => votosDe(S, d).filter(v => v.answer === a).map(v => v.member_id);
+  const ids = S.players, con = (d, a) => votosDe(S, d).filter(v => v.answer === a).map(v => v.member_id), sede = S.venues.find(v => v.id === c.venue_id);
   const contestaron = new Set(otras.flatMap(d => votosDe(S, d).map(v => v.member_id)));
   const faltan = S.members.filter(m => m.status === 'active' && !contestaron.has(m.id)).map(m => m.id);
-  const hora = t => t ? ` ${t} h` : '';
-  const dias = [...otras, ...(c.day >= today() ? [{ day: c.day, start_time: c.start_time, este: true }] : [])].sort((a, b) => a.day.localeCompare(b.day));
+  const hora = t => t ? ` ${t} h` : '', cuantos = d => d.este ? ids.length : con(d, 'si').length;
+  const dias = [...otras, ...(c.day >= today() ? [{ day: c.day, start_time: c.start_time, este: true }] : [])].sort((a, b) => cuantos(b) - cuantos(a) || a.day.localeCompare(b.day)); // el que más junta, arriba
   const compartir = () => {
     const t = ['🃏 ¿Qué día podés para el cubo?', ...dias.map(d => { const si = d.este ? ids : con(d, 'si'), q = d.este ? [] : con(d, 'quizas');
       return `${fmtDay(d.day)}${hora(d.start_time)}: ${si.length} ${d.este ? 'anotados' : si.length === 1 ? 'puede' : 'pueden'}${si.length ? ` (${lista(si)})` : ''}${q.length ? ` · quizás ${lista(q)}` : ''}`; }),
@@ -847,16 +860,14 @@ function QueDia({ S, c, dates, boss, onJoin }) {
     setBusy(true);
     try {
       const van = con(d, 'si'), salen = ids.filter(id => !van.includes(id));
-      let deAntes = dates.find(x => x.day === c.day);
-      if (!deAntes && c.day >= today()) [deAntes] = await api.insert('cubo_dates', { cubo_id: c.id, day: c.day, start_time: c.start_time || null });
-      if (deAntes && ids.length) await api.upsert('date_votes', ids.map(member_id => ({ date_id: deAntes.id, member_id, answer: 'si' })));
+      await guardarDia(c, dates, ids);
       await api.update('cubos', { id: c.id }, { status: 'open', day: d.day, start_time: d.start_time || c.start_time });
       try {
         const nuevos = van.filter(id => !ids.includes(id));
         if (nuevos.length) await api.upsert('signups', nuevos.map(member_id => ({ cubo_id: c.id, member_id })), 'cubo_id,member_id');
         for (const member_id of salen) await api.remove('signups', { cubo_id: c.id, member_id });
       } catch (e) { reloadAll().catch(() => {}); throw new Error('El cubo pasó de día, pero los anotados quedaron a medias: revisalos. ' + e.message); }
-      play('full'); toast(`El cubo pasó al ${fmtDay(d.day)}. Falta revisar la sede y confirmar.`);
+      play('full'); toast(`El cubo pasó al ${fmtDay(d.day)}`);
     } finally { setBusy(false); setAsk(null); }
   });
   const porque = (d, id) => con(d, 'no').includes(id) ? 'no puede' : con(d, 'quizas').includes(id) ? 'quizás' : 'no contestó';
@@ -867,10 +878,11 @@ function QueDia({ S, c, dates, boss, onJoin }) {
       const van = con(d, 'si'), salen = ids.filter(id => !van.includes(id));
       return html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}>${boss && van.length >= 5 && ask !== d.id && html`<button class="link" onClick=${() => setAsk(d.id)}>Pasar el cubo a este día</button>`}<//>
         ${ask === d.id && van.length >= 5 && html`<div class="card pasar"><p>El cubo pasa al <b>${fmtDay(d.day)}</b> con los ${van.length} que pueden.</p>
+          ${sede && html`<p>La sede sigue siendo <b>${sede.name}</b>.</p>`}
           ${salen.length > 0 && html`<p>De los anotados del ${fmtDay(c.day)} quedan afuera: <b>${salen.map(id => `${nick(id)} (${porque(d, id)})`).join(', ')}</b>.</p>`}
           <div class="row2"><button class="btn" disabled=${busy} onClick=${() => pasar(d)}>Sí, pasarlo</button><button class="btn ghost" onClick=${() => setAsk(null)}>No</button></div></div>`}`; })}
     ${faltan.length > 0 && html`<p class="hint">Faltan contestar: ${lista(faltan)}</p>`}
-    <button class="btn ghost" onClick=${compartir}>Compartir</button>
+    <button class="btn ghost" onClick=${compartir}>Compartir la encuesta</button>
     <${OtraFecha} c=${c} dates=${dates} label="Proponer otro día" />
   </section>`;
 }
@@ -889,10 +901,25 @@ function CuboView({ S, c, arg }) {
   useEffect(() => { if (tot > lastNew.current) { const n = S.name(ids[tot - 1]); setBanner(tot === 8 ? `¡${n} se suma! ${txt('lleno')}` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
   const [fan, setFan] = useState(S.alias.get(me) || '');
   const checkFan = () => { const f = fan.trim(); if (!f) return; const sim = L.nickClash(f, S.members.map(m => m.nick), S.me.nick); if (sim) throw new Error(`"${f}" es el apodo de ${sim}: inventá otro nombre.`); };
-  const toggle = run(async () => { if (inList) await api.remove('signups', { cubo_id: c.id, member_id: me }); else { checkFan(); await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null }); } });
+  const toggle = run(async () => { if (inList) return void await api.remove('signups', { cubo_id: c.id, member_id: me });
+    checkFan(); await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null });
+    if (c.status === 'playing') location.hash = 'torneo'; }); // llegó tarde: en Partida elige si entra ya o espera el próximo draft
   const saveFan = run(async () => { checkFan(); await api.update('signups', { cubo_id: c.id, member_id: me }, { alias: fan.trim() || null }); toast(fan.trim() ? 'Hoy jugás como ' + fan.trim() : 'Volviste a tu apodo'); play('up'); });
   const setCubo = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
-  const canConfirm = c.status === 'open' && c.day && c.venue_id && tot >= 5;
+  // Con fecha, sede y 5 anotados se confirma solo: avisa al grupo y habilita el READY. No cierra la inscripción.
+  const sale = c.status === 'open' && !c.is_test && c.day >= today() && !!c.venue_id && tot >= 5;
+  useEffect(() => {
+    if (S.viejo || !sale) return; // nunca desde una copia vieja
+    const t = setTimeout(() => api.update('cubos', { id: c.id, status: 'open' }, { status: 'confirmed' }).then(r => { if (r.length) play('full'); }, () => {}), 500 + Math.random() * 1500);
+    return () => clearTimeout(t);
+  }, [S.viejo, sale, c.id]);
+  const soltarDia = run(async () => { await guardarDia(c, dates, ids); await setDia({ day: null }); });
+  const elegirDia = run(async d => {
+    await setDia({ day: d.day, start_time: d.start_time || c.start_time }); play('ding');
+    const van = votosDe(S, d).filter(v => v.answer === 'si' && !ids.includes(v.member_id)); // dijo que podía ese día: queda anotado
+    if (van.length) await api.upsert('signups', van.map(v => ({ cubo_id: c.id, member_id: v.member_id })), 'cubo_id,member_id');
+  });
+  const setDia = patch => api.update('cubos', { id: c.id }, { status: 'open', ...patch });
   const when = [c.day && fmtDay(c.day), c.start_time && c.start_time + ' h'].filter(Boolean).join(' · ');
   const share = () => {
     const txt = `🃏 Cubo ${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
@@ -900,6 +927,7 @@ function CuboView({ S, c, arg }) {
   };
   const [other, setOther] = useState('');
   const notIn = S.members.filter(m => m.status !== 'inactive' && !ids.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick));
+  const votan = d => votosDe(S, d).filter(v => v.answer === 'si').length;
   const boss = S.adminId === me || isModOf(S) || c.created_by === me;
   const pastDay = c.day && c.day < today();
   const day = c.status !== 'open';
@@ -917,28 +945,35 @@ function CuboView({ S, c, arg }) {
       ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan. Los READY se borran: para arrancar de nuevo, todos lo tocan otra vez.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
       ${day && html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>
         ${venue?.address && html`<p class="hint">📍 ${venue.name}: ${venue.address}</p>`}
-        <button class="btn ghost" onClick=${share}>Compartir el cubo</button>`}
+`}
       <label class="lbl" for="co2">Colección</label><${Desplegable} id="co2" label="Colección" value=${c.collection} onChange=${v => setCubo({ collection: v })} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
       <p class="lbl">Reloj</p>
       <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
       <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
       <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
-      ${boss ? html`${day && html`<${Confirm2} label="Volver a armado (reabrir inscripción)" onYes=${() => setCubo({ status: 'open' })} />`}
+      ${boss ? html`${c.status === 'confirmed' && html`<${Confirm2} label="Cambiar el día" onYes=${soltarDia} /><${Confirm2} label="Cambiar la sede" onYes=${run(() => setDia({ venue_id: null }))} />`}
         ${c.is_test ? html`<${Confirm2} label="Borrar cubo de prueba (con todo lo que tenga)" onYes=${delCubo} />` : html`<${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`}`
-        : html`<p class="hint">Volver a armado, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
+        : html`<p class="hint">Cambiar el día o la sede, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
     </div></details>`;
   const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
-  // ---- Día de cubo: confirmado o en juego. La inscripción ya no importa: arriba lo del día.
+  // Anotarse está siempre a la vista. A quien ya está, el día del cubo se le pliega para dejar lugar a lo del día.
+  const hoy = c.status === 'playing' || (day && c.day === today());
+  const anotarse = html`${fanBox}
+      <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : day ? 'Me sumo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
+      ${addOther}`;
+  const otrosDias = c.day && c.status !== 'playing' && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`;
+
+  // ---- Confirmado o en juego: arriba lo del día.
   if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
     <div class="body"><${PendNote} S=${S} /><${Instalar} home />
-      <${Mesa8} S=${S} c=${c} dia />
-      ${c.status === 'confirmed' && c.day !== today() && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`}
+      <${Mesa8} S=${S} c=${c} dia onJoin=${toggle} />
+      ${hoy && inList ? html`<details class="more"><summary>Bajarme, cambiar mi nombre o anotar a otro</summary><div class="form">${anotarse}</div></details>` : anotarse}
+      ${!hoy && otrosDias}
       <${Fotos} S=${S} c=${c} />
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
-      <details class="more"><summary>Cambios de último momento (${tot} anotados)</summary>
-        <div class="form">${fanBox}<button class="btn ghost" onClick=${toggle}>${inList ? 'Me bajo' : 'Me sumo'}</button>${addOther}</div></details>
+      ${hoy && otrosDias}
       ${settingsBox}
       <${Pasados} S=${S} />
     </div>`;
@@ -949,22 +984,19 @@ function CuboView({ S, c, arg }) {
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <${Mesa8} S=${S} c=${c} onJoin=${toggle} />
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
-      ${fanBox}
-      <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
-      ${addOther}
+      ${anotarse}
 
       <h3 class="sec">Fecha y hora</h3>
       ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en Ajustes del cubo.</p>`}
-      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${() => setCubo({ day: null })}>Cambiar</button></div>`
-        : html`${dates.map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="link" onClick=${() => { setCubo({ day: d.day, start_time: d.start_time || c.start_time }); play('ding'); }}>Elegir esta fecha</button><//>`)}
+      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${soltarDia}>Cambiar</button></div>${otrosDias}`
+        : html`${[...dates].sort((a, b) => votan(b) - votan(a)).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="link" onClick=${() => elegirDia(d)}>Elegir esta fecha</button><//>`)}
           <${OtraFecha} c=${c} dates=${dates} label="Proponer otra fecha" abierto=${dates.length === 0} />`}
 
       <h3 class="sec">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
 
       ${c.is_test && html`<p class="hint">🧪 Cubo de prueba: con 2 anotados ya se arranca desde Partida.</p>`}
-      ${!c.is_test && canConfirm && html`<button class="btn" onClick=${() => { setCubo({ status: 'confirmed' }); play('full'); }}>Confirmar cubo</button>`}
-      ${!c.is_test && !canConfirm && html`<p class="hint">Para confirmar falta: ${[!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', tot < 5 && `${5 - tot} ${tot === 4 ? 'anotado' : 'anotados'}`].filter(Boolean).join(', ')}.</p>`}
+      ${!c.is_test && !sale && html`<p class="hint">Se confirma solo. Falta: ${[!c.day && 'elegir la fecha', !c.venue_id && 'elegir la sede', tot < 5 && `${5 - tot} ${tot === 4 ? 'anotado' : 'anotados'}`].filter(Boolean).join(', ')}.</p>`}
 
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
@@ -1117,6 +1149,9 @@ function HistTab({ S, arg }) {
     const players = S.playersOf(c.id), adminPh = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin');
     const venue = S.venues.find(v => v.id === c.venue_id);
     const drafts = S.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
+    // A quien jugó solo una parte se le marca cuál.
+    const parte = i => { const en = drafts.filter(d => (d.seats || []).includes(i)), con = d => L.conSealed(d, S.matches).has(i);
+      return en.length && (en.length < drafts.length || en.some(con)) ? en.map(d => `draft ${d.n}${con(d) ? ' con sealed' : ''}`).join(' y ') : ''; };
     const revive = run(async () => { await api.update('cubos', { id: c.id }, { status: 'open' }); toast('Cubo reactivado'); location.hash = 'cubo'; });
     if (c.status !== 'closed') return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${c.status === 'cancelled' ? 'Cancelado' : 'En curso'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
@@ -1132,7 +1167,7 @@ function HistTab({ S, arg }) {
         <div class="hero">${adminPh ? html`<img class="hph" src=${adminPh.url} alt="Foto del admin" />` : html`<${Av} m=${S.mem.get(c.winner_id)} cls="av56" />`}
           <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cucomillas' : 'cupanchito') : ''}</small></div></div>
         ${drafts.length > 0 && html`<ul class="dlines">${drafts.map(d => html`<li>Draft ${d.n}${d.collection ? ' · ' + d.collection : ''}<b>♛ ${S.name(d.winner_id) || '—'}</b></li>`)}</ul>`}
-        <div class="dplayers">${players.map(i => html`<span class=${i === S.me.id ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b></span>`)}</div>
+        <div class="dplayers">${players.map(i => html`<span class=${i === S.me.id ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b>${parte(i) && html`<small class="sld">${parte(i)}</small>`}</span>`)}</div>
         <${Fotos} S=${S} c=${c} title="Fotos" />
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
@@ -1205,7 +1240,7 @@ function Tourney({ S, c }) {
   const finals = allM.filter(m => m.is_final);
   const elim = (c.format || 'elim') === 'elim';
   const players = S.players;
-  const nPlayers = Math.max(players.length, ...drafts.map(d => (d.seats || []).length));
+  const nPlayers = drafts.length ? L.participacion(drafts, S.matches).gente : players.length; // cuentan los que jugaron, no los anotados
   const nick = id => S.name(id) || '—';
   const cfg = { rounds: c.rounds || 3, mode: c.pairing_mode || 'random' };
   const setCfg = run(async x => { await api.update('cubos', { id: c.id }, { rounds: +x.rounds, pairing_mode: x.mode }); play('tick'); });
@@ -1266,7 +1301,7 @@ function Tourney({ S, c }) {
           <p class="lbl">Primera ronda</p>
           <div class="seg2">${[['random', 'Azar'], ['seat', 'Por asiento']].map(([k, l]) => html`<button type="button" aria-pressed=${cfg.mode === k} onClick=${() => setCfg({ ...cfg, mode: k })}><b>${l}</b></button>`)}</div>
           ${conListos ? ''
-            : notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}</div>
+            : html`<p class="hint">Entran ${players.length}: ${players.map(nick).join(', ')}</p>${notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}`}</div>
           ${conListos && html`<${Mesa8} S=${S} c=${c} dia />`}`}
         ${done.length === 1 && !finals.length && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
       <${FreeMatches} S=${S} />
@@ -1577,7 +1612,8 @@ function DraftView({ S, c, d, matches, players }) {
   const [vol, setVol] = useState(null), [dado, setDado] = useState(null);
   const left = c.clock_minutes * 60 - (now - Date.parse(d.round_started_at)) / 1000;
   const insertRound = async r => {
-    const pairs = elim ? L.elimRound(st.alive, r, vol) : L.swissRound(active, played);
+    const f = await api.fresco('drafts', d.id) || d, van = f.seats?.length ? f.seats : seats, bajas = f.dropped || []; // la lista al día: alguien se pudo sumar recién
+    const pairs = elim ? L.elimRound(L.elimState(van, played, bajas).alive, r, vol, new Set([...L.conSealed({ ...d, seats: van }, matches), ...matches.filter(m => !m.p2).map(m => m.p1)])) : L.swissRound(van.filter(id => !bajas.includes(id)), played);
     const seed = L.seedCode();
     await api.insert('matches', pairs.map(([p1, p2, k]) => ({ cubo_id: c.id, draft_id: d.id, round: r, p1, p2, seed, kind: k || (p2 ? null : 'bye'), label: k === 'bajar' ? 'Bajar ganador' : null, live: { ...LIVE0 }, ...(p2 ? {} : { g1: 2, g2: 0, winner_id: p1 }) })));
     setVol(null); play('vs');
@@ -1602,11 +1638,22 @@ function DraftView({ S, c, d, matches, players }) {
   });
   const canDrop = seats.includes(me) && !dropped.includes(me) && (!elim || st.alive.includes(me)) && !(elim && st.winner);
   const lastRound = elim ? st.alive.length <= 1 : d.current_round >= d.rounds;
+  // Los que llegaron con el draft empezado: entran en la próxima ronda con un sealed, hasta que se sortea la final (o la última).
+  const sealed = L.conSealed(d, matches), esperan = players.filter(id => !seats.includes(id));
+  const esFinal = elim ? round.length === 1 && !!round[0].p2 && round[0].kind !== 'bajar' : d.current_round >= d.rounds;
+  const entran = round.length > 0 && !esFinal && !(elim && st.winner);
+  const entrar = run(async id => { await api.sumarAlDraft(d.id, id, d.current_round); play('coin'); toast(`${id === me ? 'Entrás' : S.name(id) + ' entra'} en la ronda ${d.current_round + 1}. ¡A armar el sealed!`); });
+  const sumarme = run(async () => { await api.insert('signups', { cubo_id: c.id }); play('coin'); });
+  const sld = id => sealed.has(id) && html`<small class="sld">sealed</small>`;
   return html`
     ${c.clock_mode === 'round' ? html`<div class="timer"><div><p class="lbl">Ronda ${d.current_round} · ${c.clock_minutes} min</p></div><strong class=${left < 300 ? 'blink' : ''}>${left > 0 ? L.mmss(left) : '¡TIEMPO!'}</strong></div>`
       : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
     ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${seats.map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
+    ${(esperan.length > 0 || !players.includes(me)) && html`<div class="card tarde"><p class="lbl">Llegaron con el draft empezado</p>
+      ${esperan.map(id => html`<div class="tr2"><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b>${entran && (id === me || boss) ? html`<button class="btn small" onClick=${() => entrar(id)}>Entra ya</button>` : html`<span class="mute">juega el próximo</span>`}</div>`)}
+      ${!players.includes(me) && html`<button class="btn ghost" onClick=${sumarme}>Me sumo</button>`}
+      ${entran && esperan.length > 0 && html`<p class="hint">Entra en la ronda ${d.current_round + 1} con un sealed. Si no, juega desde el próximo draft.</p>`}</div>`}
     ${!round.length && !trabada && html`<div class="card"><p>Sorteando la ronda ${d.current_round}…</p></div>`}
     ${!round.length && trabada && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
     ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
@@ -1617,10 +1664,10 @@ function DraftView({ S, c, d, matches, players }) {
     ${allIn && lastRound && tie.length > 0 && !dado && html`<button class="btn" onClick=${() => { setDado(L.shuffle(tie)[0]); play('ding'); }}>🎲 Empate en la punta (${tie.map(id => S.name(id)).join(', ')}): tirar el dado</button>`}
     ${allIn && lastRound && winner && html`${dado && html`<p class="ready go">🎲 Salió ${S.name(dado)}</p>`}<button class="btn" onClick=${closeDraft}>Cerrar draft: gana ${S.name(winner)}</button>`}
     ${elim ? html`<h3 class="sec">En carrera (${st.alive.length})</h3>
-      <div class="dplayers">${st.alive.map(id => html`<span class=${id === me ? 'me' : ''}><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b></span>`)}</div>
+      <div class="dplayers">${st.alive.map(id => html`<span class=${id === me ? 'me' : ''}><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b>${sld(id)}</span>`)}</div>
       ${outs.length > 0 && html`<p class="hint">Afuera: ${outs.map(([id, r]) => `${S.name(id)} (R${r})`).join(', ')}${dropped.length ? ' · Se bajaron: ' + dropped.map(id => S.name(id)).join(', ') : ''}</p>`}`
     : html`<h3 class="sec">Standings</h3>
-      <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>
+      <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)} ${sld(r.id)}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>
       ${dropped.length > 0 && html`<p class="hint">Se bajaron: ${dropped.map(id => S.name(id)).join(', ')}</p>`}`}
     ${canDrop && html`<button class="link small" onClick=${drop}>Me bajo de este draft</button>`}`;
 }
@@ -1633,8 +1680,8 @@ function MatchRow({ S, m }) {
   const report = run(async ([g1, g2]) => { await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('ding'); });
   const [edit, setEdit] = useState(false);
   if (!m.p2) return html`<div class="match"><div class="p"><${Av} m=${a} /><span>${S.name(m.p1)}</span></div><div class="vs">BYE<div class="sc">pasa</div></div><div class="p"></div></div>`;
-  const reported = m.g1 != null;
-  return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
+  const reported = m.g1 != null, sld = S.conSealed(m);
+  return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}${sld.length > 0 && html`<p class="mtag">📦 ${sld.map(id => S.name(id)).join(' y ')} ${sld.length > 1 ? 'juegan' : 'juega'} con sealed</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
       <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${S.name(m.p1)}</span></div>
       <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}${signed(m) ? ' ✓' : ''}` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
@@ -1852,9 +1899,7 @@ function Dice({ inline, tools }) {
 
 // ---------- COPA ----------
 const cupRows = (S, y) => [...S.hist_results.filter(h => h.season === y),
-  ...S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => [
-    { member_id: c.winner_id, result: 'ganador', participants: c.players, kind: c.category },
-    ...(c.finalist_id ? [{ member_id: c.finalist_id, result: 'finalista', participants: c.players }] : [])])];
+  ...S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).flatMap(c => filasCopa(S, c))];
 function CopaTab({ S }) {
   const nowY = new Date().getFullYear(), dec = new Date().getMonth() === 11;
   // En diciembre ya aparece el año que viene, para votar el nombre de la edición.
@@ -1878,7 +1923,7 @@ function CopaTab({ S }) {
       ${!rank.length && html`<p class="mute">Todavía no hay cubos cerrados en ${y}.</p>`}
       <div class="key"><span><i></i>Cubo</span><span><i class="comillas"></i>Cucomillas</span><span><i class="cupanchito"></i>Cupanchito</span><span><i class="f"></i>Final</span><small>El número es de cuántos era el cubo.</small></div>
       ${y === nowY && rank.length > 0 && html`<details class="more how"><summary>¿Cómo se gana?</summary>
-        <p>Gana quien más cubos ganó. Si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales. Cierra sola el 31/12 a las 23:59.</p></details>`}
+        <p>Gana quien más cubos ganó. Si empatan: más finales, después el peso de los cubos ganados (más gente vale más, de 8 para arriba el doble, un cubo de dos drafts más que un cucomillas, el cupanchito lo mínimo) y después el de las finales. En ese peso, quien jugó una parte del cubo suma su parte: un draft de dos es la mitad, y entrar tarde con sealed, la mitad de ese draft. Cierra sola el 31/12 a las 23:59.</p></details>`}
       <${CopaAdmin} S=${S} y=${y} season=${season} rank=${rank} />
       ${season?.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio anual</p>${season.prize}</div></div>`}
       ${(() => { const adm = S.closed.filter(c => (c.day || c.closed_at || '').startsWith(String(y))).map(c => [c, (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin')]).filter(([, p]) => p);
@@ -1908,16 +1953,17 @@ function Historico({ S, years, onYear }) {
 
 // Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
 const LIGA_DESDE = '2027-01-01';
-function ligaDe({ cubos: todos, matches }) {
+function ligaDe({ cubos: todos, drafts, matches }) {
   const cubos = new Map(todos.filter(c => !c.is_test && c.day && c.day >= LIGA_DESDE).map(c => [c.id, c]));
-  return L.league(matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day })));
+  const conSealed = L.sealedDe(drafts, matches); // un mazo sellado contra uno drafteado dice menos: vale media partida
+  return L.league(matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day, w: conSealed(m).length ? 0.5 : 1 })));
 }
 function Liga({ S }) {
   const me = S.me.id;
   const { rows, vs } = ligaDe(S);
   const how = html`<details class="more how"><summary>¿Cómo funciona?</summary>
     <p>Usa <b>Glicko-2</b> (de Mark Glickman), una mejora del Elo: además del puntaje guarda cuánta confianza hay en él. Todos arrancan en 1500.</p>
-    <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan.</p>
+    <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan, y una con sealed mueve la mitad.</p>
     <p>Quien jugó poco o hace mucho que no viene tiene un "±" grande: sus partidas lo mueven más rápido. El orden usa el puntaje prudente (puntaje − 2 × incertidumbre), así nadie queda arriba con dos partidas de suerte. "vos 3-1" es cómo te fue contra esa persona.</p>
     <p>Fuente: <a href="http://www.glicko.net/glicko/glicko2.pdf" target="_blank" rel="noopener">glicko.net/glicko/glicko2.pdf</a></p></details>`;
   if (!rows.length) return html`<div class="card"><p><b>Arranca el 1/1/2027.</b> Desde ahí, cada partida firmada de un cubo mueve el puntaje de los dos.</p></div>${how}`;

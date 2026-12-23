@@ -312,3 +312,21 @@ set session_replication_role = replica;
 update cubos set start_time = to_char(now() at time zone 'America/Argentina/Buenos_Aires' + interval '3 hours', 'HH24:MI') where title = 'listos';
 set session_replication_role = origin;
 select listo_abierto((select id from cubos where title='listos')) or (now() at time zone 'America/Argentina/Buenos_Aires')::time > '21:00' as en_tres_horas_salvo_de_noche;
+\echo '82) Pasar el cubo de día (¿Qué día podés?): Chori (no jefe) no puede; Taladro sí: van los que pueden, y la lista de antes queda como votos'
+reset role; delete from cubos where status in ('open', 'confirmed', 'playing');
+set session_replication_role = replica;
+insert into cubos (title, status, day, start_time, created_by) values ('finde', 'confirmed', (now() at time zone 'America/Argentina/Buenos_Aires')::date + 3, '13:00', (select id from members where nick='Taladro'));
+insert into cubo_dates (cubo_id, day, start_time) select id, day, '13:00' from cubos where title = 'finde';
+insert into signups (cubo_id, member_id) select (select id from cubos where title='finde'), id from members where nick in ('Raka', 'Chori');
+set session_replication_role = origin; set role authenticated;
+select as_user(5); insert into cubo_dates (cubo_id, day, start_time) select id, day - 1, '13:00' from cubos where title = 'finde';
+insert into date_votes (date_id, member_id, answer) select d.id, m.id, 'si' from cubo_dates d join cubos c on c.id = d.cubo_id and d.day = c.day - 1, members m where c.title = 'finde' and m.nick in ('Raka', 'Taladro');
+select status, day - (now() at time zone 'America/Argentina/Buenos_Aires')::date as en_dias from cubos where title = 'finde';
+update cubos set status = 'open', day = day - 1, start_time = '13:00' where title = 'finde';
+select as_user(1); insert into date_votes (date_id, member_id, answer) select d.id, s.member_id, 'si' from cubos c join cubo_dates d on d.cubo_id = c.id and d.day = c.day join signups s on s.cubo_id = c.id where c.title = 'finde' on conflict (date_id, member_id) do update set answer = excluded.answer;
+update cubos set status = 'open', day = day - 1, start_time = '13:00' where title = 'finde';
+insert into signups (cubo_id, member_id) select c.id, m.id from cubos c, members m where c.title = 'finde' and m.nick in ('Taladro') on conflict (cubo_id, member_id) do update set cubo_id = excluded.cubo_id, member_id = excluded.member_id;
+delete from signups where cubo_id = (select id from cubos where title='finde') and member_id = (select id from members where nick='Chori');
+select c.status, c.day - (now() at time zone 'America/Argentina/Buenos_Aires')::date as en_dias, (select string_agg(m.nick, ',' order by m.nick) from signups s join members m on m.id = s.member_id where s.cubo_id = c.id) as anotados,
+  (select string_agg(m.nick, ',' order by m.nick) from cubo_dates d join date_votes v on v.date_id = d.id join members m on m.id = v.member_id where d.cubo_id = c.id and d.day = c.day + 1) as podian_antes from cubos c where title = 'finde';
+reset role;

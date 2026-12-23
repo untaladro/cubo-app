@@ -66,6 +66,7 @@
         return { select: () => res(list) };
       },
       upsert(row) {
+        if (Array.isArray(row)) { const out = []; for (const x of row) this.upsert(x).select().then(r => out.push(...r.data)); return { select: () => Promise.resolve().then(() => ({ data: out, error: null })) }; }
         const k = keys[t] || ['id'];
         const i = db.t[t].findIndex(x => k.every(kk => x[kk] === (row[kk] ?? (kk === 'member_id' ? meId() : undefined))));
         let r;

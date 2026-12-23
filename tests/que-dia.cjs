@@ -1,0 +1,95 @@
+// "¿Qué día podés?": con el cubo confirmado se tantean otros días sin tocarlo y, si uno junta 5, se pasa.
+// Uso: python3 -m http.server 8765 (en la raíz) y luego: node tests/que-dia.cjs [carpeta de capturas]   (MODO=light, SKIN=starcraft)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), OUT = process.argv[2];
+if (OUT) fs.mkdirSync(OUT, { recursive: true });
+const js = body => ({ body, contentType: 'application/javascript' });
+const ok = (x, m) => { if (!x) throw new Error(m); };
+
+(async () => {
+  const b = await chromium.launch(); let paso = 'entrar';
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 } }), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
+  await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
+  if (!process.env.LETRAS) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-ahorano', String(Date.now())); if (m) localStorage.setItem('cubo-mode', m);
+    navigator.share = async d => { window.__compartido = d.text; }; }, process.env.MODO || '');
+  // La pantalla entera, estirando la ventana al alto del contenido.
+  const shot = async (n, sel) => { if (!OUT) return; await p.waitForTimeout(250);
+    if (sel) return p.locator(sel).screenshot({ path: path.join(OUT, n + '.png') });
+    const h = await p.evaluate(() => { const c = document.querySelector('.body'); return innerHeight - c.clientHeight + c.scrollHeight; }); await p.setViewportSize({ width: 390, height: Math.min(h, 3000) }); await p.waitForTimeout(200);
+    await p.screenshot({ path: path.join(OUT, n + '.png') }); await p.setViewportSize({ width: 390, height: 844 }); };
+  const base = (f, a) => p.evaluate(([f, a]) => { const db = JSON.parse(localStorage.getItem('fake-db')), T = db.t, id = n => T.members.find(m => m.nick === n).id, nick = i => T.members.find(m => m.id === i)?.nick, c = T.cubos.find(x => x.title === 'finde');
+    const r = new Function('T', 'id', 'nick', 'c', 'a', 'db', f)(T, id, nick, c, a, db); localStorage.setItem('fake-db', JSON.stringify(db)); return r; }, [f, a]);
+  const releer = async () => { await p.reload(); await p.waitForSelector('.tabs'); await p.waitForSelector('.mesa8'); await p.waitForTimeout(200); };
+  const dia = n => { const d = new Date(Date.now() + n * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const corto = s => { const d = new Date(s + 'T12:00'); return `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getDay()]} ${d.getDate()}/${d.getMonth() + 1}`; };
+  const vie = dia(2), sab = dia(3), dom = dia(4), tarjeta = d => `.quedia .card.vote:has(.vh b:has-text("${corto(d)}"))`;
+  const anotados = () => base("return { st: c.status, day: c.day, n: T.signups.filter(s => s.cubo_id === c.id).map(s => nick(s.member_id)).sort() }");
+  const votan = (d, si, resto = {}) => base(`const f = T.cubo_dates.find(x => x.day === a.d); T.date_votes = T.date_votes.filter(v => v.date_id !== f.id);
+    for (const n of a.si) T.date_votes.push({ date_id: f.id, member_id: id(n), answer: 'si' }); for (const [n, r] of Object.entries(a.resto)) T.date_votes.push({ date_id: f.id, member_id: id(n), answer: r });`, { d, si, resto });
+  try {
+    await p.goto('http://localhost:8765/'); await p.click('.pl:has-text("Taladro")');
+    for (let i = 0; i < 2; i++) { for (const d of '1234') await p.click(`.pad button:text-is("${d}")`); await p.waitForTimeout(150); }
+    await p.waitForSelector('.tabs');
+    await p.evaluate(({ sab, skin }) => { const db = JSON.parse(localStorage.getItem('fake-db')), T = db.t, id = n => T.members.find(m => m.nick === n).id, cid = crypto.randomUUID(), sede = crypto.randomUUID(), t = new Date().toISOString();
+      if (skin) { T.settings = T.settings.filter(x => x.key !== 'theme'); T.settings.push({ key: 'theme', value: skin }); }
+      for (const n of ['Raka', 'Chori', 'Manu', 'Bachi', 'LR', 'Turro', 'Luggah', 'Ash']) { const m = T.members.find(x => x.nick === n); m.status = 'active'; m.user_id = crypto.randomUUID(); }
+      T.venues.push({ id: sede, name: 'Casa de prueba', owner_id: null }); T.cubo_venues.push({ cubo_id: cid, venue_id: sede, state: 'available', proposed_by: id('Chori') });
+      T.cubos.push({ id: cid, title: 'finde', status: 'confirmed', day: sab, start_time: '13:00', venue_id: sede, collection: 'Cuoriginal', format: 'elim', clock_mode: 'round', clock_minutes: 40, is_test: false, created_by: id('Chori'), created_at: t });
+      T.cubo_dates.push({ id: crypto.randomUUID(), cubo_id: cid, day: sab, start_time: '13:00', proposed_by: id('Chori') });
+      ['Chori', 'Taladro', 'Manu', 'Raka', 'Turro', 'LR'].forEach((n, i) => T.signups.push({ cubo_id: cid, member_id: id(n), alias: n === 'Manu' ? 'ELMANU' : null, ready_at: null, created_at: new Date(Date.now() + i).toISOString() }));
+      localStorage.setItem('fake-db', JSON.stringify(db)); }, { sab, skin: process.env.SKIN });
+    await releer();
+
+    paso = 'sin otros días: solo un renglón plegado';
+    ok(!await p.$('.quedia'), 'sin otros días no tiene que estar la encuesta'); ok(await p.$('summary:has-text("Tantear")'), 'falta por dónde empezar');
+    await p.click('summary:has-text("Tantear")');
+    await p.fill('input[aria-label="Nueva fecha"]', sab); await p.click('form.dtrow button[type=submit]'); await p.waitForSelector('.toast:has-text("ya está propuesto")', { timeout: 2000 });
+    for (const d of [vie, dom]) { if (!await p.isVisible('form.dtrow')) await p.click('.quedia summary:has-text("Proponer otro día")'); await p.fill('input[aria-label="Nueva fecha"]', d); await p.click('form.dtrow button[type=submit]'); await p.waitForSelector(tarjeta(d), { timeout: 3000 }); }
+    let e = await anotados(); ok(e.st === 'confirmed' && e.day === sab && e.n.length === 6, 'proponer otro día tocó el cubo: ' + JSON.stringify(e));
+
+    paso = 'contestar';
+    const orden = await p.$$eval('.quedia .vh b', x => x.map(y => y.textContent.trim().split(' ').slice(0, 2).join(' '))); ok(orden.join() === [vie, sab, dom].map(corto).join(), 'los días van en orden: ' + orden);
+    ok((await p.textContent(tarjeta(sab))).includes('6 anotados'), 'el día del cubo muestra los anotados'); ok(!await p.$(tarjeta(sab) + ' button'), 'ya anotado: nada para tocar en el día del cubo');
+    await p.click(tarjeta(vie) + ' button:text-is("Puedo")'); await p.waitForSelector(tarjeta(vie) + ' .vh:has-text("1 puede")', { timeout: 2000 });
+    ok(!/Taladro/.test(await p.textContent('.quedia .hint')), 'ya contesté: no me falta contestar'); ok(/Chori/.test(await p.textContent('.quedia .hint')), 'Chori falta contestar');
+
+    paso = 'con 4 no se puede pasar, con 5 sí';
+    await votan(vie, ['Taladro', 'Chori', 'Raka', 'Ash']); await releer(); ok(!await p.$('button:has-text("Pasar el cubo")'), 'con 4 no alcanza');
+    await votan(vie, ['Taladro', 'Chori', 'Raka', 'Ash', 'Bachi', 'Luggah', 'Turro'], { Manu: 'no' }); await votan(dom, ['Ash', 'Bachi'], { Manu: 'quizas' }); await releer(); await shot('1-encuesta');
+    ok(await p.locator('button:has-text("Pasar el cubo")').count() === 1, 'solo el viernes junta 5');
+
+    paso = 'compartir';
+    await p.click('.quedia > button:has-text("Compartir")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
+    ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`${corto(sab)} 13:00 h: 6 anotados (`) && t.includes('quizás Manu') && /Faltan contestar: .*LR/.test(t) && t.includes('http'), 'el mensaje no está completo: ' + t);
+
+    paso = 'avisa quién queda afuera; No no toca nada';
+    await p.click('button:has-text("Pasar el cubo")'); const av = await p.textContent('.pasar'); await shot('2-pasar', '.quedia');
+    ok(/con los 7 que pueden/.test(av) && /Manu \(no puede\)/.test(av) && /LR \(no contestó\)/.test(av) && !/Chori/.test(av), 'el aviso no dice quién queda afuera: ' + av);
+    await p.click('.pasar button:text-is("No")'); e = await anotados(); ok(e.st === 'confirmed' && e.day === sab, 'decir que No no tiene que tocar nada');
+
+    paso = 'pasar';
+    await p.click('button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await p.waitForSelector('.crown:has-text("En armado")', { timeout: 4000 }); await p.waitForTimeout(400); await shot('3-pasado');
+    e = await anotados(); ok(e.st === 'open' && e.day === vie && e.n.join() === 'Ash,Bachi,Chori,Luggah,Raka,Taladro,Turro', 'quedó mal el cambio: ' + JSON.stringify(e));
+    const antes = await base("const f = T.cubo_dates.find(x => x.day === a); return T.date_votes.filter(v => v.date_id === f.id && v.answer === 'si').map(v => nick(v.member_id)).sort()", sab);
+    ok(antes.join() === 'Chori,LR,Manu,Raka,Taladro,Turro', 'la lista del sábado se perdió: ' + antes);
+
+    paso = 'confirmar y volver atrás';
+    await p.click('button:has-text("Confirmar cubo")'); await p.waitForSelector(tarjeta(sab), { timeout: 3000 }); ok((await p.textContent(tarjeta(sab))).includes('6 pueden'), 'el sábado conserva sus 6'); await shot('4-confirmado');
+    await p.click(tarjeta(sab) + ' button:has-text("Pasar el cubo")'); await p.click('.pasar button:has-text("Sí, pasarlo")'); await p.waitForSelector('.crown:has-text("En armado")', { timeout: 4000 }); await p.waitForTimeout(400);
+    e = await anotados(); ok(e.day === sab && e.n.join() === 'Chori,LR,Manu,Raka,Taladro,Turro', 'volver al sábado no recuperó la lista: ' + JSON.stringify(e));
+
+    paso = 'quien no maneja el cubo no lo puede pasar, y se puede sumar';
+    await p.click('button:has-text("Confirmar cubo")'); await p.waitForSelector('.quedia'); await base("T.settings.find(x => x.key === 'mods').value = []; T.signups = T.signups.filter(s => s.member_id !== id('Taladro'));"); await releer();
+    ok(!await p.$('button:has-text("Pasar el cubo")'), 'no es jefe: no tiene que ver el botón'); ok(await p.locator('.quedia button.rm').count() === 2, 'puede quitar los días que propuso él, no más');
+    await p.click(tarjeta(sab) + ' button:has-text("Me sumo")'); await p.waitForSelector(tarjeta(sab) + ' .vh:has-text("6 anotados")', { timeout: 2000 });
+
+    paso = 'el día del cubo no molesta';
+    await base("c.day = a", dia(0)); await releer(); ok(!await p.$('.quedia') && !await p.$('summary:has-text("Tantear")'), 'el día del cubo la encuesta no va');
+    ok(!errs.length, 'errores en la página: ' + errs.join(' | ')); console.log('ok · ¿qué día podés?');
+  } catch (e) { console.log(`FALLA · ${paso}: ${e.message.split('\n')[0]}${errs.length ? ' | ' + errs.join(' | ') : ''}`); if (OUT) await p.screenshot({ path: path.join(OUT, 'falla.png') }); process.exitCode = 1; }
+  await b.close();
+})();

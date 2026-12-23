@@ -754,6 +754,7 @@ a.mybal{display:block;text-decoration:none}
 .vfoot .rm{color:var(--mute);margin-left:auto}
 .rmq{margin-left:auto;font-size:.85em}
 .card.vote.gone{opacity:.55}
+.pasar{display:grid;gap:8px}.pasar p{margin:0}
 .warn{background:rgba(255,80,80,.12);border:var(--bw) solid var(--a1);border-radius:var(--r);padding:8px 10px;margin:6px 0}
 .hrow.cx{opacity:.7}
 .chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
@@ -838,7 +839,7 @@ a.mybal::after{margin-left:0}
    (Los títulos con borde negro y lo que va sobre fondo oscuro siguen en amarillo.) */
 .app[data-mode=light]{--a2t:#8a5a00}
 .app[data-skin=torneo][data-mode=light]{--a2t:#7d5800}
-.app[data-mode=light] :is(.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,a.cfg,.cfgbox[open]>summary,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
+.app[data-mode=light] :is(.vh .hr,.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,a.cfg,.cfgbox[open]>summary,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
 .app[data-mode=light]:not([data-skin=arcade]) :is(.sec,.ready,.dwhen,.win,.bar h2){color:var(--a2t)}
 
 /* ---- Pantalla de attract (inicio sin cubo) ---- */

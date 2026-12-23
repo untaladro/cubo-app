@@ -7,7 +7,7 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Un tema puede traer su propio dibujo de los avatares: { cara(t, m), busto(t, m) } o null. Si además trae RASGOS (qué se elige
-// y rasgos(m)), el editor usa esos, y en los paneles va el dibujo aunque la persona tenga foto.
+// y rasgos(m)), el editor usa esos. La foto de cada uno va siempre primero.
 let dibujo = null;
 export const dibujoPropio = () => dibujo?.RASGOS ? dibujo : null;
 export const SIN_DIBUJO = { cara: () => '', busto: () => '' }; // mientras se baja: mejor vacío que un avatar de otro tema
@@ -22,9 +22,8 @@ export function avatarHtml(m) {
 export const traitsOf = m => ({ ...defaultTraits(m?.nick || '?'), ...(PRESETS[m?.nick] || {}), ...(m?.avatar || {}) });
 // Cubero de cuerpo entero para los paneles de selección.
 export function cuberoHtml(m) {
-  if (dibujo?.RASGOS) return dibujo.busto(null, m);
   if (m?.avatar_url) return `<img class="plimg" src="${esc(m.avatar_url)}" alt="">`;
-  return (dibujo?.busto || cuberoSvg)(traitsOf(m));
+  return dibujo ? dibujo.busto(traitsOf(m), m) : cuberoSvg(traitsOf(m));
 }
 
 export function skySvg(light) {

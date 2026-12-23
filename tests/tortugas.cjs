@@ -24,11 +24,11 @@ const FOTO = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewB
   const reabrir = async () => { await p.reload(); await p.waitForSelector('.tabs, .plgrid'); await p.waitForTimeout(400); };
   const shot = async (n, sel) => { if (!OUT) return; await p.waitForTimeout(300); await (sel ? p.locator(sel).first() : p).screenshot({ path: path.join(OUT, n + '.png') }); };
   try {
-    paso = 'los 16 en la selección, todos distintos'; await abrir();
+    paso = 'la selección: tortugas distintas, y la foto de quien tiene'; await abrir();
     await db(`const g = d.t.members[0], v = d.t.members; d.t.members = a.GENTE.map((n, i) => ({ ...g, id: (v.find(x => x.nick === n) || { id: crypto.randomUUID() }).id, nick: n, avatar: n === 'Raka' ? { bg: 1, hc: 0, sc: 10, hair: 0, skin: 0, shirt: 1 } : null, avatar_url: n === 'Manu' || n === 'Taladro' ? a.FOTO : null }));`);
     await reabrir(); await p.waitForSelector('.plp .avtn');
-    const u = await p.$$eval('.plp .avtn', L => L.map(x => x.src)); ok(u.length === 16 && new Set(u).size === 16, `son ${u.length} y distintas ${new Set(u).size}`);
-    ok(!await p.$('.plimg') && !await p.$('.plspr svg'), 'en la selección van todos con su tortuga, también los que tienen foto'); await p.setViewportSize({ width: 390, height: 1120 }); await shot('1-seleccion'); await p.setViewportSize({ width: 390, height: 844 });
+    const u = await p.$$eval('.plp .avtn', L => L.map(x => x.src)); ok(u.length === 14 && new Set(u).size === 14, `son ${u.length} y distintas ${new Set(u).size}`);
+    ok(await p.locator('.plimg').count() === 2 && !await p.$('.plspr svg'), 'los que tienen foto la conservan en la selección'); await p.setViewportSize({ width: 390, height: 1120 }); await shot('1-seleccion'); await p.setViewportSize({ width: 390, height: 844 });
     paso = 'entrar'; await p.click('.pl:has-text("Taladro")');
     for (let i = 0; i < 2; i++) { for (const d of '1234') await p.click(`.pad button:text-is("${d}")`); await p.waitForTimeout(150); }
     await p.waitForSelector('.tabs');
@@ -38,11 +38,14 @@ const FOTO = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewB
     ok((await p.$$eval('.avedit .tl', L => L.map(x => x.textContent).join())) === 'Tortuga,Pose,Vincha,Verde,Fondo', 'solo lo que cambia en la tortuga');
     const antes = await p.getAttribute('.avedit .avtn', 'src'); for (const k of ['Tortuga', 'Pose', 'Vincha', 'Verde', 'Fondo']) { const a = await p.getAttribute('.avedit .avtn', 'src'); await p.click(`button[aria-label="${k}: siguiente"]`); await p.waitForTimeout(60); ok(await p.getAttribute('.avedit .avtn', 'src') !== a, k + ' no cambia el dibujo'); }
     await shot('3-editor', '.avedit'); await p.click('.avedit button:has-text("Guardar")'); await p.waitForSelector('.toast:has-text("guardado")');
-    const m = await db(`return d.t.members.find(x => x.nick === 'Taladro');`); ok(m.avatar.tn && m.avatar.tn.t === 1 && m.avatar.tn.p === 1 && m.avatar_url, 'guarda la tortuga y no toca la foto: ' + JSON.stringify(m).slice(0, 200)); ok(antes, 'ok');
+    const m = await db(`return d.t.members.find(x => x.nick === 'Taladro');`); ok(m.avatar.tn && m.avatar.tn.t === 1 && m.avatar.tn.p === 1 && !m.avatar_url && m.avatar.foto, 'usa la tortuga y guarda la foto aparte: ' + JSON.stringify(m).slice(0, 200)); ok(antes, 'ok');
+    paso = 'volver a la foto, y sacarla, sin perderla'; const yo = () => db(`return d.t.members.find(x => x.nick === 'Taladro');`), editor = async () => { if (!await p.$('.avedit')) await p.click('button:has-text("Cambiar avatar")'); await p.waitForSelector('.avedit'); };
+    await editor(); await p.click('.avedit button:has-text("Volver a mi foto")'); await p.waitForSelector('.toast:has-text("Foto puesta")'); { const x = await yo(); ok(x.avatar_url === FOTO && x.avatar.tn.t === 1, 'vuelve la foto y queda la tortuga elegida'); }
+    await editor(); await p.click('.avedit button:has-text("Sacar la foto")'); await p.waitForTimeout(250); { const x = await yo(); ok(!x.avatar_url && x.avatar.foto === FOTO && x.avatar.tn.t === 1, 'sacarla no la pierde'); }
     paso = 'los otros temas siguen con los suyos';
     for (const [tema, sel] of [['streetfighter', '.av .avsf'], ['starcraft', '.av svg']]) { await db(`const s = d.t.settings.find(x => x.key === 'theme'); s.value = '${tema}';`); await p.evaluate(() => { location.hash = 'gente'; }); await reabrir(); await p.waitForSelector(sel);
       ok(!await p.$('.avtn'), tema + ' no lleva tortugas'); await p.evaluate(() => { location.hash = 'ajustes'; }); await p.click('button:has-text("Cambiar avatar")'); await p.waitForSelector('.avedit'); ok(/Pelo/.test(await p.textContent('.avedit')), tema + ': se sigue armando el cubero'); await p.click('.avedit button:has-text("Al azar")'); }
-    await p.click('.avedit button:has-text("Guardar")'); await p.waitForTimeout(300); ok(await db(`const t = d.t.members.find(x => x.nick === 'Taladro').avatar; return t.tn.t === 1 && t.hair >= 0;`), 'cambiar el cubero no borra la tortuga');
+    await p.click('.avedit button:has-text("Guardar")'); await p.waitForTimeout(300); ok(await db(`const t = d.t.members.find(x => x.nick === 'Taladro').avatar; return t.tn.t === 1 && t.hair >= 0 && !!t.foto;`), 'cambiar el cubero no borra la tortuga ni la foto');
     paso = 'si el archivo no baja, los cuberos de siempre'; await p.context().close(); await abrir(true); await p.waitForSelector('.plspr svg');
     ok(!errs.length, 'errores en la página: ' + errs.join(' | ')); console.log('ok · tortugas');
   } catch (e) { console.log(`FALLA · ${paso}: ${e.message.split('\n')[0]}${errs.length ? ' | ' + errs.join(' | ') : ''}`); if (OUT) await p.screenshot({ path: path.join(OUT, 'falla.png') }); process.exitCode = 1; }

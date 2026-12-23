@@ -1286,6 +1286,8 @@ button.pl:disabled{cursor:default}
 
 /* ---------- Avatares del tema Street Fighter (js/avatares-sf2.js) ---------- */
 .avsf{display:block;width:100%;height:100%;object-fit:cover}
+.avtn{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 0;display:block;image-rendering:pixelated}
+.plspr:has(.avtn){left:0;right:0;height:100%}
 .avsf-b{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;image-rendering:pixelated}
 .plspr:has(.avsf-b){left:0;right:0;height:100%}
 :is(.vsav,.big) .avsf{image-rendering:pixelated}

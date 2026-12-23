@@ -20,7 +20,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
   { const d = new Date(); d.setHours(17, 0, 0, 0); await p.clock.setFixedTime(process.env.NOW ? new Date(process.env.NOW) : d); }
   const errs = [];
   p.on('pageerror', e => errs.push('PAGE ' + e.message));
-  p.on('console', m => { if (m.type() === 'error' && !/version\.json$/.test(m.location().url) && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
+  p.on('console', m => { if (m.type() === 'error' && !/version\.json$|fonts\.(googleapis|gstatic)/.test(m.location().url) && !/PIN incorrecto|Escribí primero qué tema|nombre de la sede|contra quién|at q \(|at async/.test(m.text())) errs.push('CON ' + m.text()); });
   await ctx.route('**/vendor/supabase.js', r => r.fulfill({ body: fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'), contentType: 'application/javascript' }));
   await ctx.route('**/js/config.js', r => r.fulfill({ body: "export const SUPABASE_URL='x';export const SUPABASE_KEY='y';", contentType: 'application/javascript' }));
   if (!process.env.TEMA) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
@@ -309,7 +309,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.aliasok button:text-is("Cambiar")'); await p.fill('#al', 'otro.taladro'); await p.click('form:has(#al) button:text-is("Guardar")');
       await p.waitForSelector('.aliasok:has-text("otro.taladro")', { timeout: 3000 });
       await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
-      for (const l of ['Pelo', 'Anteojos', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
+      for (const l of process.env.TEMA ? ['Pelo', 'Anteojos', 'Vincha'] : ['Tortuga', 'Pose', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
       await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
       await p.click('button:text-is("Guardar cubero")'); await p.waitForTimeout(300);
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);
@@ -436,6 +436,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.goto('http://localhost:8765/#ajustes'); await p.click('.seg3 button:text-is("Arcade")'); await p.waitForSelector('.app[data-skin="arcade"]:not([data-tema])', { timeout: 4000 });
     });
   } catch {}
-  console.log(errs.length ? errs.join('\n') : 'ok');
+  console.log(errs.length ? errs.join('\n') : 'ok'); if (errs.length) process.exitCode = 1;
   await b.close();
 })();

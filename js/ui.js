@@ -6,19 +6,23 @@ function hash(s) { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.ch
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-// Un tema puede traer su propio dibujo de los avatares (mismos rasgos, otro estilo): { cara(t), busto(t) } o null.
+// Un tema puede traer su propio dibujo de los avatares: { cara(t, m), busto(t, m) } o null. Si además trae RASGOS (qué se elige
+// y rasgos(m)), el editor usa esos, y en los paneles va el dibujo aunque la persona tenga foto.
 let dibujo = null;
+export const dibujoPropio = () => dibujo?.RASGOS ? dibujo : null;
+export const SIN_DIBUJO = { cara: () => '', busto: () => '' }; // mientras se baja: mejor vacío que un avatar de otro tema
 export const setDibujo = d => { dibujo = d; };
 
 // Avatar: imagen subida si hay; si no, el cubero pixel armado (o uno por defecto según el apodo).
 export function avatarHtml(m) {
-  if (!m) return (dibujo?.cara || fighterSvg)(defaultTraits('?'));
+  if (!m) return (dibujo?.cara || fighterSvg)(defaultTraits('?'), null);
   if (m.avatar_url) return `<img src="${esc(m.avatar_url)}" alt="" style="width:100%;height:100%;object-fit:cover;display:block">`;
-  return (dibujo?.cara || fighterSvg)(traitsOf(m));
+  return (dibujo?.cara || fighterSvg)(traitsOf(m), m);
 }
 export const traitsOf = m => ({ ...defaultTraits(m?.nick || '?'), ...(PRESETS[m?.nick] || {}), ...(m?.avatar || {}) });
 // Cubero de cuerpo entero para los paneles de selección.
 export function cuberoHtml(m) {
+  if (dibujo?.RASGOS) return dibujo.busto(null, m);
   if (m?.avatar_url) return `<img class="plimg" src="${esc(m.avatar_url)}" alt="">`;
   return (dibujo?.busto || cuberoSvg)(traitsOf(m));
 }

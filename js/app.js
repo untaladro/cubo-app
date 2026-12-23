@@ -8,7 +8,7 @@ import * as TE from './temas.js';
 import { LISTOS } from './temas-ejemplos.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { defaultTraits, TRAITS } from './sprite.js';
-import { setDibujo, avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
+import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
 
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.12.1';
+const VERSION = '0.13.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -229,10 +229,10 @@ function App() {
   const tema = prueba || grupo;
   temaIA = tema;
   useEffect(() => TE.aplicar(tema), [tema]);
-  // Los avatares con el dibujo del tema, si trae uno (se baja solo con ese tema puesto).
-  const [dibujos, setDibujos] = useState({}), av = tema?.avatares;
-  useEffect(() => { if (av && !dibujos[av]) import(`./avatares-${av}.js`).then(m => setDibujos(d => ({ ...d, [av]: m })), () => {}); }, [av]);
-  setDibujo(dibujos[av] || null);
+  // Los avatares con el dibujo del tema, si trae uno (se baja solo con ese tema puesto). El Arcade tiene las tortugas.
+  const [dibujos, setDibujos] = useState({}), av = tema ? tema.avatares : 'tortugas';
+  useEffect(() => { if (av && !dibujos[av]) import(`./avatares-${av}.js`).then(m => setDibujos(d => ({ ...d, [av]: m })), () => setDibujos(d => ({ ...d, [av]: null }))); }, [av]);
+  setDibujo(av ? av in dibujos ? dibujos[av] : SIN_DIBUJO : null);
   const skin = tema?.base || 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
@@ -384,13 +384,16 @@ async function shrink(file, max = 640) {
   return new Promise(r => c.toBlob(bl => r(new File([bl], png ? 'avatar.png' : 'avatar.jpg', { type: png ? 'image/png' : 'image/jpeg' })), png ? 'image/png' : 'image/jpeg', 0.88));
 }
 
-function AvatarEditor({ m, onClose }) {
-  const [t, setT] = useState(traitsOf(m));
-  const cap = TRAITS.hair.opts[t.hair].startsWith('gorra');
-  const keys = ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
-  const len = k => (TRAITS[k].opts || TRAITS[k].colors).length;
+// Si el tema trae sus propios avatares se elige eso (se guarda aparte, en avatar.tn, y no toca la foto).
+const AvatarEditor = p => html`<${AvatarEditor1} key=${dibujoPropio() ? 'tn' : 'cubero'} ...${p} />`;
+function AvatarEditor1({ m, onClose }) {
+  const D = dibujoPropio(), R = D?.RASGOS || TRAITS;
+  const [t, setT] = useState(D ? D.rasgos(m) : traitsOf(m));
+  const cap = !D && TRAITS.hair.opts[t.hair].startsWith('gorra'), avatar = D ? { ...m.avatar, tn: t } : t;
+  const keys = D ? Object.keys(R) : ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
+  const len = k => (R[k].opts || R[k].colors).length;
   const step = (k, d) => { setT({ ...t, [k]: (t[k] + d + len(k)) % len(k) }); play('up'); };
-  const save = run(async () => { await api.update('members', { id: m.id }, { avatar: t, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
+  const save = run(async () => { await api.update('members', { id: m.id }, D ? { avatar } : { avatar, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
   const upload = run(async e => {
     let f = e.target.files?.[0]; if (!f) return;
     if (!f.type.startsWith('image/')) throw new Error('Eso no es una imagen');
@@ -398,12 +401,12 @@ function AvatarEditor({ m, onClose }) {
     const url = await api.uploadAvatar(m.id, f); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin'); onClose();
   });
   return html`<div class="card avedit">
-    <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar: t }} i=${t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar: t }) }} /></div>
-    <div class="traits">${keys.map(k => { const T = TRAITS[k], col = T.colors ? T.colors[t[k]] : undefined;
+    <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar }} i=${D ? 0 : t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar, avatar_url: D && m.avatar_url }) }} /></div>
+    <div class="traits">${keys.map(k => { const T = R[k], col = T.colors ? T.colors[t[k]] : undefined;
       return html`<div class="trait"><span class="tl">${T.label}</span><button type="button" aria-label=${T.label + ': anterior'} onClick=${() => step(k, -1)}>◀</button>
         <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? 'nada' : T.opts[t[k]]}</span>
         <button type="button" aria-label=${T.label + ': siguiente'} onClick=${() => step(k, 1)}>▶</button></div>`; })}</div>
-    <div class="row2"><button class="btn ghost" onClick=${() => { setT(defaultTraits(m.nick + Math.random())); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
+    <div class="row2"><button class="btn ghost" onClick=${() => { setT(D ? D.alAzar() : { ...t, ...defaultTraits(m.nick + Math.random()) }); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
     <p class="lbl">O subí una imagen propia: foto, arte de carta, lo que quieras</p>
     <label class="btn ghost aslink" for=${'up-' + m.id}>Subir imagen</label><input id=${'up-' + m.id} type="file" accept="image/*" hidden onChange=${upload} />
     ${m.avatar_url && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: null }); onClose(); })}>Sacar la imagen y usar el cubero</button>`}

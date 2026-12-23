@@ -55,7 +55,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       for (let i = 0; i < 3; i++) await p.click('.tour button:has-text("Siguiente")');
       await shot('02b-tour-fin'); await p.click('.tour button:has-text("¡A jugar!")'); await p.waitForSelector('.tour', { state: 'detached' });
       // El cartel de avisos se prueba aparte: acá lo callamos para que no tape nada.
-      await p.evaluate(() => localStorage.setItem('cubo-avisos-ahorano', String(Date.now())));
+      await p.evaluate(() => localStorage.setItem('cubo-avisos-apagados', '1'));
       await p.waitForSelector('.tabs'); await shot('02-home');
     });
     await step('cubo', async () => {
@@ -190,17 +190,17 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     };
     await step('cartel-avisos', async () => {
       if (process.env.TEMA) return; // con un tema en prueba, en su lugar va la franja "Probando"
-      // Anotado al cubo y sin avisos: aparece el cartel; "Ahora no" lo calla (y sigue callado al volver).
-      // Se parte de una pantalla sin cartel, ya dibujada: si no, a veces el cartel se armaba antes de borrar el "Ahora no".
+      // Sin avisos en este celu: aparece el cartel; la ✕ lo calla hasta la próxima vez que se abra. El resto, en tests/avisos.cjs.
+      // Se parte de una pantalla sin cartel, ya dibujada: si no, a veces el cartel se armaba antes de borrar la marca.
       await p.click('.tabs a[href="#pool"]'); await p.waitForFunction(() => document.querySelector('.app').dataset.sec === 'cubo'); await p.waitForTimeout(200);
       // El Chromium de prueba trae los avisos bloqueados: simulamos un celu que todavía no contestó.
-      await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-ahorano'); });
+      await p.evaluate(() => { Object.defineProperty(Notification, 'permission', { get: () => 'default', configurable: true }); localStorage.removeItem('cubo-avisos-apagados'); });
       await p.click('.tabs a[href="#torneo"]'); await p.click('.tabs a[href="#cubo"]');
-      await p.waitForSelector('.pideav:has-text("novedades del cubo")', { timeout: 10000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
-      await p.click('.pideav button:has-text("Ahora no")'); await p.waitForSelector('.pideav', { state: 'detached' });
+      await p.waitForSelector('.pideav:has-text("Te faltan los avisos")', { timeout: 10000 }); await p.waitForTimeout(500); await shot('04j-cartel-avisos');
+      await p.click('.pideav button[aria-label="Cerrar"]'); await p.waitForSelector('.pideav', { state: 'detached' });
       await p.click('.tabs a[href="#torneo"]'); await p.waitForTimeout(300);
-      if (await p.$('.pideav')) throw new Error('"Ahora no" debería callarlo');
-      await p.click('.tabs a[href="#cubo"]');
+      if (await p.$('.pideav')) throw new Error('la ✕ debería callarlo');
+      await p.evaluate(() => localStorage.setItem('cubo-avisos-apagados', '1')); await p.click('.tabs a[href="#cubo"]');
     });
     await step('draft1', async () => {
       await p.evaluate(() => { const db = window.__fakeDb(); const m = db.t.members.find(x => x.nick === 'Chori'); const u = { id: crypto.randomUUID(), email: 'chori@miembros.cubo.example.com', pin: '5555' }; db.users.push(u); m.user_id = u.id; m.status = 'active'; localStorage.setItem(window.__fakeKey, JSON.stringify(db)); });

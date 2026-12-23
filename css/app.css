@@ -1196,9 +1196,10 @@ a.mybal::after{margin-left:0}
 .mazm .link{align-self:flex-start}
 
 /* ---------- cartel de avisos (flota arriba de las pestañas) ---------- */
-.pideav{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),520px);box-sizing:border-box;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;padding:10px 12px;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:0 8px 22px rgba(0,0,0,.45);animation:pideav-in .3s ease-out}
+.pideav{position:fixed;z-index:45;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));width:min(calc(100% - 20px),520px);box-sizing:border-box;display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:center;padding:10px 12px;background:var(--panel);color:var(--ink);border:var(--bw) solid var(--line);border-radius:var(--r);box-shadow:0 8px 22px rgba(0,0,0,.45);animation:pideav-in .3s ease-out}
 .pideav-i{font-size:24px;line-height:1}
 .pideav p{margin:0;line-height:1.25}
+.pideav-p{grid-column:1/-1}.pideav-p ol{margin:4px 0}
 .pideav-b{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:12px}
 .pideav-b .btn{width:auto;padding:0 18px;text-decoration:none;display:inline-flex;align-items:center}
 .app[data-skin=arcade] .pideav{border:3px solid var(--c-ol);box-shadow:4px 4px 0 var(--c-ol)}

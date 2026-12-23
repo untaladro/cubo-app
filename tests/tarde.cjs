@@ -14,7 +14,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
   await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
   await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
   if (!process.env.LETRAS) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
-  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-ahorano', String(Date.now())); if (m) localStorage.setItem('cubo-mode', m); }, process.env.MODO || '');
+  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); if (m) localStorage.setItem('cubo-mode', m); }, process.env.MODO || '');
   const shot = async n => { if (OUT) { await p.waitForTimeout(250); await p.screenshot({ path: path.join(OUT, n + '.png') }); } };
   const base = (f, a) => p.evaluate(([f, a]) => { const db = JSON.parse(localStorage.getItem('fake-db')), T = db.t, id = n => T.members.find(m => m.nick === n).id, nick = i => T.members.find(m => m.id === i)?.nick, c = T.cubos.at(-1), d = T.drafts.at(-1);
     const r = new Function('T', 'id', 'nick', 'c', 'd', 'a', f)(T, id, nick, c, d, a); localStorage.setItem('fake-db', JSON.stringify(db)); return r; }, [f, a]);

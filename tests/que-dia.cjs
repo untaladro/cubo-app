@@ -14,7 +14,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
   await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
   await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
   if (!process.env.LETRAS) await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
-  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-ahorano', String(Date.now())); if (m) localStorage.setItem('cubo-mode', m);
+  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); if (m) localStorage.setItem('cubo-mode', m);
     navigator.share = async d => { window.__compartido = d.text; }; }, process.env.MODO || '');
   // La pantalla entera, estirando la ventana al alto del contenido.
   const shot = async (n, sel) => { if (!OUT) return; await p.waitForTimeout(250);

@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.12.0';
+const VERSION = '0.12.1';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -255,7 +255,7 @@ function App() {
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
     ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : prueba ? !(tab === 'ajustes' && arg === 'tema') && html`<div class="probando" role="status"><span>🎨 Probando <b>${prueba.nombre}</b></span><a href="#ajustes/tema">Editar</a><button onClick=${() => probarTema(null)}>Quitar</button></div>`
-      : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} S=${S} />`}
+      : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}</a>`)}</nav>`);
 }
@@ -2218,7 +2218,7 @@ function useInstall() {
 const IosSteps = () => html`<ol class="iossteps"><li>Tocá <b>Compartir</b> <span class="ico">⬆</span> abajo en Safari.</li><li>Elegí <b>"Agregar a inicio"</b> y después <b>Agregar</b>.</li><li>Abrí la app desde el ícono nuevo.</li></ol>`;
 function Instalar({ home }) {
   const ins = useInstall(), [open, setOpen] = useState(false), [hid, setHid] = useState(pref.get('cubo-noinstall', '') === '1');
-  if (!ins || (home && hid)) return null;
+  if (!ins || (home && (hid || ins.kind === 'ios'))) return null; // en iPhone ya lo pide el cartel de avisos
   const btn = ins.kind === 'prompt' ? html`<button class="btn" onClick=${run(ins.go)}>📲 Instalar la app</button>` : html`<button class="btn" onClick=${() => setOpen(!open)}>📲 Instalar la app</button>`;
   return html`<div class=${'card install' + (home ? ' home' : '')}>
     ${home && html`<button class="del" aria-label="No mostrar más" onClick=${() => { pref.set('cubo-noinstall', '1'); setHid(true); }}>✕</button>`}
@@ -2237,32 +2237,35 @@ async function activarAvisos() {
   if (error || !data?.publicKey) throw new Error('Sin conexión: probá de nuevo');
   const old = await reg.pushManager.getSubscription(); if (old) { await api.rpc('push_unsub', { p_endpoint: old.endpoint }).catch(() => {}); await old.unsubscribe().catch(() => {}); }
   const x = (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(data.publicKey) })).toJSON();
+  pref.set(SIN_AVISOS, '');
   await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
   return x.endpoint;
 }
 
-// Cartel que ofrece los avisos cuando sirven de verdad (anotado al cubo, o con una firma pendiente).
-// "Ahora no" lo calla 7 días en este celu. No aparece si ya están activados o bloqueados.
-const AHORA_NO = 'cubo-avisos-ahorano', SIETE_DIAS = 7 * 864e5;
-function PideAvisos({ S }) {
-  const me = S.me.id;
-  const [ep, setEp] = useState(undefined), [callado, setCallado] = useState(() => Date.now() - +pref.get(AHORA_NO, 0) < SIETE_DIAS);
+// Los avisos vienen activados para todos: lo único que falta es el permiso, y ese lo da cada uno en su celu.
+// Si ya lo dio, se prenden solos; si no, el cartel vuelve cada vez que abre la app. Quien no los quiere los apaga en Ajustes.
+const SIN_AVISOS = 'cubo-avisos-apagados';
+const suscripcion = () => navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => x?.endpoint || null);
+let cerrado = false; // la ✕ lo calla hasta la próxima vez que se abra la app
+function PideAvisos() {
   const ios = isIOS() && !standalone();
+  const [falta, setFalta] = useState(ios), [pasos, setPasos] = useState(false), [, redibujar] = useState(0);
+  const apagados = pref.get(SIN_AVISOS, '') === '1';
   useEffect(() => {
-    if (callado || ios) return;
-    if (!avisosPosibles() || Notification.permission === 'denied') { setEp('no'); return; }
-    navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => setEp(x?.endpoint || null)).catch(() => setEp('no'));
-  }, [callado]);
-  const firma = S.matches.some(m => m.g1 != null && m.p2 && ((m.p1 === me && !m.p1_ok) || (m.p2 === me && !m.p2_ok)));
-  const anotado = S.cubo && S.players.includes(me);
-  const motivo = firma ? 'te falte firmar un resultado' : anotado ? 'haya novedades del cubo y te toque jugar' : null;
-  if (!motivo || callado || (!ios && ep !== null)) return null;
-  const ahoraNo = () => { pref.set(AHORA_NO, String(Date.now())); setCallado(true); play('tick'); };
-  const activar = run(async () => { setEp(await activarAvisos()); toast('Avisos activados en este celu'); play('coin'); });
+    if (apagados || ios || !avisosPosibles() || Notification.permission === 'denied') return;
+    suscripcion().then(async ep => {
+      if (ep) return;
+      if (Notification.permission === 'granted') await activarAvisos(); else setFalta(true);
+    }).catch(() => {});
+  }, []);
+  if (!falta || apagados || cerrado) return null;
+  const cerrar = () => { cerrado = true; redibujar(1); play('tick'); };
+  const activar = run(async () => { try { await activarAvisos(); } finally { if (Notification.permission !== 'default') setFalta(false); } toast('Avisos activados en este celu'); play('coin'); });
   return html`<div class="pideav" role="region" aria-label="Avisos">
     <span class="pideav-i" aria-hidden="true">🔔</span>
-    <p>${ios ? html`<b>¿Querés avisos?</b> En iPhone hace falta agregar la app a la pantalla de inicio.` : html`<b>¿Te aviso</b> cuando ${motivo}?`}</p>
-    <div class="pideav-b">${ios ? html`<a class="btn small" href="#ajustes">Cómo</a>` : html`<button class="btn small" onClick=${activar}>Activar</button>`}<button class="link small" onClick=${ahoraNo}>Ahora no</button></div>
+    <p>${ios ? html`<b>Te faltan los avisos.</b> En iPhone hay que agregar la app a la pantalla de inicio.` : html`<b>Te faltan los avisos.</b> Tocá Activar y, cuando el celu pregunte, elegí <b>Permitir</b>.`}</p>
+    <button class="del" aria-label="Cerrar" onClick=${cerrar}>✕</button>
+    ${pasos ? html`<div class="pideav-p"><${IosSteps} /></div>` : html`<div class="pideav-b"><button class="btn small" onClick=${ios ? () => setPasos(true) : activar}>${ios ? 'Cómo se hace' : 'Activar'}</button></div>`}
   </div>`;
 }
 
@@ -2297,19 +2300,20 @@ function Avisos({ S }) {
   const me = S.me.id;
   const prefs = (S.aviso_prefs || []).find(p => p.member_id === me) || { off: [], quiet_from: 0, quiet_to: 9 };
   const can = avisosPosibles();
-  const [ep, setEp] = useState(undefined), [mias, setMias] = useState([]);
+  const [ep, setEp] = useState(undefined), [mias, setMias] = useState([]), [apagados, setApagados] = useState(pref.get(SIN_AVISOS, '') === '1');
+  const noQuiero = () => { pref.set(SIN_AVISOS, '1'); setApagados(true); toast('Listo: en este celu no se piden más'); play('tick'); };
   const count = () => loadTable('push_subs').then(r => setMias(r.filter(x => x.member_id === me).map(x => x.endpoint))).catch(() => {});
   const n = mias.length, otros = mias.filter(x => x !== ep);
   useEffect(() => {
     count();
     if (!can) { setEp(null); return; }
-    navigator.serviceWorker.getRegistration().then(r => r ? r.pushManager.getSubscription() : null).then(x => setEp(x?.endpoint || null)).catch(() => setEp(null));
+    suscripcion().then(setEp).catch(() => setEp(null));
   }, []);
   const activar = run(async () => { setEp(await activarAvisos()); count(); toast('Avisos activados en este celu'); play('coin'); });
   const apagar = run(async () => {
     const reg = await navigator.serviceWorker.ready, x = await reg.pushManager.getSubscription();
     if (x) { await api.rpc('push_unsub', { p_endpoint: x.endpoint }); await x.unsubscribe().catch(() => {}); }
-    setEp(null); count(); toast('Avisos apagados en este celu');
+    pref.set(SIN_AVISOS, '1'); setEp(null); count(); toast('Avisos apagados en este celu');
   });
   // Suscripciones viejas (de antes de reactivar o de otro navegador) que siguen anotadas.
   const soloEste = run(async () => { for (const x of otros) await api.rpc('push_unsub', { p_endpoint: x }); count(); toast('Listo: avisos solo en este celu'); });
@@ -2320,13 +2324,14 @@ function Avisos({ S }) {
   return html`<div class="card form avisos">
     ${!can && !isIOS() ? html`<p>Este navegador no puede recibir avisos. Probá con Chrome.</p>`
       : isIOS() && !standalone() ? html`<div class="iosguide"><p><b>En iPhone, primero agregá la app a la pantalla de inicio:</b></p>
-          <ol><li>Tocá <b>Compartir</b> <span class="ico">⬆</span> abajo en Safari.</li><li>Elegí <b>"Agregar a inicio"</b> y después <b>Agregar</b>.</li><li>Abrí la app desde el ícono nuevo, entrá a Ajustes y tocá <b>Activar avisos</b>.</li></ol>
+          <ol><li>Tocá <b>Compartir</b> <span class="ico">⬆</span> abajo en Safari.</li><li>Elegí <b>"Agregar a inicio"</b> y después <b>Agregar</b>.</li><li>Abrí la app desde el ícono nuevo y tocá <b>Activar</b>.</li></ol>
           <p class="hint">Hace falta iOS 16.4 o más nuevo.</p></div>`
       : ep === undefined ? html`<p class="mute">Revisando…</p>`
       : ep ? html`<div class="aliasok"><span><small>✓ Activados</small><b>En este celu</b></span><button class="btn ghost small" onClick=${probar}>Probar</button></div>
           <button class="link small" onClick=${apagar}>Apagar en este celu</button>`
       : html`<button class="btn" onClick=${activar}>🔔 Activar avisos en este celu</button>
           ${typeof Notification !== 'undefined' && Notification.permission === 'denied' && html`<p class="hint">Están bloqueados: habilitalos en los ajustes del celu para esta app y volvé a tocar.</p>`}`}
+    ${!ep && !apagados && (can || isIOS()) && html`<button class="link small" onClick=${noQuiero}>No los quiero en este celu</button>`}
     ${n > 0 && html`<p class="hint">Tenés avisos activados en ${n} ${n === 1 ? 'celu' : 'celus'}${ep && otros.length ? ` (este y ${otros.length} más)` : ''}.</p>`}
     ${ep && otros.length > 0 && html`<button class="link small" onClick=${soloEste}>¿Tenés un solo celu? Dejar solo este</button>`}
     <details class="avdet"><summary><span>Qué te avisa</span><small>${kinds.filter(([k]) => !prefs.off.includes(k)).length} de ${kinds.length} · 🌙 ${prefs.quiet_from === prefs.quiet_to ? 'no' : `${prefs.quiet_from}–${prefs.quiet_to} h`}</small></summary>

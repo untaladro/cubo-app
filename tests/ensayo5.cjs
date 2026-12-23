@@ -41,7 +41,7 @@ async function main() {
   await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
   await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
   await ctx.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
-  await p.addInitScript(() => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-ahorano', String(Date.now())); });
+  await p.addInitScript(() => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); });
   const shot = n => OUT && p.screenshot({ path: path.join(OUT, n + '.png') });
   const cerrar = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
   const pin = async (campo, boton) => { await p.fill(campo, '5555'); await p.click(boton); await p.waitForTimeout(200); };

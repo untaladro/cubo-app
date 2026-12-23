@@ -191,3 +191,14 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   for (let i = 0; i < 200; i++) { assert.equal(elimRound(['a', 'b', 'c'], 2, null, new Set(['a', 'c'])).find(x => !x[1])[0], 'b'); assert.equal(elimRound(['a', 'b', 'c'], 2, null, new Set(['a', 'b', 'c'])).flat().filter(Boolean).length, 3);
     const s = swissRound(['a', 'b', 'x', 'y', 't'], [M('d', 1, 'a', 'b'), M('d', 1, 'x', 'y')]); assert.notEqual(s.find(x => !x[1])[0], 't'); }
   console.log('quién jugó cuánto ok'); }
+
+// Fin de la ronda por tiempo (MTR 2.4) y recorrido de la vida.
+{
+  const { finRonda, recorrido } = await import('../js/logic.js'), f = (t, elim, games, vidas) => JSON.stringify(finRonda({ t, elim, games, vidas }));
+  assert.equal(f(0, true, [0, 0], [20, 3]), '{"turno":0}'); assert.equal(f(5, false, [1, 0], [20, 3]), '{"turno":5}');
+  assert.equal(f(6, true, [1, 0], [2, 20]), '{"gana":"a"}', 'el game en curso no cuenta si hay uno arriba'); assert.equal(f(6, false, [0, 1], [20, 2]), '{"gana":"b"}');
+  assert.equal(f(6, false, [1, 1], [20, 2]), '{"empate":true}'); assert.equal(f(6, true, [1, 1], [20, 2]), '{"vida":"a"}'); assert.equal(f(6, true, [0, 0], [1, 2]), '{"vida":"b"}');
+  assert.equal(f(6, true, [0, 0], [7, 7]), '{"siguen":true}');
+  assert.deepEqual(recorrido([18, 15], 15), [20, 18, 15]); assert.deepEqual(recorrido([18], 14), [20, 18, 14]); assert.deepEqual(recorrido(null, 20), [20]);
+  console.log('fin de ronda ok');
+}

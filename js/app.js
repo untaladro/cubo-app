@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.15.0';
+const VERSION = '0.16.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -300,7 +300,7 @@ function Login() {
   const [first, setFirst] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { publicNicks().then(setNicks).catch(e => setErr(e.message)); }, []);
+  useEffect(() => { publicNicks().then(setNicks).catch(e => setErr(/fetch|load failed|network/i.test(e.message) ? 'Sin conexión: probá de nuevo en un rato' : e.message)); }, []);
   const press = async d => {
     setErr('');
     const ya = pinR.current; if (d !== 'del' && ya.length >= 4) return;
@@ -1701,7 +1701,7 @@ function MatchRow({ S, m }) {
   const reported = m.g1 != null, sld = S.conSealed(m);
   return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}${sld.length > 0 && html`<p class="mtag">📦 ${sld.map(id => S.name(id)).join(' y ')} ${sld.length > 1 ? 'juegan' : 'juega'} con sealed</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
       <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${S.name(m.p1)}</span></div>
-      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}${signed(m) ? ' ✓' : ''}` : 'en juego'}</div></div>
+      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}${signed(m) ? ' ✓' : ''}` : m.live?.tx > 0 && m.live.tx < 6 ? `turno ${m.live.tx}/5` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
     ${(!reported || edit) ? (canEdit ? html`<div class="scores">${SCORES.filter(x => !noDraw || x[0] !== x[1]).map(x => html`<button onClick=${() => { report(x); setEdit(false); }}>${x[0]}-${x[1]}</button>`)}</div>` : '')
@@ -1780,6 +1780,8 @@ const outbox = (() => {
   return {
     add(mid, k, d) { box[mid] = box[mid] || {}; box[mid][k] = (box[mid][k] || 0) + d; save(); later(250); },
     get: (mid, k) => box[mid]?.[k] || 0,
+    // Manda ya lo que falte y espera. false: no se pudo.
+    async vaciar(mid) { for (let i = 0; this.pending(mid); i++) { if (i > 80) return false; if (!busy) flush(); await new Promise(r => setTimeout(r, 50)); } return true; },
     pending: mid => Object.values(box[mid] || {}).reduce((t, d) => t + Math.abs(d), 0),
     sub(f) { subs.add(f); return () => subs.delete(f); },
   };
@@ -1794,6 +1796,9 @@ function Live({ S, m, c }) {
   useEffect(() => outbox.sub(() => bump(x => x + 1)), []);
   const val = k => (lv[k] ?? (k[0] === 'l' ? 20 : 0)) + outbox.get(m.id, k);
   const queued = outbox.pending(m.id);
+  const nGame = val('ga') + val('gb'), hist = s => lv['h' + s]?.n === nGame ? lv['h' + s].v : []; // el historial es de este game
+  const fresco = useRef(); fresco.current = { val, hist, nGame }; // lo último, para lo que corre con demora
+  const poner = (k, v) => m.is_free ? libre.set(m.id, k, v) : api.rpc('live_set', { p_match: m.id, p_key: k, p_value: v }).catch(() => {});
   const [del, setDel] = useState({});
   const delT = useRef({});
   const [vista, setVistaS] = useState(pref.get('cubo-vista', 'celu'));
@@ -1805,7 +1810,12 @@ function Live({ S, m, c }) {
   useEffect(() => { if (ev?.t) { setEvSeen(Date.now()); if (ev.by !== me) play('tick'); } }, [ev?.t]);
   const add = (k, d) => {
     evPend.current[k] = (evPend.current[k] || 0) + d; clearTimeout(evT.current);
-    evT.current = setTimeout(() => { const ch = evPend.current; evPend.current = {}; if (!Object.values(ch).some(Boolean)) return; if (m.is_free) libre.set(m.id, 'ev', { by: me, ch, t: Date.now() }); else api.rpc('live_set', { p_match: m.id, p_key: 'ev', p_value: { by: me, ch, t: Date.now() } }).catch(() => {}); }, 1200);
+    evT.current = setTimeout(() => {
+      const ch = evPend.current; evPend.current = {}; if (!Object.values(ch).some(Boolean)) return;
+      poner('ev', { by: me, ch, t: Date.now() });
+      // Historial de vidas: se guarda en la partida, así los dos celus muestran lo mismo.
+      for (const s of ['a', 'b']) if (ch['l' + s]) { const { val, hist, nGame } = fresco.current, r = L.recorrido(hist(s), val('l' + s)).slice(1); if (r.length !== hist(s).length) poner('h' + s, { n: nGame, v: r.slice(-40) }); }
+    }, 1200);
     setDel(x => ({ ...x, [k]: { d: (x[k] && Date.now() - x[k].t < 1600 ? x[k].d : 0) + d, t: Date.now() } }));
     clearTimeout(delT.current[k]); delT.current[k] = setTimeout(() => setDel(x => ({ ...x, [k]: null })), 1700);
     navigator.vibrate?.(8);
@@ -1827,22 +1837,45 @@ function Live({ S, m, c }) {
   const draft = S.drafts.find(d => d.id === m.draft_id);
   const rleft = draft ? (c.clock_minutes * 60 - (now - Date.parse(draft.round_started_at)) / 1000) : null;
   const games = [val('ga'), val('gb')];
-  const giveGame = run(async s => { if (m.is_free) { libre.add(m.id, s === 'a' ? 'ga' : 'gb', 1); for (const k of ['la', 'lb']) libre.set(m.id, k, 20); for (const k of ['pa', 'pb']) libre.set(m.id, k, 0); play('ding'); return; } await api.rpc('live_add', { p_match: m.id, p_key: s === 'a' ? 'ga' : 'gb', p_delta: 1 }); for (const k of ['la', 'lb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 20 }); for (const k of ['pa', 'pb']) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: 0 }); play('ding'); });
+  // Quién salió y quién ganó cada game: queda guardado en la partida. Los partidos libres no se guardan.
+  const jugados = lv.juegos || [], sale = jugados[nGame]?.s;
+  const anotar = x => { const js = Array.from({ length: Math.max(jugados.length, nGame + 1) }, (_, i) => jugados[i] || {}); js[nGame] = { ...js[nGame], ...x }; return poner('juegos', js); };
+  const marcarSale = s => { anotar({ s: sale === s ? null : s }); play('tick'); navigator.vibrate?.(8); };
+  // Tiempo de la ronda cumplido: turnos extra. Cada toque lleva el número al que pasa, así que si tocan los dos a la vez no se saltea uno.
+  const elim = m.is_final || (c?.format || 'elim') === 'elim', tarde = !!draft && !chess && rleft <= 0 && m.g1 == null, tx = lv.tx || 0;
+  const fin = tarde && L.finRonda({ t: tx, elim, games, vidas: [val('la'), val('lb')] });
+  const pasar = t => { poner('tx', t); play('up'); navigator.vibrate?.(8); };
+  const sono = useRef(tarde);
+  useEffect(() => { if (tarde && !sono.current) { play('ko'); navigator.vibrate?.([80, 60, 80]); } sono.current = tarde; }, [tarde]);
+  const giveGame = run(async s => {
+    clearTimeout(evT.current); evPend.current = {};
+    const de0 = [['la', 20], ['lb', 20], ['pa', 0], ['pb', 0], ...(tarde ? [['tx', 6]] : [])];
+    if (m.is_free) libre.add(m.id, 'g' + s, 1); else {
+      // Primero llegan los toques pendientes: si no, el último daño caería en el game nuevo.
+      if (!await outbox.vaciar(m.id)) throw new Error('Sin conexión: probá de nuevo en un rato');
+      await anotar({ g: s }); await api.rpc('live_add', { p_match: m.id, p_key: 'g' + s, p_delta: 1 }); }
+    if (m.is_free) for (const [k, v] of de0) libre.set(m.id, k, v); else for (const [k, v] of de0) await api.rpc('live_set', { p_match: m.id, p_key: k, p_value: v });
+    play('ding');
+  });
+  const conceder = s => { if (confirm(`¿Game para ${S.name(s === 'a' ? m.p1 : m.p2)}?`)) giveGame(s); };
   const endFree = run(async () => { if (!confirm('¿Terminar la partida? Las libres no se guardan.')) return; libre.end(m.id); play('win'); toast('Partida terminada'); location.hash = 'torneo'; });
   const report = run(async () => { const [g1, g2] = games; if (!confirm(`¿Cargar el resultado ${g1}-${g2}?`)) return; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
 
   const mine = m.p1 === me || m.p2 === me;
   const low = m.p1 === me ? 'a' : 'b', high = low === 'a' ? 'b' : 'a';
+  const lado = s => S.name(s === 'a' ? m.p1 : m.p2);
   const side = (s, top) => {
     const pid = s === 'a' ? m.p1 : m.p2, p = S.mem.get(pid), life = val('l' + s), pz = val('p' + s);
-    const to = chess && left(s) <= 0, dead = life <= 0 || pz >= 10 || to;
+    const to = chess && left(s) <= 0, dead = life <= 0 || pz >= 10 || to, rec = L.recorrido(hist(s), life);
     const cls = top ? (vista === 'mesa' ? 'top ' : 'opp ') : '';
     return html`<div class=${'pside ' + cls + (dead ? 'ko' : '')}>
-      <div class="who">${mine && html`<span class=${'tag ' + (pid === me ? 'yo' : '')}>${pid === me ? 'VOS' : 'RIVAL'}</span>`}<${Av} m=${p} /><span class="nm">${S.name(p?.id)}</span><span class="gm" title="Games ganados">G${s === 'a' ? games[0] : games[1]}</span></div>
+      <div class="who">${mine && html`<span class=${'tag ' + (pid === me ? 'yo' : '')}>${pid === me ? 'VOS' : 'RIVAL'}</span>`}<${Av} m=${p} /><span class="nm">${S.name(p?.id)}</span><button class="gm" onClick=${() => conceder(s)} aria-label=${`${S.name(p?.id)} ganó ${s === 'a' ? games[0] : games[1]}. Darle este game`}>G${s === 'a' ? games[0] : games[1]}</button>
+        ${!m.is_free && m.g1 == null && (!sale || sale === s) && html`<button class="sale" aria-pressed=${sale === s} onClick=${() => marcarSale(s)} aria-label=${(sale === s ? 'Sale ' : 'Marcar que sale ') + S.name(p?.id)}>${sale === s ? 'SALE' : '¿SALE?'}</button>`}</div>
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
         <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
       <div class="hp"><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
       <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${del['l' + s] && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
+      <p class="vidas" aria-label="Historial de vidas">${rec.length > 1 && html`${rec.length > 9 ? '… ' : ''}${rec.slice(-9, -1).map(x => x + ' → ')}<b>${life}</b>`}</p>
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>
         <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
         <button class="pb" onClick=${() => pz < 10 && add('p' + s, 1)} aria-label=${'Sumar veneno a ' + S.name(p?.id)}>+</button></div>
@@ -1859,13 +1892,18 @@ function Live({ S, m, c }) {
         <${Dice} tools />
         ${chess ? html`<button class="led" onClick=${pause} aria-label=${clock.run ? 'Pausar reloj' : 'Arrancar reloj'}><small>RELOJ</small><b>${clock.run ? '❚❚' : '▶'}</b></button>`
           : html`<div class=${'led ' + (warn ? 'warn' : '')} role="timer" aria-label="Tiempo de ronda"><small>${draft ? 'RONDA ' + draft.current_round : m.is_free ? (m.label || 'LIBRE').toUpperCase() : 'TIEMPO'}</small><b>${rleft != null ? (rleft > 0 ? L.mmss(rleft) : '00:00') : '--:--'}</b></div>`}
-        <button class="tool" onClick=${() => setVista(vista === 'mesa' ? 'celu' : 'mesa')} aria-label=${vista === 'mesa' ? 'Cambiar a cada uno con su celu' : 'Cambiar a un celu en la mesa'}><${Raw} h=${TOOL_IC[vista === 'mesa' ? 'mesa' : 'celu']} /><small>${vista === 'mesa' ? 'MESA' : 'MI CELU'}</small></button>
+        <button class="tool" onClick=${() => setVista(vista === 'mesa' ? 'celu' : 'mesa')} aria-label=${vista === 'mesa' ? 'Cambiar a cada uno con su celu' : 'Cambiar a un celu en la mesa'}><${Raw} h=${TOOL_IC[vista === 'mesa' ? 'mesa' : 'celu']} /><small>${vista === 'mesa' ? 'MESA' : 'CELU'}</small></button>
         ${m.is_free ? html`<button class="tool ok" onClick=${endFree} aria-label="Terminar partida"><b>${games[0]}-${games[1]}</b><small>TERMINAR</small></button>`
-          : html`<button class="tool ok" onClick=${report} disabled=${games[0] === games[1] && games[0] === 0} aria-label="Cargar resultado"><b>${games[0]}-${games[1]}</b><small>CARGAR</small></button>`}
+          : html`<button class="tool ok" onClick=${report} disabled=${games[0] === games[1] && (elim || (!games[0] && !(fin && fin.empate)))} aria-label="Cargar resultado"><b>${games[0]}-${games[1]}</b><small>CARGAR</small></button>`}
       </div>
+      <div class="medio">${fin && html`<div class="extra" role="status">
+        ${tx > 0 && html`<button class="atras" onClick=${() => pasar(tx - 1)} aria-label="Volver un turno atrás">↩</button>`}
+        <b>${fin.turno === 0 ? 'Tiempo: termina este turno' : fin.turno ? `Turno extra ${fin.turno}/5` : fin.gana ? `Gana ${lado(fin.gana)} ${Math.max(...games)}-${Math.min(...games)}: cargá el resultado` : fin.empate ? `Empate ${games[0]}-${games[1]}: el game en curso no cuenta`
+          : fin.vida ? `${lado(fin.vida)} tiene más vida` : 'Igualados: siguen. Pierde el primero que quede con menos vida'}</b>
+        ${fin.turno != null ? html`<button class="btn small" onClick=${() => pasar(tx + 1)}>Pasó el turno</button>` : fin.vida ? html`<button class="btn small" onClick=${() => giveGame(fin.vida)}>Game para ${lado(fin.vida)}</button>` : ''}</div>`}
       <div class="syncrow"><span class=${'dot ' + (sync === false || queued > 3 ? 'off' : '')}>${queued > 3 ? `${queued} POR MANDAR` : sync === false ? 'SIN SEÑAL' : 'EN VIVO'}</span>
         <button class="libro" onClick=${() => { sessionStorage.setItem('cubo-buscar', '1'); location.hash = 'pool'; }} aria-label="Buscar una carta y sus reglas"><span aria-hidden="true">📖</span> REGLAS</button>
-        <span class=${'ev ' + (evAlert ? 'alert' : '')} aria-live="polite">${evTxt ? `${ev.by === me ? 'Vos' : S.name(ev.by)}: ${evTxt}` : vista === 'mesa' ? 'Un celu en el medio' : 'Cada uno ve lo mismo en su celu'}</span></div>
+        <span class=${'ev ' + (evAlert ? 'alert' : '')} aria-live="polite">${evTxt ? `${ev.by === me ? 'Vos' : S.name(ev.by)}: ${evTxt}` : vista === 'mesa' ? 'Un celu en el medio' : 'Cada uno ve lo mismo en su celu'}</span></div></div>
       ${side(low, false)}
     </div>`;
 }

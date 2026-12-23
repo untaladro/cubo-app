@@ -106,6 +106,20 @@ export function triangular(ids, matches) {
   return { rows, tie: tie.length > 1 ? tie : [] };
 }
 
+// Recorrido de la vida en este game, para mostrar debajo del contador: 20 → 17 → 14.
+export const recorrido = (log, vida) => { const r = [20, ...(log || [])]; return r[r.length - 1] === vida ? r : [...r, vida]; };
+
+// Qué pasa cuando se acaba el tiempo de la ronda (Magic Tournament Rules, 2.4): se termina el turno en curso, van cinco turnos
+// más y listo. t: 0 = turno en curso, 1 a 5 = turnos extra, 6 = se acabaron.
+// Si los games no están empatados, gana quien va arriba y el game en curso no cuenta. Empatados: en suizo es empate; en eliminación
+// gana quien tiene más vida y, si están iguales, siguen hasta que uno quede abajo.
+export function finRonda({ t, elim, games: [a, b], vidas: [x, y] }) {
+  if (t < 6) return { turno: t };
+  if (a !== b) return { gana: a > b ? 'a' : 'b' };
+  if (!elim) return { empate: true };
+  return x === y ? { siguen: true } : { vida: x > y ? 'a' : 'b' };
+}
+
 // Primera ronda. mode: 'random' | 'seat' (enfrentado en la mesa) | 'elo' (alto contra bajo).
 // seats: orden de la mesa (para 'seat'); ratings: {id: número} (para 'elo').
 export function firstRound(players, mode = 'random', seats = null, ratings = {}) {

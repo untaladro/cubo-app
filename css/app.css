@@ -1314,3 +1314,20 @@ button.pl:disabled{cursor:default}
 .tr2{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:8px}
 .tr2 b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr2 .av svg,.tr2 .av img{width:28px;height:28px}
+
+/* Partida: historial de vidas, quién sale, turnos extra */
+.pside .who .gm{cursor:pointer;min-height:26px;padding:3px 6px}
+.pside .sale{flex:none;min-height:26px;padding:3px 6px;font:400 8px "Press Start 2P",monospace;background:none;color:var(--mute);border:1px dashed currentColor;cursor:pointer}
+.pside .sale[aria-pressed=true]{background:var(--c-ok);color:var(--c-ol);border:1px solid var(--c-ol)}
+.pside .vidas{margin:0;min-height:1.2em;max-width:100%;overflow:hidden;white-space:nowrap;font-size:.9em;line-height:1.2;color:var(--mute)}
+.pside .vidas b{color:var(--ink)}
+.medio{min-width:0}
+.extra{display:flex;align-items:center;gap:8px;padding:7px 8px;background:var(--c-live-panel);color:var(--c-cream);border-bottom:2px solid var(--c-ol);font-family:var(--body);line-height:1.15}
+.extra b{flex:1;font-weight:700}
+.extra .btn{flex:none;width:auto;margin:0}
+.extra .atras{flex:none;width:40px;min-height:40px;background:none;color:inherit;border:1px solid var(--c-live-edge);border-radius:5px;cursor:pointer}
+/* Los nombres largos de los botones entran sin salirse */
+.tool small{font-size:7px;letter-spacing:0}
+.tool.ok small{letter-spacing:-.3px}
+/* Celus bajos: todo más junto, así entra también con la franja de turnos extra */
+@media (max-height:700px){.pside{gap:3px;padding:4px 10px}.pside .hp{height:8px}.lb{height:46px}.pside.opp .lb{height:40px}.pside .pb{min-height:36px;height:36px}.pside .vidas{line-height:1;min-height:1em}.extra{padding:4px 8px}.life2 .tool{min-height:44px}}

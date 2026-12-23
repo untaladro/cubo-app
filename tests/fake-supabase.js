@@ -28,6 +28,12 @@
   const guardarSesion = () => { if (db.session) localStorage.setItem('cubo-auth', JSON.stringify(db.session)); else localStorage.removeItem('cubo-auth'); };
   const handlers = [], files = {};
   const emit = (table, eventType, nw, old) => !window.__noLive && setTimeout(() => handlers.filter(h => h.table === table).forEach(h => h.cb({ eventType, new: nw, old })), 10);
+  // Dos celus sobre la misma base (localStorage 'fake-dos' = '1'): lo que cambia uno le llega al otro, como el tiempo real de verdad.
+  addEventListener('storage', e => {
+    if (e.key !== K || !e.newValue || localStorage.getItem('fake-dos') !== '1') return;
+    const antes = db; db = JSON.parse(e.newValue);
+    for (const t of ['matches', 'drafts', 'cubos', 'signups']) for (const r of db.t[t]) { const o = antes.t[t].find(x => x.id && x.id === r.id); if (JSON.stringify(o) !== JSON.stringify(r)) emit(t, o ? 'UPDATE' : 'INSERT', r, o || {}); }
+  });
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
   const defaults = (t, r) => {
     const d = { ...r };

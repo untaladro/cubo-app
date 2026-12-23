@@ -101,14 +101,18 @@ const mine = (t, ev, rows) => { (rows || []).forEach(r => echo(t, { eventType: e
 
 const refetch = async (t, id, k = 'id') => { const { data } = await sb.from(t).select('*').match({ [k]: id }); mine(t, 'UPDATE', data); };
 
+// Los cambios de una partida en vivo van de a uno: si salen juntos, la respuesta más vieja puede llegar última y pisar a la nueva.
+let fila = Promise.resolve();
+const enFila = f => { const r = fila.then(f); fila = r.catch(() => {}); return r; };
+
 export const api = {
   insert: async (t, row) => mine(t, 'INSERT', await q(sb.from(t).insert(row).select())),
   update: async (t, match, patch) => mine(t, 'UPDATE', await q(sb.from(t).update(patch).match(match).select())),
   upsert: async (t, row, onConflict) => mine(t, 'UPDATE', await q(sb.from(t).upsert(row, onConflict ? { onConflict } : undefined).select())),
   remove: async (t, match) => { mine(t, 'DELETE', [match]); return q(sb.from(t).delete().match(match)); },
   async rpc(fn, args) {
-    const data = await q(sb.rpc(fn, args));
-    if ((fn === 'live_add' || fn === 'live_set') && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
+    const vivo = fn === 'live_add' || fn === 'live_set', data = await (vivo ? enFila(() => q(sb.rpc(fn, args))) : q(sb.rpc(fn, args)));
+    if (vivo && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
     if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');

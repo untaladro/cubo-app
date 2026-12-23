@@ -1,10 +1,11 @@
 {
- "version": "0.16.0",
- "trae": "historial de vidas, quién sale y turnos extra",
+ "version": "0.17.0",
+ "trae": "tema Dragon Ball Z con un guerrero para cada uno",
  "archivos": {
   "index.html": "98c7bca91f22",
-  "css/app.css": "51e0e35e4394",
-  "js/app.js": "74f55b9dd458",
+  "css/app.css": "18b4beb823a7",
+  "js/app.js": "c496e4fc76a8",
+  "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sf2-capas.js": "c090a929f073",
   "js/avatares-sf2.js": "3a1697c680d9",
   "js/avatares-tortugas-capas.js": "e137790ba679",
@@ -18,9 +19,9 @@
   "js/logic.js": "f5e98254c231",
   "js/sprite.js": "e4dcbff9ad00",
   "js/temas-catalogo.js": "f0a5051a18c1",
-  "js/temas-ejemplos.js": "40d6c3bd669c",
+  "js/temas-ejemplos.js": "09e8721b2f46",
   "js/temas-pedido.js": "d9276828fc4a",
-  "js/temas.js": "0f50c9fb8e07",
+  "js/temas.js": "2869911afd94",
   "js/ui.js": "d0a051c42773",
   "vendor/preact-htm.js": "72284e8e9079",
   "vendor/supabase.js": "8596965fe918"

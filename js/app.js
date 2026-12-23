@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.16.0';
+const VERSION = '0.17.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -240,7 +240,7 @@ function App() {
   useEffect(() => TE.aplicar(tema), [tema]);
   // Los avatares con el dibujo del tema, si trae uno (se baja solo con ese tema puesto). El Arcade tiene las tortugas.
   const [dibujos, setDibujos] = useState({}), av = tema ? tema.avatares : 'tortugas';
-  useEffect(() => { if (av && !dibujos[av]) import(`./avatares-${av}.js`).then(m => setDibujos(d => ({ ...d, [av]: m })), () => setDibujos(d => ({ ...d, [av]: null }))); }, [av]);
+  useEffect(() => { if (av && !dibujos[av]) import(`./avatares-${av}.js`).then(async m => { await m.listo; return m; }).then(m => setDibujos(d => ({ ...d, [av]: m })), () => setDibujos(d => ({ ...d, [av]: null }))); }, [av]);
   setDibujo(av ? av in dibujos ? dibujos[av] : SIN_DIBUJO : null);
   const skin = tema?.base || 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
@@ -393,17 +393,17 @@ async function shrink(file, max = 640) {
   return new Promise(r => c.toBlob(bl => r(new File([bl], png ? 'avatar.png' : 'avatar.jpg', { type: png ? 'image/png' : 'image/jpeg' })), png ? 'image/png' : 'image/jpeg', 0.88));
 }
 
-// Si el tema trae sus propios avatares se elige eso (se guarda aparte, en avatar.tn).
+// Si el tema trae sus propios avatares se elige eso (se guarda aparte, en avatar.tn o en la clave que diga el dibujo).
 // Arriba se elige qué se ve: el avatar o cualquiera de las imágenes que ya subió. Ninguna se pierde al cambiar.
-const AvatarEditor = p => html`<${AvatarEditor1} key=${dibujoPropio() ? 'tn' : 'cubero'} ...${p} />`;
+const AvatarEditor = p => html`<${AvatarEditor1} key=${dibujoPropio() ? dibujoPropio().CLAVE || 'tn' : 'cubero'} ...${p} />`;
 function AvatarEditor1({ m, onClose }) {
   const D = dibujoPropio(), R = D?.RASGOS || TRAITS;
   const [t, setT] = useState(D ? D.rasgos(m) : traitsOf(m));
-  const cap = !D && TRAITS.hair.opts[t.hair].startsWith('gorra'), avatar = D ? { ...m.avatar, tn: t } : t;
+  const cap = !D && TRAITS.hair.opts[t.hair].startsWith('gorra'), avatar = D ? { ...m.avatar, [D.CLAVE || 'tn']: t } : t;
   const [subidas, setSubidas] = useState([]), imgs = m.avatar_url && !subidas.includes(m.avatar_url) ? [m.avatar_url, ...subidas] : subidas;
   useEffect(() => { api.imagenesDe(m.id).then(setSubidas).catch(() => {}); }, [m.id]);
   const usar = run(async url => { if (url === (m.avatar_url || null)) return; await api.update('members', { id: m.id }, { avatar_url: url }); play('coin'); });
-  const keys = D ? Object.keys(R) : ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
+  const keys = D ? D.claves?.(t) || Object.keys(R) : ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
   const len = k => (R[k].opts || R[k].colors).length;
   const step = (k, d) => { setT({ ...t, [k]: (t[k] + d + len(k)) % len(k) }); play('up'); };
   const save = run(async () => { await api.update('members', { id: m.id }, { avatar, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
@@ -422,7 +422,7 @@ function AvatarEditor1({ m, onClose }) {
     <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar }} i=${D ? 0 : t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar }) }} /></div>
     <div class="traits">${keys.map(k => { const T = R[k], col = T.colors ? T.colors[t[k]] : undefined;
       return html`<div class="trait"><span class="tl">${T.label}</span><button type="button" aria-label=${T.label + ': anterior'} onClick=${() => step(k, -1)}>◀</button>
-        <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? 'nada' : T.opts[t[k]]}</span>
+        <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? T.nulo || 'nada' : T.opts[t[k]]}</span>
         <button type="button" aria-label=${T.label + ': siguiente'} onClick=${() => step(k, 1)}>▶</button></div>`; })}</div>
     <div class="row2"><button class="btn ghost" onClick=${() => { setT(D ? D.alAzar() : { ...t, ...defaultTraits(m.nick + Math.random()) }); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
     <button class="link" onClick=${onClose}>Cerrar</button>

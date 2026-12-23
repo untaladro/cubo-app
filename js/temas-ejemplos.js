@@ -219,7 +219,83 @@ ${consola('zerg')}
       partida: { oscuro: {}, estilo: '.app{--escena:var(--img-taberna);--lado:center}' },
       cubo: { oscuro: {}, estilo: '.app{--escena:var(--img-castillo);--lado:left}' },
     } },
+  // Dragon Ball Z: la casa del Maestro Roshi para organizar, el Torneo de las Artes Marciales para jugar y Shenlong para las cartas.
+  // Los avatares son los de Supersonic Warriors 2 pintados con los rasgos de cada uno (avatares: 'dbz' -> js/avatares-dbz.js). Imágenes en temas/dbz.
+  dbz: { formato: 1, nombre: 'Dragon Ball Z', base: 'arcade', tamano_texto: 18, avatares: 'dbz',
+    fuentes: { titulos: 'Luckiest Guy', texto: 'Barlow Condensed' },
+    textos: { pelea: '¡A PELEAR!', ganador: '¡VICTORIA!', hi_score: 'NIVEL DE PELEA', elegi_cubero: 'ELEGÍ TU GUERRERO', nuevo_retador: 'NUEVO GUERRERO' },
+    imagenes: { logo: 'temas/dbz/logo.webp', kame: 'temas/dbz/kame.webp', torneo: 'temas/dbz/torneo.webp', shenlong: 'temas/dbz/shenlong.webp', esfera: 'temas/dbz/esfera.webp' },
+    iconos: { cube: 'img:esfera' },
+    oscuro: { fondo: '#0e1230', panel: '#1a2150', texto: '#fff9ec', apagado: '#b4bbdf', acento: '#ff6a0c', destacado: '#ffd21c', info: '#6cb8ff', linea: '#ff7f1a',
+      dorado: '#ffd21c', rojo: '#e8291c', celeste: '#58c4ff', consola: '#1a2150', consola_borde: '#ff7f1a', consola_arriba: '#222b66', consola_abajo: '#0a0d24',
+      consola_boton: '#ff6a0c', consola_boton2: '#24347f', consola_luz: '#ffb45e', consola_sombra: '#8a2c00', tarjeta: '#1a2150', tarjeta2: '#24347f' },
+    claro: { fondo: '#fff1d2', panel: '#fffdf7', texto: '#1b1740', apagado: '#665a52', acento: '#e05200', destacado: '#ffc20e', info: '#1d4fb8', linea: '#e8690b',
+      dorado: '#ffd21c', rojo: '#d3200f', celeste: '#1f74c9', consola: '#1a2150', consola_borde: '#ff7f1a', consola_arriba: '#222b66', consola_abajo: '#0a0d24',
+      consola_boton: '#ff6a0c', consola_boton2: '#24347f', consola_luz: '#ffb45e', consola_sombra: '#8a2c00', tarjeta: '#1a2150', tarjeta2: '#24347f' },
+    estilo: `
+.app{--dsz:.92;--r:8px;--bw:2px;--gi:#ff6a0c;--oro:#ffd21c;--noche:#0a0d24;--azul:#24347f;--claro:#fff9ec;--escena:var(--img-kame);--lado:center 62%;background:radial-gradient(circle at 50% -5%,rgba(255,127,26,.30),transparent 55%),linear-gradient(180deg,#17205a,#0e1230 60%)}
+.app::after{background:none}
+.app[data-mode=light]{background:linear-gradient(180deg,#bfe6ff,#fff1d2 340px)}
+.bar{border-bottom:4px solid var(--gi);box-shadow:0 2px 0 var(--oro),0 5px 0 #000}
+.bar .sky.city{background-image:var(--escena)!important;background-size:cover;background-position:var(--lado)}
+.bar .sky.city::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,36,.10),rgba(10,13,36,.50))}
+.bar h2,.bar .bart h2.fit{color:var(--oro);background:none;padding:2px 6px 2px 2px;-webkit-text-stroke:5px #000;paint-order:stroke fill;text-shadow:0 3px 0 #d3200f,0 6px 0 #000;letter-spacing:.03em}
+.barico a{background:var(--azul);border:2px solid var(--oro);border-radius:50%;color:var(--claro);box-shadow:0 3px 0 #000}
+.barico a.on{background:var(--gi);color:#fff;border-color:#fff}
+.ticker{background:var(--noche);border:2px solid var(--gi);color:var(--claro)}
+.ticker :is(b,span){color:var(--claro)}
+.ticker small{color:var(--oro)}
+:is(.card,.deckbox,.match,.timer,.hero,.total,.hrow,.xf,.dlines){background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 rgba(0,0,0,.55)}
+.sec,.sel-t{color:var(--oro);-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:0 2px 0 #d3200f,0 4px 0 #000;letter-spacing:.03em}
+.sec :is(small,.mute){color:#cdd3f2}
+.btn{background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border:2px solid #000;border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #1f3f9e,0 6px 0 #000;font-size:17px;padding-top:4px;-webkit-text-stroke:3px #1b1740;paint-order:stroke fill;text-shadow:none;letter-spacing:.05em}
+.lbl{font-size:15px;letter-spacing:.03em}
+.pb{font-size:26px;line-height:1;padding:7px 0 0}
+.app .attract .cta{font-size:12px;background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border-radius:10px;text-shadow:1px 1px 0 #000}
+.btn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 #1f3f9e}
+.btn.ghost{background:linear-gradient(180deg,#3d59c4,#24347f);color:var(--claro);box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 4px 0 #0f1740,0 6px 0 #000}
+.plp{border:3px solid var(--gi);border-radius:8px;outline:2px solid #000;background:linear-gradient(180deg,#ff9a2e,#ffd21c);overflow:hidden}
+.plhud{background:var(--noche);border:2px solid var(--gi);border-radius:8px}
+.plup{background:#d3200f;color:#fff;border-color:var(--oro)}
+.pl.sel .plp{border-color:var(--oro);box-shadow:0 0 0 2px #fff,0 0 18px 4px rgba(255,210,28,.85)}
+.plok{top:auto;bottom:7%}
+.start.attract::before{content:"";display:block;width:min(86%,330px);aspect-ratio:620/160;margin:14px auto 2px;background:var(--img-logo) center/contain no-repeat;filter:drop-shadow(0 3px 0 rgba(0,0,0,.6))}
+.hp{display:block;width:88%;height:18px;background:#5a0f0a;border:2px solid #fff;border-radius:9px;box-shadow:0 0 0 2px #000;overflow:hidden}
+.hp i{background:linear-gradient(180deg,#fff 0,#bff1ff 22%,#3fc0ff 55%,#1473e6);box-shadow:0 0 10px 2px rgba(120,215,255,.9);border-radius:8px;transition:width .22s ease-out}
+.pside{background:var(--bg)}
+.pside:is(.top,.opp){background:color-mix(in srgb,var(--bg) 84%,var(--gi))}
+.pside .n{color:var(--oro);line-height:1.12;padding-top:.08em;-webkit-text-stroke:6px #000;paint-order:stroke fill;text-shadow:0 4px 0 #d3200f,0 7px 0 #000}
+.lb{border-radius:50%;width:56px;height:56px;background:radial-gradient(circle at 32% 24%,#fffbe0 0 9%,transparent 11%),radial-gradient(circle at 40% 32%,#ffc93a,#ff9210 58%,#d95f00);color:#c21807;border:2px solid #000;font-size:38px;line-height:1;padding:9px 0 0;box-shadow:0 0 0 2px #ffe27a,0 5px 0 #000;-webkit-text-stroke:0;text-shadow:none}
+.pside .pips i{border-color:var(--mute)}
+.ctl{background:linear-gradient(180deg,#222b66,#0a0d24);border-block:3px solid var(--gi)}
+.led{background:#070a1c;border:2px solid var(--oro);border-radius:6px;color:var(--oro)}
+.led b{color:#7dff6b;text-shadow:0 0 8px rgba(90,255,80,.65)}
+:is(.hiscore,.htab){background:var(--noche);border:2px solid var(--gi);box-shadow:0 3px 0 #000}
+:is(.neg,.mybal.neg,.err,.timer strong,.rk .w){color:#ff8576}
+:is(.hiscore,.htab) .hh{color:var(--oro)}
+:is(.hiscore .hr.top,.hiscore .hr.top b){color:var(--oro)}
+.vsbg{background:radial-gradient(circle at 50% 50%,#fff 0 7%,rgba(255,255,255,.55) 12%,transparent 30%),repeating-conic-gradient(from 3deg at 50% 50%,rgba(255,255,255,.22) 0 2deg,transparent 2deg 9deg),linear-gradient(155deg,#ff9a10 0,#ffd21c 49.4%,#fff 49.4% 50.6%,#7a1cff 50.6%,#c81cff)}
+.vsmark span{font-family:var(--disp);color:var(--oro);-webkit-text-stroke:8px #000;paint-order:stroke fill;text-shadow:0 6px 0 #d3200f,0 10px 0 #000}
+.tabs{background:var(--noche);border-top:4px solid var(--gi)}
+.tabs a{color:#b4bbdf}
+.tabs a.on{color:var(--oro);text-shadow:0 0 10px rgba(255,150,30,.8)}
+.app[data-mode=light]{--a1t:#b53c00;--a2t:#6b4300;--a3t:#1d4fb8;--okt:#1b661a}
+.app[data-mode=light]::after{background:none}
+.app[data-mode=light] :is(.bar,.tabs,.mymatch,.attract,.hiscore,.htab,.p9){--ink:#fff9ec;--mute:#b4bbdf;--a1t:#ff9a6a;--a2t:#ffd21c;--a3:#6cb8ff;--a3t:#6cb8ff;--okt:#7ee07a;color:var(--ink)}
+.app[data-mode=light] .match .vs{color:var(--a1t);text-shadow:none}
+.app[data-mode=light] .plps{color:var(--a3t);text-shadow:none}
+.app[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
+.app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
+.app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
+.app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}
+.app[data-mode=light] :is(.pz .pl,.sec :is(small,.mute)){color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+.app[data-mode=light] :is(.sec,.sel-t,.ready:not(.attract *)){color:#d94a00;-webkit-text-stroke:0;text-shadow:1px 2px 0 #ffd76a}
+`,
+    secciones: {
+      partida: { oscuro: {}, estilo: '.app{--escena:var(--img-torneo);--lado:center 34%}\n.bar .sky.city{image-rendering:pixelated}' },
+      cubo: { oscuro: {}, estilo: '.app{--escena:var(--img-shenlong);--lado:center 30%}' },
+    } },
 };
 
 // Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
-export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter } };
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz } };

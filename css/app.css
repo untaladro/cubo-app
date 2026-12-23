@@ -14,9 +14,6 @@ input,select,textarea{font-size:16px}
 .app[data-skin=torneo]{--disp:"Bungee",sans-serif;--body:"Barlow Condensed",sans-serif;--bsz:17px;--dsz:.8;--r:4px;--bw:2px}
 .app[data-skin=torneo][data-mode=dark]{--bg:#160b07;--panel:#2a1610;--ink:#fff3e6;--mute:#c79a85;--a1:#ff6a13;--a2:#ffcc33;--a3:#e8e3dc;--line:#ff6a13}
 .app[data-skin=torneo][data-mode=light]{--bg:#f6ece2;--panel:#ffffff;--ink:#1d0f09;--mute:#80584a;--a1:#e0520a;--a2:#c78e00;--a3:#4a3a33;--line:#1d0f09}
-.app[data-skin=mesa]{--disp:"Cinzel",serif;--body:"Alegreya Sans",sans-serif;--bsz:16px;--dsz:.85;--r:12px;--bw:1px}
-.app[data-skin=mesa][data-mode=dark]{--bg:#1e1610;--panel:#2c2118;--ink:#f1e6d0;--mute:#b39f80;--a1:#c9a24a;--a2:#e7c873;--a3:#7fb0d8;--line:#6b5638}
-.app[data-skin=mesa][data-mode=light]{--bg:#efe3c8;--panel:#f9f2e2;--ink:#2a1e12;--mute:#7a6548;--a1:#8a6420;--a2:#a8781e;--a3:#2f6c9c;--line:#bfa577}
 
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 14px 10px;border-bottom:var(--bw) solid var(--line)}
 .bar h2{margin:0;font:400 calc(18px*var(--dsz))/1.25 var(--disp);color:var(--a2)}
@@ -168,28 +165,22 @@ input,select,textarea{font-size:16px}
 /* ---------- VS ---------- */
 .vsx{flex:1;position:relative;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto 1fr auto auto;justify-items:center;padding:18px 14px;background:var(--bg)}
 .vsbg{position:absolute;inset:0;background:linear-gradient(160deg,var(--a1) 0 49.6%,var(--c-ol) 49.6% 50.4%,var(--a3) 50.4%);opacity:.9}
-.app[data-skin=mesa] .vsbg{background:radial-gradient(circle at 50% 50%,var(--panel),var(--bg));opacity:1}
 .vsx>*:not(.vsbg){position:relative}
 .vst{margin:0;font:400 calc(11px*var(--dsz)) var(--disp);color:var(--c-hi);background:var(--c-ol);padding:5px 8px;border-radius:var(--r)}
 .vsd{display:flex;flex-direction:column;align-items:center;gap:2px;align-self:center}
 .vsd.l{justify-self:start;animation:inL .55s cubic-bezier(.2,1.4,.4,1) both .1s}
 .vsd.r{justify-self:end;animation:inR .55s cubic-bezier(.2,1.4,.4,1) both .25s}
 .vsav{width:128px;height:128px;border:4px solid var(--c-ol);box-shadow:6px 6px 0 var(--c-ol);background:var(--panel)}
-.app[data-skin=mesa] .vsav{border:2px solid var(--a1);box-shadow:none;border-radius:50%;overflow:hidden}
 .vsav svg{width:100%;height:100%;display:block}
 .vsn{margin:6px 0 0;font:400 30px/1 "Luckiest Guy",cursive;color:var(--c-hi);-webkit-text-stroke:2px var(--c-ol);paint-order:stroke fill;text-shadow:3px 3px 0 var(--c-ol)}
 .app[data-skin=torneo] .vsn{font-family:"Bungee",sans-serif;font-size:24px}
-.app[data-skin=mesa] .vsn{font:800 24px "Cinzel",serif;color:var(--a2);-webkit-text-stroke:0;text-shadow:none}
 .vss{margin:0;font-size:.85em;color:var(--c-hi);background:#000c;padding:1px 6px}
-.app[data-skin=mesa] .vss{background:none;color:var(--mute)}
 .vsmark{align-self:center;animation:slam .5s cubic-bezier(.3,1.8,.5,1) both .65s}
 .vsmark span{display:block;font:400 92px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:4px var(--c-ol);paint-order:stroke fill;text-shadow:6px 6px 0 var(--c-ol);transform:rotate(-8deg)}
 .app[data-skin=torneo] .vsmark span{font-family:"Bungee",sans-serif;font-size:80px;transform:skew(-12deg)}
-.app[data-skin=mesa] .vsmark span{font:800 64px "Cinzel",serif;color:var(--a1);-webkit-text-stroke:0;text-shadow:none;transform:none}
 .vsx{animation:shake .35s linear .95s}
 .vsf{margin:4px 0 0;font:400 38px/1 "Luckiest Guy",cursive;color:var(--c-hi);-webkit-text-stroke:2px var(--c-ol);paint-order:stroke fill;text-shadow:3px 3px 0 var(--a1);animation:pop2 .4s cubic-bezier(.3,1.8,.5,1) both 1.3s}
 .app[data-skin=torneo] .vsf{font-family:"Bungee",sans-serif;font-size:30px}
-.app[data-skin=mesa] .vsf{font:600 20px "Cinzel",serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
 .vsseed{margin:8px 0 0;font-size:.75em;color:var(--c-hi);background:var(--c-ol);padding:2px 6px}
 @keyframes inL{from{transform:translateX(-140%)}to{transform:none}}
 @keyframes inR{from{transform:translateX(140%)}to{transform:none}}
@@ -199,14 +190,11 @@ input,select,textarea{font-size:16px}
 /* ---------- Victory ---------- */
 .wx{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 14px;text-align:center;background:var(--bg)}
 .rays{position:absolute;left:50%;top:30%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(var(--a2) 0 10deg,var(--bg) 10deg 20deg);opacity:.35;animation:spin 18s linear infinite}
-.app[data-skin=mesa] .rays{opacity:.12}
 .wx>*:not(.rays):not(.conf){position:relative}
 .conf{position:absolute;inset:0;pointer-events:none}
 .conf i{position:absolute;top:-10px;width:7px;height:7px;animation:fall 2.6s linear infinite}
-.app[data-skin=mesa] .conf{display:none}
 .wt{margin:0;font:400 calc(11px*var(--dsz)) var(--disp);color:var(--c-hi);background:var(--c-ol);padding:5px 8px;border-radius:var(--r)}
 .wav{position:relative;width:150px;height:150px;margin-top:48px;border:4px solid var(--c-ol);box-shadow:6px 6px 0 var(--c-ol);background:var(--panel);animation:pop2 .5s cubic-bezier(.3,1.6,.5,1) both .1s}
-.app[data-skin=mesa] .wav{border:2px solid var(--a1);box-shadow:0 0 0 6px var(--panel),0 0 0 7px var(--a1)}
 .wav>svg{width:100%;height:100%;display:block}
 .wcrown{position:absolute;left:50%;top:-44px;width:72px;margin-left:-36px;animation:drop .6s cubic-bezier(.3,1.5,.5,1) both .9s}
 .wcrown svg{width:100%;display:block;filter:none}
@@ -214,10 +202,7 @@ input,select,textarea{font-size:16px}
 .wword{margin:0;font:400 54px/1 "Luckiest Guy",cursive;color:var(--a2);-webkit-text-stroke:3px var(--c-ol);paint-order:stroke fill;text-shadow:5px 5px 0 var(--a1);transform:rotate(-4deg);animation:pop2 .45s cubic-bezier(.3,1.8,.5,1) both .5s}
 .app[data-skin=torneo] .wname,.app[data-skin=torneo] .wword{font-family:"Bungee",sans-serif}
 .app[data-skin=torneo] .wword{font-size:40px;transform:skew(-10deg)}
-.app[data-skin=mesa] .wname{font:800 28px "Cinzel",serif;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
-.app[data-skin=mesa] .wword{font:600 22px "Cinzel",serif;color:var(--a2);-webkit-text-stroke:0;text-shadow:none;transform:none}
 .wcard{width:100%;background:var(--panel);border:3px solid var(--c-ol);box-shadow:4px 4px 0 var(--c-ol);padding:8px 10px;text-align:left;font-size:.9em;animation:up .4s ease-out both 1.2s}
-.app[data-skin=mesa] .wcard{border:1px solid var(--line);box-shadow:none;border-radius:var(--r)}
 .wcard p{margin:2px 0}
 .wcard b{color:var(--a2)}
 .wprize{display:flex;align-items:center;gap:8px}
@@ -254,10 +239,8 @@ input,select,textarea{font-size:16px}
 .pips i{height:9px;border:1px solid var(--line);background:transparent}
 .pips i.on{background:var(--c-ok)}
 .pips i.on:nth-child(n+8){background:var(--a1)}
-.app[data-skin=mesa] .pips i{border-radius:50%;aspect-ratio:1;height:auto}
 .pside.ko .n{color:var(--a1);opacity:.7}
 .kot{position:absolute;inset:auto 8px 40%;margin:0;padding:6px 0;background:#000d;text-align:center;font:400 34px/1 "Luckiest Guy",cursive;color:var(--a1);-webkit-text-stroke:2px var(--c-ol);paint-order:stroke fill;text-shadow:3px 3px 0 var(--c-ol);transform:rotate(-8deg);pointer-events:none;animation:pop2 .35s cubic-bezier(.3,1.8,.5,1) both}
-.app[data-skin=mesa] .kot{font:800 24px "Cinzel",serif;-webkit-text-stroke:0;text-shadow:none}
 .mid2{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:6px;border-block:var(--bw) solid var(--line);background:var(--bg)}
 .app[data-skin=arcade] .mid2{background:var(--c-ol);border:0}
 .mid2 button{font-size:calc(11px*var(--dsz));padding:0 4px;min-height:40px;flex:1 1 0}.mid2 .clock{flex:none;padding:0 2px}.mid2 [data-act=lreset]{flex:0 0 40px}
@@ -266,10 +249,8 @@ input,select,textarea{font-size:16px}
 .dice{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:color-mix(in srgb,var(--bg) 82%,transparent);z-index:7}
 .dice[hidden]{display:none}
 .die{width:130px;height:130px;display:grid;place-items:center;background:var(--a2);color:var(--c-ol);border:4px solid var(--c-ol);box-shadow:6px 6px 0 var(--c-ol);border-radius:var(--r);animation:tumble .28s linear infinite}
-.app[data-skin=mesa] .die{background:var(--panel);color:var(--a2);border:2px solid var(--a1);box-shadow:none;border-radius:22px}
 .die span{font:400 48px/1 "Luckiest Guy",cursive}
 .app[data-skin=torneo] .die span{font-family:"Bungee",sans-serif}
-.app[data-skin=mesa] .die span{font:800 40px "Cinzel",serif}
 .dice.done .die{animation:pop2 .35s cubic-bezier(.3,1.8,.5,1)}
 .dice p{margin:0;font:400 calc(14px*var(--dsz)) var(--disp);color:var(--ink);background:var(--panel);border:var(--bw) solid var(--line);padding:6px 10px;border-radius:var(--r)}
 @keyframes tumble{0%{transform:rotate(0) scale(.9)}50%{transform:rotate(180deg) scale(1.05)}100%{transform:rotate(360deg) scale(.9)}}
@@ -857,7 +838,6 @@ a.mybal::after{margin-left:0}
    (Los títulos con borde negro y lo que va sobre fondo oscuro siguen en amarillo.) */
 .app[data-mode=light]{--a2t:#8a5a00}
 .app[data-skin=torneo][data-mode=light]{--a2t:#7d5800}
-.app[data-skin=mesa][data-mode=light]{--a2t:#6e4c0e}
 .app[data-mode=light] :is(.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,a.cfg,.cfgbox[open]>summary,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
 .app[data-mode=light]:not([data-skin=arcade]) :is(.sec,.ready,.dwhen,.win,.bar h2){color:var(--a2t)}
 

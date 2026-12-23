@@ -6,15 +6,15 @@ for (const [k, f] of Object.entries(EJEMPLOS)) assert.ok(T.validar(f).ficha, 'ej
 // Los temas que vienen con la app: fichas válidas y claves que no chocan con las bases ni con 'ia'
 for (const [k, t] of Object.entries(LISTOS)) { assert.ok(T.validar(t.ficha).ficha, 'listo ' + k); assert.ok(!T.BASES.includes(k) && k !== 'ia' && t.nombre); }
 // JSON pegado con ```json … ``` alrededor
-assert.ok(T.validar('```json\n' + JSON.stringify(EJEMPLOS.mesa) + '\n```').ficha);
+assert.ok(T.validar('```json\n' + JSON.stringify(EJEMPLOS.arcade) + '\n```').ficha);
 // Intentos de meter CSS o código: se rechazan
-const mala = { ...EJEMPLOS.mesa, oscuro: { ...EJEMPLOS.mesa.oscuro, fondo: 'red;}body{display:none' } };
+const mala = { ...EJEMPLOS.arcade, oscuro: { ...EJEMPLOS.arcade.oscuro, fondo: 'red;}body{display:none' } };
 assert.equal(T.validar(mala).ficha, null);
-assert.equal(T.validar({ ...EJEMPLOS.mesa, fuentes: { titulos: 'Comic"};x{' } }).ficha, null);
-assert.equal(T.validar({ ...EJEMPLOS.mesa, textos: { ready: '<img onerror=x>' } }).ficha, null);
+assert.equal(T.validar({ ...EJEMPLOS.arcade, fuentes: { titulos: 'Comic"};x{' } }).ficha, null);
+assert.equal(T.validar({ ...EJEMPLOS.arcade, textos: { ready: '<img onerror=x>' } }).ficha, null);
 assert.equal(T.validar('no es json').ficha, null);
 // Claves desconocidas: se ignoran con aviso
-const r = T.validar({ ...EJEMPLOS.mesa, oscuro: { ...EJEMPLOS.mesa.oscuro, cualquiera: '#123456' } });
+const r = T.validar({ ...EJEMPLOS.arcade, oscuro: { ...EJEMPLOS.arcade.oscuro, cualquiera: '#123456' } });
 assert.ok(r.ficha && r.avisos.some(a => a.includes('cualquiera')) && !T.cssDe(r.ficha).includes('cualquiera'));
 // Contraste: texto ilegible se detecta y la sugerencia sí se lee
 const gris = T.validar({ nombre: 'x', oscuro: { fondo: '#101010', panel: '#181818', texto: '#303030' } }).ficha;

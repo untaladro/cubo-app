@@ -1,4 +1,4 @@
-// Fichas de ejemplo: los tres temas de siempre escritos como fichas (sirven de modelo para el
+// Fichas de ejemplo: Arcade, el de siempre, escrito como ficha (sirve de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
 // Consolas de cada raza: paneles, botones y la barra de abajo. Salen de las capturas oficiales de
 // StarCraft: Remastered (kit de prensa de Blizzard) con tools/consolas-reales.py: marcos y botones son
@@ -23,12 +23,6 @@ export const EJEMPLOS = {
   arcade: { formato: 1, nombre: 'Arcade', base: 'arcade', fuentes: { titulos: 'Press Start 2P', texto: 'VT323' },
     oscuro: { fondo: '#120d1c', panel: '#231a33', texto: '#fff6e0', apagado: '#b3a6c9', acento: '#ff3b30', destacado: '#ffd23f', info: '#41e0ff' },
     claro: { fondo: '#f7e2b5', panel: '#fff8e6', texto: '#1a1020', apagado: '#6d5a7a', acento: '#e0261b', destacado: '#ffbf00', info: '#008fc2' } },
-  torneo: { formato: 1, nombre: 'Torneo', base: 'torneo', fuentes: { titulos: 'Bungee', texto: 'Barlow Condensed' },
-    oscuro: { fondo: '#160b07', panel: '#2a1610', texto: '#fff3e6', apagado: '#c79a85', acento: '#ff6a13', destacado: '#ffcc33', info: '#e8e3dc', linea: '#ff6a13' },
-    claro: { fondo: '#f6ece2', panel: '#ffffff', texto: '#1d0f09', apagado: '#80584a', acento: '#e0520a', destacado: '#c78e00', info: '#4a3a33', linea: '#1d0f09' } },
-  mesa: { formato: 1, nombre: 'Mesa', base: 'mesa', fuentes: { titulos: 'Cinzel', texto: 'Alegreya Sans' },
-    oscuro: { fondo: '#1e1610', panel: '#2c2118', texto: '#f1e6d0', apagado: '#b39f80', acento: '#c9a24a', destacado: '#e7c873', info: '#7fb0d8', linea: '#6b5638' },
-    claro: { fondo: '#efe3c8', panel: '#f9f2e2', texto: '#2a1e12', apagado: '#7a6548', acento: '#8a6420', destacado: '#a8781e', info: '#2f6c9c', linea: '#bfa577' } },
   // StarCraft: una raza por pestaña (iasejuega = Terran, Partida = Protoss, Cubo = Zerg). Emblemas (Liquipedia),
   // arte de StarCraft: Remastered de fondo, retratos, consolas por raza, voces del juego y la letra del logo; todo en temas/starcraft.
   starcraft: { formato: 1, nombre: 'StarCraft', base: 'torneo', tamano_texto: 18,

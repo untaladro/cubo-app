@@ -223,7 +223,7 @@ function App() {
   const tema = prueba || grupo;
   temaIA = tema;
   useEffect(() => TE.aplicar(tema), [tema]);
-  const skin = tema ? tema.base : TE.BASES.includes(th) ? th : 'arcade';
+  const skin = tema?.base || 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
   const newVer = useNewVersion();
@@ -1944,7 +1944,7 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
         <p class="lbl">Tema del grupo ${isAdmin || isModOf(S) ? '' : '(lo eligen el Admin y los mods)'}</p>
-        <div class="seg3" style="grid-template-columns:repeat(2,1fr)">${[['arcade', 'Arcade'], ['torneo', 'Torneo'], ['mesa', 'Mesa'], ...Object.entries(LISTOS).map(([k, t]) => [k, t.nombre]), ...(S.settings.tema_ia && S.settings.theme === 'ia' ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
+        <div class="seg3" style="grid-template-columns:repeat(2,1fr)">${[['arcade', 'Arcade'], ...Object.entries(LISTOS).map(([k, t]) => [k, t.nombre]), ...(S.settings.tema_ia && S.settings.theme === 'ia' ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
         ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
       </div>
       <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>

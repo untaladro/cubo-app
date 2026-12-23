@@ -17,7 +17,7 @@ const ICONO_DESC = { cal: 'pestaña iasejuega', sword: 'pestaña Partida', cube:
   home: 'inicio', cards: 'cartas', money: 'gastos', grill: 'asado' };
 const SONIDO_DESC = { coin: 'tocar / elegir', ding: 'aviso', up: 'sumar vida', down: 'restar vida', tick: 'ruleta y sorteos', vs: 'pantalla VS',
   win: 'ganador', ko: 'perder / eliminado', full: 'mesa completa', error: 'error / algo salió mal', cubilete: 'sacudir el cubilete (Daditos)' };
-const BASE_DESC = { arcade: 'retro de fichines: bordes gruesos, sombras duras, letra pixelada', torneo: 'deportivo: bordes finos, esquinas apenas redondeadas', mesa: 'elegante: bordes suaves, esquinas redondeadas' };
+const BASE_DESC = { arcade: 'retro de fichines: bordes gruesos, sombras duras, letra pixelada', torneo: 'deportivo: bordes finos, esquinas apenas redondeadas' };
 
 // Las primeras n reglas de una hoja de estilo (respeta las llaves de @keyframes y @media). Saltea las
 // reglas con imágenes data: enormes (los marcos SVG): ocupan mucho y no enseñan nada.

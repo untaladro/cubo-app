@@ -24,7 +24,7 @@ export const COLORES = {
   consola_sombra: '--c-live-lo', consola_apagado: '--c-live-mute', tarjeta: '--c-live-card', tarjeta2: '--c-live-card2',
   boton_arriba: '--c-gbtn-top', boton_abajo: '--c-gbtn-bot',
 };
-export const BASES = ['arcade', 'torneo', 'mesa'];
+export const BASES = ['arcade', 'torneo']; // 'torneo' ya no se elige solo: es la base de StarCraft
 export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, asado, gastos)', partida: 'el torneo y la partida en vivo', cubo: 'las cartas del cubo' };
 export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',

@@ -1282,3 +1282,9 @@ button.pl:disabled{cursor:default}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) .plup{color:#fff}
 .app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.tabs,.mymatch,.attract,.hiscore){--ink:#fff6e0;--mute:#c3b7d6;--a1t:#ff8a7f;--a2t:#ffd23f;--a3:#41e0ff;--a3t:#41e0ff;--okt:#7ee07a}
+
+/* ---------- Avatares del tema Street Fighter (js/avatares-sf2.js) ---------- */
+.avsf{display:block;width:100%;height:100%;object-fit:cover}
+.avsf-b{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;image-rendering:pixelated}
+.plspr:has(.avsf-b){left:0;right:0;height:100%}
+:is(.vsav,.big) .avsf{image-rendering:pixelated}

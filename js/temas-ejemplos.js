@@ -149,7 +149,77 @@ ${consola('zerg')}
 @media (prefers-reduced-motion:reduce){.card,.p9{animation:none}}
 ` },
     } },
+  // Street Fighter II: paleta y estilo armados por el grupo; un escenario por pestaña, el logo y los avatares
+  // con el modelo del juego (avatares: 'sf2' -> js/avatares-sf2.js). Imágenes: streetfighter.fandom.com, en temas/streetfighter.
+  streetfighter: { formato: 1, nombre: 'Street Fighter', base: 'arcade', tamano_texto: 18, avatares: 'sf2',
+    fuentes: { titulos: 'Bungee', texto: 'Barlow Condensed' },
+    textos: { pelea: 'FIGHT!', ganador: 'YOU WIN!' },
+    imagenes: { logo: 'temas/streetfighter/logo.webp', muelle: 'temas/streetfighter/muelle.webp', taberna: 'temas/streetfighter/taberna.webp', castillo: 'temas/streetfighter/castillo.webp' },
+    oscuro: { fondo: '#0a1026', panel: '#111c44', texto: '#f5f7ff', apagado: '#9ab0e8', acento: '#e61919', destacado: '#ffd700', info: '#7da2ff', linea: '#3b6ef5',
+      dorado: '#ffd700', rojo: '#e61919', celeste: '#58b4ff', consola: '#111c44', consola_borde: '#3b6ef5', consola_arriba: '#111c44', consola_abajo: '#070b1a',
+      consola_boton: '#d91c1c', consola_boton2: '#182963', consola_luz: '#ff6b5e', consola_sombra: '#6e0000', tarjeta: '#111c44', tarjeta2: '#182963' },
+    claro: { fondo: '#eaf0ff', panel: '#ffffff', texto: '#0a1026', apagado: '#475985', acento: '#cc1414', destacado: '#ffc400', info: '#1f4fd1', linea: '#1f4fd1',
+      dorado: '#ffd700', rojo: '#cc1414', celeste: '#1f6fc4', consola: '#111c44', consola_borde: '#3b6ef5', consola_arriba: '#111c44', consola_abajo: '#070b1a',
+      consola_boton: '#d91c1c', consola_boton2: '#182963', consola_luz: '#ff6b5e', consola_sombra: '#6e0000', tarjeta: '#111c44', tarjeta2: '#182963' },
+    estilo: `
+.app{--dsz:.78;--r:2px;--bw:2px;--azul:#3b6ef5;--oro:#ffd700;--noche:#060a1a;--claro:#f5f7ff;--escena:var(--img-muelle);--lado:right;background:radial-gradient(circle at 50% 0%,rgba(59,110,245,.28),transparent 65%),linear-gradient(180deg,#0d1638,#0a1026)}
+.app[data-mode=light]{background:linear-gradient(180deg,#dce6ff,#eaf0ff)}
+.bar{border-bottom:3px solid var(--azul);box-shadow:0 3px 0 #000}
+.bar .sky.city{background-image:var(--escena)!important;background-size:cover;background-position:var(--lado) bottom;image-rendering:pixelated}
+.bar .sky.city::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,10,26,.05),rgba(6,10,26,.45))}
+.bar h2,.bar .bart h2.fit{font-style:italic;color:var(--oro);background:none;padding:0 6px 3px 2px;-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:2px 2px 0 #e61919,4px 4px 0 #000;letter-spacing:.04em}
+.barico a{background:#0d1638;border:2px solid var(--azul);color:var(--claro);box-shadow:2px 2px 0 #000}
+.barico a.on{background:var(--oro);color:#000;border-color:#fff}
+.ticker{background:var(--noche);border:2px solid var(--azul);color:var(--claro)}
+.ticker :is(b,span){color:var(--claro)}
+.ticker small{color:var(--oro)}
+:is(.card,.deckbox,.match,.timer,.hero,.total,.hrow,.xf,.dlines){background:var(--panel);border:2px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07),3px 3px 0 #050814}
+.sec,.sel-t{font-style:italic;color:var(--oro);-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:2px 2px 0 #e61919,3px 3px 0 #000}
+.sec :is(small,.mute){color:#c8d6ff}
+.btn{font-style:italic;background:linear-gradient(180deg,#ff3329,#c41010);color:#fff;border:2px solid var(--oro);box-shadow:0 3px 0 #6e0000,0 5px 0 #000;text-shadow:1px 1px 0 #000;letter-spacing:.04em}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #6e0000}
+.btn.ghost{background:#182963;color:var(--claro);border-color:var(--azul);box-shadow:0 3px 0 #070d24}
+.plp{border:3px solid var(--azul);outline:2px solid #000;background:linear-gradient(180deg,#1b2f73,#0d1638)}
+.plhud{background:var(--noche);border:2px solid var(--azul);border-radius:2px}
+.plup{background:#a80c0c;color:var(--oro);border-color:var(--oro)}
+.pl.sel .plp{border-color:var(--oro);box-shadow:0 0 12px rgba(255,215,0,.55),inset 0 0 0 1px var(--oro)}
+.plok{top:auto;bottom:7%}
+.start.attract::before{content:"";display:block;width:min(62%,230px);aspect-ratio:246/141;margin:14px auto 0;background:var(--img-logo) center/contain no-repeat}
+.hp{display:block;width:88%;height:18px;background:#e61919;border:2px solid #fff;box-shadow:0 0 0 2px #000;transform:skew(-10deg);overflow:hidden}
+.hp i{background:linear-gradient(180deg,#fff275,#ffd700 60%,#e6a800);transition:width .22s ease-out}
+.pside{background:var(--bg)}
+.pside:is(.top,.opp){background:color-mix(in srgb,var(--bg) 88%,var(--azul))}
+.pside .n{font-style:italic;color:var(--oro);-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:3px 3px 0 #e61919,5px 5px 0 #000}
+.lb{border-radius:50%;width:56px;height:56px;background:radial-gradient(circle at 35% 30%,#ff4d42,#b80c0c 70%);color:#fff;border:3px solid var(--oro);box-shadow:0 3px 0 #590000,0 5px 0 #000;text-shadow:1px 1px 0 #000}
+.ctl{background:linear-gradient(180deg,#16265c,#070c1f);border-block:3px solid var(--azul)}
+.led{background:#050814;border:2px solid var(--oro);color:var(--oro)}
+.led b{color:#ff4a3d;text-shadow:0 0 8px rgba(230,25,25,.75)}
+:is(.hiscore,.htab){background:#070d24;border:2px solid var(--azul);box-shadow:3px 3px 0 #000}
+:is(.neg,.mybal.neg,.err,.timer strong,.rk .w){color:#ff7a6e}
+:is(.hiscore,.htab) .hh{color:var(--oro);font-style:italic}
+:is(.hiscore .hr.top,.hiscore .hr.top b){color:var(--oro)}
+.vsbg{background:linear-gradient(155deg,#1f4fd1 0 49.4%,#000 49.4% 50.6%,#c41010 50.6%)}
+.vsmark span{font-family:var(--disp);font-style:italic;color:var(--oro);text-shadow:5px 5px 0 #e61919,8px 8px 0 #000}
+.tabs{background:var(--noche);border-top:3px solid var(--azul)}
+.tabs a{color:#9ab0e8}
+.tabs a.on{color:var(--oro);text-shadow:0 0 8px rgba(255,215,0,.45)}
+.app[data-mode=light]{--a1t:#b5170e;--a2t:#6b4300;--a3t:#1f4fd1;--okt:#1b661a}
+.app[data-mode=light]::after{background:none}
+.app[data-mode=light] :is(.bar,.tabs,.mymatch,.attract,.hiscore,.htab,.p9){--ink:#f5f7ff;--mute:#9ab0e8;--a1t:#ff8a7f;--a2t:#ffd700;--a3:#7da2ff;--a3t:#7da2ff;--okt:#7ee07a;color:var(--ink)}
+.app[data-mode=light] .match .vs{color:var(--a1t);text-shadow:none}
+.app[data-mode=light] .plps{color:var(--a3t);text-shadow:none}
+.app[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
+.app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
+.app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
+.app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}
+.app[data-mode=light] :is(.pz .pl,.sec :is(small,.mute)){color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+.app[data-mode=light] :is(.sec,.sel-t,.ready:not(.attract *)){color:var(--ink);-webkit-text-stroke:0;text-shadow:2px 2px 0 #ffc933}
+`,
+    secciones: {
+      partida: { oscuro: {}, estilo: '.app{--escena:var(--img-taberna);--lado:center}' },
+      cubo: { oscuro: {}, estilo: '.app{--escena:var(--img-castillo);--lado:left}' },
+    } },
 };
 
 // Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
-export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft } };
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter } };

@@ -25,6 +25,7 @@ export const COLORES = {
   boton_arriba: '--c-gbtn-top', boton_abajo: '--c-gbtn-bot',
 };
 export const BASES = ['arcade', 'torneo']; // 'torneo' ya no se elige solo: es la base de StarCraft
+export const AVATARES = ['sf2']; // dibujos propios de los avatares: js/avatares-NOMBRE.js
 export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, asado, gastos)', partida: 'el torneo y la partida en vivo', cubo: 'las cartas del cubo' };
 export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',
@@ -114,6 +115,7 @@ export function validar(entrada) {
   }
   if (!f || typeof f !== 'object' || Array.isArray(f)) return { ficha: null, errores: ['La ficha tiene que ser un objeto { … }'], avisos };
   const out = { formato: 1, nombre: '', base: 'arcade', fuentes: {}, oscuro: {}, claro: null, secciones: {}, textos: {}, imagenes: {}, iconos: {}, pestanas: {}, sonidos: {}, estilo: '', pendientes: [] };
+  if (f.avatares !== undefined) { if (AVATARES.includes(f.avatares)) out.avatares = f.avatares; else avisos.push(`Avatares "${f.avatares}" no existe, lo ignoro`); }
   if (typeof f.nombre !== 'string' || !f.nombre.trim() || f.nombre.length > 40 || /[<>{}]/.test(f.nombre)) errores.push('Falta "nombre" (hasta 40 letras)'); else out.nombre = f.nombre.trim();
   if (f.base !== undefined) { if (BASES.includes(f.base)) out.base = f.base; else errores.push(`"base" tiene que ser ${BASES.join(', ')}`); }
   for (const k of ['titulos', 'texto']) { const v = f.fuentes?.[k]; if (v === undefined) continue; if (typeof v === 'string' && FUENTE.test(v)) out.fuentes[k] = v; else errores.push(`Fuente "${v}": tiene que ser el nombre de una fuente de Google Fonts`); }

@@ -7,8 +7,8 @@ import * as FI from './fichas.js';
 import * as TE from './temas.js';
 import { LISTOS } from './temas-ejemplos.js';
 import { rollDie, flipCoin } from './dice3d.js';
-import { fighterSvg, defaultTraits, TRAITS } from './sprite.js';
-import { avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
+import { defaultTraits, TRAITS } from './sprite.js';
+import { setDibujo, avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
 
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.10.0';
+const VERSION = '0.11.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -223,6 +223,10 @@ function App() {
   const tema = prueba || grupo;
   temaIA = tema;
   useEffect(() => TE.aplicar(tema), [tema]);
+  // Los avatares con el dibujo del tema, si trae uno (se baja solo con ese tema puesto).
+  const [dibujos, setDibujos] = useState({}), av = tema?.avatares;
+  useEffect(() => { if (av && !dibujos[av]) import(`./avatares-${av}.js`).then(m => setDibujos(d => ({ ...d, [av]: m })), () => {}); }, [av]);
+  setDibujo(dibujos[av] || null);
   const skin = tema?.base || 'arcade';
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
@@ -388,7 +392,7 @@ function AvatarEditor({ m, onClose }) {
     const url = await api.uploadAvatar(m.id, f); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin'); onClose();
   });
   return html`<div class="card avedit">
-    <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar: t }} i=${t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: fighterSvg(t) }} /></div>
+    <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar: t }} i=${t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar: t }) }} /></div>
     <div class="traits">${keys.map(k => { const T = TRAITS[k], col = T.colors ? T.colors[t[k]] : undefined;
       return html`<div class="trait"><span class="tl">${T.label}</span><button type="button" aria-label=${T.label + ': anterior'} onClick=${() => step(k, -1)}>◀</button>
         <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? 'nada' : T.opts[t[k]]}</span>

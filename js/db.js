@@ -156,4 +156,10 @@ export const api = {
     if (error) throw new Error(nice(error.message));
     return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   },
+  // Todas las imágenes que alguna vez se subieron para esa persona, de la más nueva a la más vieja.
+  async imagenesDe(memberId) {
+    const { data, error } = await sb.storage.from('avatars').list('', { search: memberId, limit: 100, sortBy: { column: 'name', order: 'desc' } });
+    if (error) throw new Error(nice(error.message));
+    return data.filter(f => f.name.startsWith(memberId + '-')).map(f => sb.storage.from('avatars').getPublicUrl(f.name).data.publicUrl);
+  },
 };

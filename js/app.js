@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.13.1';
+const VERSION = '0.14.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -385,33 +385,37 @@ async function shrink(file, max = 640) {
 }
 
 // Si el tema trae sus propios avatares se elige eso (se guarda aparte, en avatar.tn).
-// Al pasar al cubero la foto no se pierde: queda anotada en avatar.foto para volver a ponerla.
+// Arriba se elige qué se ve: el avatar o cualquiera de las imágenes que ya subió. Ninguna se pierde al cambiar.
 const AvatarEditor = p => html`<${AvatarEditor1} key=${dibujoPropio() ? 'tn' : 'cubero'} ...${p} />`;
 function AvatarEditor1({ m, onClose }) {
   const D = dibujoPropio(), R = D?.RASGOS || TRAITS;
   const [t, setT] = useState(D ? D.rasgos(m) : traitsOf(m));
-  const cap = !D && TRAITS.hair.opts[t.hair].startsWith('gorra'), avatar = D ? { ...m.avatar, tn: t } : t, foto = m.avatar_url || m.avatar?.foto || undefined;
+  const cap = !D && TRAITS.hair.opts[t.hair].startsWith('gorra'), avatar = D ? { ...m.avatar, tn: t } : t;
+  const [subidas, setSubidas] = useState([]), imgs = m.avatar_url && !subidas.includes(m.avatar_url) ? [m.avatar_url, ...subidas] : subidas;
+  useEffect(() => { api.imagenesDe(m.id).then(setSubidas).catch(() => {}); }, [m.id]);
+  const usar = run(async url => { if (url === (m.avatar_url || null)) return; await api.update('members', { id: m.id }, { avatar_url: url }); play('coin'); });
   const keys = D ? Object.keys(R) : ['hair', 'hc', 'skin', 'beard', 'eyes', ...(cap ? ['cap'] : ['band']), 'shirt', 'sc', 'prop', 'bg'];
   const len = k => (R[k].opts || R[k].colors).length;
   const step = (k, d) => { setT({ ...t, [k]: (t[k] + d + len(k)) % len(k) }); play('up'); };
-  const save = run(async () => { await api.update('members', { id: m.id }, { avatar: { ...avatar, foto }, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
+  const save = run(async () => { await api.update('members', { id: m.id }, { avatar, avatar_url: null }); toast('Cubero guardado'); play('coin'); onClose(); });
   const upload = run(async e => {
-    let f = e.target.files?.[0]; if (!f) return;
+    let f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
     if (!f.type.startsWith('image/')) throw new Error('Eso no es una imagen');
     f = await shrink(f);
-    const url = await api.uploadAvatar(m.id, f); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin'); onClose();
+    const url = await api.uploadAvatar(m.id, f); setSubidas(l => [url, ...l]); await api.update('members', { id: m.id }, { avatar_url: url }); toast('Imagen puesta'); play('coin');
   });
   return html`<div class="card avedit">
+    <div class="fondos avimgs">
+      <span class=${'fo' + (m.avatar_url ? '' : ' on')}><button type="button" aria-pressed=${!m.avatar_url} aria-label="Usar el avatar" onClick=${() => usar(null)}><span dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar: m.avatar }) }} /></button></span>
+      ${imgs.map((u, i) => html`<span key=${u} class=${'fo' + (m.avatar_url === u ? ' on' : '')}><button type="button" aria-pressed=${m.avatar_url === u} aria-label=${'Usar la imagen ' + (i + 1)} onClick=${() => usar(u)}><img src=${u} alt="" loading="lazy" /></button></span>`)}
+      <label class="fo fadd" for=${'up-' + m.id}>+ Imagen</label><input id=${'up-' + m.id} type="file" accept="image/*" hidden onChange=${upload} />
+    </div>
     <div class="avprev"><div class="plbig"><${Panel} m=${{ nick: m.nick, avatar }} i=${D ? 0 : t.bg} top=${m.nick} sub="PLAYER SELECT" sel /></div><span class="av big" dangerouslySetInnerHTML=${{ __html: avatarHtml({ nick: m.nick, avatar }) }} /></div>
     <div class="traits">${keys.map(k => { const T = R[k], col = T.colors ? T.colors[t[k]] : undefined;
       return html`<div class="trait"><span class="tl">${T.label}</span><button type="button" aria-label=${T.label + ': anterior'} onClick=${() => step(k, -1)}>◀</button>
         <span class="tv">${col ? html`<i style=${'background:' + col}></i>` : col === null ? 'nada' : T.opts[t[k]]}</span>
         <button type="button" aria-label=${T.label + ': siguiente'} onClick=${() => step(k, 1)}>▶</button></div>`; })}</div>
     <div class="row2"><button class="btn ghost" onClick=${() => { setT(D ? D.alAzar() : { ...t, ...defaultTraits(m.nick + Math.random()) }); play('up'); }}>Al azar</button><button class="btn" onClick=${save}>Guardar cubero</button></div>
-    <p class="lbl">O subí una imagen propia: foto, arte de carta, lo que quieras</p>
-    <label class="btn ghost aslink" for=${'up-' + m.id}>Subir imagen</label><input id=${'up-' + m.id} type="file" accept="image/*" hidden onChange=${upload} />
-    ${m.avatar_url ? html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar: { ...m.avatar, foto }, avatar_url: null }); onClose(); })}>Sacar la foto y usar el cubero</button>`
-      : foto && html`<button class="link" onClick=${run(async () => { await api.update('members', { id: m.id }, { avatar_url: foto }); toast('Foto puesta'); play('coin'); onClose(); })}>Volver a mi foto</button>`}
     <button class="link" onClick=${onClose}>Cerrar</button>
   </div>`;
 }

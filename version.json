@@ -1,10 +1,11 @@
 {
  "version": "0.20.0",
- "trae": "tu propio tema, y anuncios del Admin para todos",
+ "trae": "tu propio tema, anuncios y el Arcade de 1989",
  "archivos": {
-  "index.html": "98c7bca91f22",
-  "css/app.css": "383c8691b1e8",
-  "js/app.js": "d74856850356",
+  "index.html": "bf94b435f7ee",
+  "css/app.css": "690aeaf563be",
+  "css/arcade.css": "70b728ddc9d7",
+  "js/app.js": "7e1b1d94d430",
   "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sc2.js": "fd5df88aaff6",
   "js/avatares-sf2-capas.js": "c090a929f073",

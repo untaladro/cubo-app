@@ -1,0 +1,52 @@
+// Que todo se lea: mide cada letra contra el fondo real de la pantalla (la foto, con imágenes y degradados incluidos).
+// Mínimo 4,5 a 1, o 3 a 1 si la letra es grande (24 px, o 19 en negrita). Uso: node tests/contraste.cjs   (TEMA=dbz MODO=light VER=cubo,copa)
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), TEMA = process.env.TEMA || 'arcade', MODO = process.env.MODO || 'dark';
+const js = body => ({ body, contentType: 'application/javascript' });
+const QUIETO = '*,*::before,*::after{animation:none!important;transition:none!important}';
+const SIN_LETRAS = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-decoration-color:transparent!important}';
+
+(async () => {
+  const b = await chromium.launch(), ctx = await b.newContext({ viewport: { width: 390, height: 1400 }, serviceWorkers: 'block' }), p = await ctx.newPage(), q = await ctx.newPage(), malas = new Map(); let total = 0;
+  p.setDefaultTimeout(6000);
+  await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
+  await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
+  await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); localStorage.setItem('cubo-mode', m); }, MODO);
+  const medir = async donde => {
+    await p.waitForTimeout(350); const e1 = await p.addStyleTag({ content: QUIETO });
+    const L = await p.evaluate(() => { const r = [], c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const rgba = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const t = w.currentNode, x = t.parentElement; if (!t.data.trim() || !/[\p{L}\p{N}]/u.test(t.data) || !x.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || x.closest('[disabled],[aria-hidden=true],svg,script,style')) continue;
+        const g = document.createRange(); g.selectNodeContents(t); const k = g.getBoundingClientRect(), s = getComputedStyle(x); if (k.width < 3 || k.top < 0 || k.bottom > innerHeight || k.left < 0 || k.right > innerWidth) continue;
+        const m = document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2); if (!m || !(x.contains(m) || m.contains(x))) continue; // tapada por otra cosa
+        let o = 1; for (let y = x; y; y = y.parentElement) o *= +getComputedStyle(y).opacity;
+        const f = parseFloat(s.fontSize), borde = parseFloat(s.webkitTextStrokeWidth) >= 1.5; const col = rgba(s.color); if (col[3] < 20) continue;
+        r.push({ txt: t.data.trim().slice(0, 30), cls: (x.tagName + '.' + x.className).slice(0, 40), pa: (x.parentElement?.className || '').toString().slice(0, 30), col, o, k: [k.x, k.y, k.width, k.height], min: f >= 24 || (f >= 18.6 && +s.fontWeight >= 700) ? 3 : 4.5, borde }); }
+      return r; });
+    const e2 = await p.addStyleTag({ content: SIN_LETRAS }); const foto = (await p.screenshot()).toString('base64'); await e2.evaluate(x => x.remove()); await e1.evaluate(x => x.remove());
+    const R = await q.evaluate(async ([foto, L]) => { const i = new Image(); i.src = 'data:image/png;base64,' + foto; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(i, 0, 0);
+      const lum = p => { const [r, g, b] = p.map(n => (n /= 255) <= .03928 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b; }, con = (a, b) => { const [h, l] = [a, b].sort((u, v) => v - u); return (h + .05) / (l + .05); };
+      return L.map(t => { const [a, b, w, h] = t.k.map(Math.round), d = x.getImageData(a, b, Math.max(1, w), Math.max(1, h)).data, v = []; const al = t.col[3] / 255 * t.o;
+        for (let n = 0; n < d.length; n += 4 * 7) { const f = [d[n], d[n + 1], d[n + 2]]; v.push(con(lum(t.col.slice(0, 3).map((z, j) => z * al + f[j] * (1 - al))), lum(f))); }
+        v.sort((m, n) => m - n); return { ...t, r: v[Math.floor(v.length * .2)] }; }); }, [foto, L]); // el peor quinto del fondo: una mancha chica no decide
+    total += R.length; for (const t of R) if (t.r < t.min && !t.borde) { const k = `${t.cls} «${t.txt}»`; if (!malas.has(k)) malas.set(k, `${donde.padEnd(9)} ${t.r.toFixed(1)} (mín ${t.min})  ${t.cls} ‹ ${t.pa}  «${t.txt}»`); }
+  };
+  const ir = async h => { await p.evaluate(x => { location.hash = x; }, h); await p.waitForTimeout(350); };
+  try {
+    if (TEMA !== 'arcade') { await p.goto('http://localhost:8765/version.json'); await p.evaluate(t => localStorage.setItem('cubo-tema-grupo', t), TEMA); }
+    await p.goto('http://localhost:8765/'); await p.waitForSelector('.pl'); await medir('entrar'); await p.click('.pl:has-text("Taladro")');
+    for (let i = 0; i < 2; i++) { for (const d of '1234') await p.click(`.pad button:text-is("${d}")`); await p.waitForTimeout(150); } await p.waitForSelector('.tabs');
+    const base = async (f, a) => { await p.evaluate(([f, a]) => { const d = JSON.parse(localStorage.getItem('fake-db') || JSON.stringify(window.__fakeDb())); new Function('d', 'a', f)(d, a); localStorage.setItem('fake-db', JSON.stringify(d)); }, [f, a]); await p.reload(); await p.waitForSelector('.tabs'); };
+    await base("d.t.settings.find(x => x.key === 'theme').value = a; d.t.cubos = d.t.cubos.filter(c => c.status === 'closed');", TEMA);
+    for (const h of (process.env.VER || 'cubo,torneo,pool,gente,copa,ajustes').split(',')) { await ir(h); await medir(h === 'cubo' ? 'portada' : h); }
+    await ir('cubo'); await p.click('.start.attract'); await medir('proponer');
+    await base(`const M = d.t.members, me = M.find(m => m.nick === 'Taladro').id, o = M.find(m => m.nick === 'Raka').id, ya = new Date().toISOString(); d.t.cubos.push({ id: 'c9', status: 'live', day: '2026-12-26', start_time: '13:00', collection: 'Cuoriginal', clock_mode: 'round', clock_minutes: 40, created_by: me, is_test: false, created_at: ya });
+      for (const m of M.slice(0, 8)) d.t.signups.push({ id: 's' + m.id, cubo_id: 'c9', member_id: m.id, state: 'in', created_at: ya }); d.t.anuncios.push({ id: 'a9', texto: 'Mañana arrancamos 13 en punto.', member_id: o, created_at: ya });
+      d.t.drafts.push({ id: 'd9', cubo_id: 'c9', n: 1, status: 'live', current_round: 1, rounds: 3, round_started_at: ya, created_at: ya }); d.t.matches.push({ id: 'm9', cubo_id: 'c9', draft_id: 'd9', round: 1, table_no: 1, p1: me, p2: o, is_free: false, created_at: ya, live: { la: 4 } });`);
+    await ir('cubo'); await medir('el día'); await ir('torneo'); await medir('ronda'); await ir('partida/m9'); await p.click('text=Tocá para seguir'); await medir('partida');
+    for (const m of malas.values()) console.log(m); console.log(malas.size ? `FALLA · contraste ${TEMA} ${MODO}: ${malas.size} de ${total}` : `ok · contraste ${TEMA} ${MODO}: ${total} textos`); process.exitCode = malas.size ? 1 : 0;
+  } catch (e) { console.log('FALLA · contraste: ' + e.message.split('\n')[0]); process.exitCode = 1; }
+  await b.close();
+})();

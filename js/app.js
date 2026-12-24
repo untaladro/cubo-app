@@ -16,7 +16,7 @@ const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', 
 const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita }) => {
   const T = onClick ? 'button' : 'div';
   return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + (!empty && colorDe(m) || PCOL[i % PCOL.length])} onClick=${onClick} aria-label=${label}>
-    <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
+    <span class="plhud"><span class="plup">${i + 1}<small>UP</small></span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
     <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
   </${T}>`;
@@ -24,7 +24,9 @@ const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label,
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
 const Raw = ({ h, cls = '' }) => html`<span class=${cls} dangerouslySetInnerHTML=${{ __html: h }} />`;
 // Íconos: los del tema (trazo o imagen) si los trae; si no, los de siempre.
-const Icon = ({ k }) => { const t = TE.iconoDe(temaIA, k);
+// El Arcade tiene los suyos, sacados del juego: la tortuga, el casco de Shredder y la caja de pizza.
+const ICONOS_ARCADE = { cal: 'tortuga', sword: 'shredder', cube: 'pizza' };
+const Icon = ({ k }) => { const t = TE.iconoDe(temaIA, k) || (!temaIA && ICONOS_ARCADE[k] ? { img: `temas/arcade/${ICONOS_ARCADE[k]}.png` } : null);
   return html`<svg viewBox="0 0 24 24" aria-hidden="true">${t?.img ? html`<image href=${t.img} width="24" height="24" preserveAspectRatio="xMidYMid meet" />` : html`<path d=${t?.d || icons[k]} fill-rule=${t || k === 'gear' || k === 'money' || k === 'cal' ? 'evenodd' : undefined} />`}</svg>`; };
 const DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
 const parseDay = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
@@ -252,7 +254,7 @@ function App() {
   const [rt] = route.split('/'), sec = { cubo: 'iasejuega', historial: 'iasejuega', torneo: 'partida', partida: 'partida', daditos: 'partida', pool: 'cubo', cartas: 'cubo' }[rt || 'cubo'];
   setSonidosTema(TE.sonidosDe(tema, sec));
   const newVer = useNewVersion();
-  const shell = body => html`<div class="app" data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${corte != null && html`<div class="sincon" role="status"><span>Sin conexión · ves lo de ${horaDe(corte)}</span><button onClick=${() => reloadAll()}>Reintentar</button></div>`}${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Versión ${newVer.version}${newVer.trae ? ': ' + newVer.trae : ''} · <u>tocá para actualizar</u></button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status" onClick=${() => setToast(null)}>${t.msg}</div>`}</div>`;
+  const shell = body => html`<div class=${'app' + (tema ? '' : ' a89')} data-skin=${skin} data-mode=${mode} data-tema=${tema ? 'ia' : undefined} data-sec=${sec}>${corte != null && html`<div class="sincon" role="status"><span>Sin conexión · ves lo de ${horaDe(corte)}</span><button onClick=${() => reloadAll()}>Reintentar</button></div>`}${body}${newVer && html`<button class="newver" onClick=${() => location.reload()}>✨ Versión ${newVer.version}${newVer.trae ? ': ' + newVer.trae : ''} · <u>tocá para actualizar</u></button>`}${t && html`<div class=${'toast ' + (t.bad ? 'bad' : '')} role="status" onClick=${() => setToast(null)}>${t.msg}</div>`}</div>`;
 
   if (session === undefined) return shell(html`<div class="center"><p class="lbl">Cargando…</p><${Lento} /></div>`);
   if (!session) return shell(html`<${Login} />`);
@@ -281,7 +283,7 @@ const Bar = ({ title, sub, chip }) => {
   const b = barS, S = b?.S;
   const admin = S && S.mem.get(S.adminId), lead = S?.cup.leader;
   return html`<header class="bar">
-  ${fondoDe(S) ? html`<span class="sky"><img src=${fondoDe(S)} alt="" /></span>` : html`<span class="sky city" style=${{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(conNs(skySvg(document.querySelector('.app')?.dataset.mode === 'light')))}")` }} />`}
+  ${fondoDe(S) ? html`<span class="sky"><img src=${fondoDe(S)} alt="" /></span>` : !temaIA ? html`<span class="sky" />` : html`<span class="sky city" style=${{ backgroundImage: `url("data:image/svg+xml,${encodeURIComponent(conNs(skySvg(document.querySelector('.app')?.dataset.mode === 'light')))}")` }} />`}
   <div class="bart"><h2 class="fit" style=${{ '--n': Math.max(8, String(title).length) }}>${title}</h2><div class="barsub">${sub && html`<small>${sub}</small>`}${chip}</div></div>
   ${S && html`<nav class="barico" aria-label="Accesos">
     <a href="#copa" class=${b.cur === 'copa' ? 'on' : ''} aria-label="Copa anual"><${Icon} k="cup" /></a>
@@ -2301,7 +2303,7 @@ function Fondos({ S, puede }) {
   });
   return html`<p class="lbl">Fondo de arriba ${puede ? '' : '(lo eligen el Admin y los mods)'}</p>
     <div class="fondos">
-      <button class=${'fo' + (!cur ? ' on' : '')} disabled=${!puede} aria-pressed=${!cur} aria-label="Ciudad" onClick=${run(() => guardar({ ...f, cur: null }))}><span class="sky" dangerouslySetInnerHTML=${{ __html: skySvg(false) }} /><small>Ciudad</small></button>
+      <button class=${'fo' + (!cur ? ' on' : '')} disabled=${!puede} aria-pressed=${!cur} aria-label="Ciudad" onClick=${run(() => guardar({ ...f, cur: null }))}><span class="sky" dangerouslySetInnerHTML=${{ __html: temaIA ? skySvg(false) : '' }} /><small>Ciudad</small></button>
       ${f.list.map((u, i) => html`<span class=${'fo' + (cur === u ? ' on' : '')}><button disabled=${!puede} aria-pressed=${cur === u} aria-label=${'Fondo ' + (i + 1)} onClick=${run(() => guardar({ ...f, cur: u }))}><img src=${u} alt="" /></button>${puede && html`<button class="fx" aria-label="Borrar imagen" onClick=${() => sacar(u)}>✕</button>`}</span>`)}
       ${puede && html`<label class="fo fadd" for="fup">${busy ? '…' : '+ Imagen'}</label><input id="fup" type="file" accept="image/*" hidden disabled=${busy} onChange=${subir} />`}
     </div>`;

@@ -1,0 +1,157 @@
+/* El tema Arcade: las Tortugas Ninja del arcade de Konami (1989).
+   Solo corre con el Arcade de la app (.a89): los temas hechos con IA que parten de esta base no lo usan.
+   Las piezas son del juego y las recorta tools/arcade-1989.py. */
+@font-face{font-family:"Arcade 1989";font-weight:400;font-display:swap;src:url(../temas/arcade/letra.woff2) format("woff2")}
+@font-face{font-family:"Arcade 1989 Vidas";font-weight:400;font-display:swap;src:url(../temas/arcade/vidas.woff2) format("woff2")}
+
+.app.a89{--hud:"Arcade 1989","Press Start 2P",monospace;--caja:url(../temas/arcade/caja.png) 6 6 5 6/6px 6px 5px 6px;--verde:#63e27b;--verde2:#00853a;
+  --u1:#8cb5ff;--u2:#ffbd00;--u3:#de73ff;--u4:#ff5a8c}
+.app.a89[data-mode=dark]{--bg:#06062e;--panel:#0b0b3c;--ink:#fff;--mute:#a9b4ee;--a1:#d8123a;--a2:#ffce00;--a3:#5ad6ff;--line:#000;--a1t:#ff6b84}
+.app.a89[data-mode=light]{--bg:#dedbb0;--panel:#fbf9e6;--ink:#1c1408;--mute:#544628;--a1:#c4102f;--a2:#ffbd00;--a3:#0b57b0;--line:#000;--a1t:#a50d27;--a2t:#6b4300;--a3t:#084a94;--okt:#17591a}
+.app.a89[data-mode=dark]{background:linear-gradient(#0a0a48,#04041e) fixed}
+.app.a89[data-mode=light]{background:var(--bg)}
+
+/* ---------- encabezado: la ciudad de noche de la presentación, o el pasillo del nivel 1 en claro ---------- */
+.app.a89 .bar .sky,.app.a89 .fondos .sky{background:url(../temas/arcade/noche.png) 42% 100%/480px auto repeat-x #00006b;image-rendering:pixelated}
+.app.a89[data-mode=light] .bar .sky,.app.a89[data-mode=light] .fondos .sky{background:url(../temas/arcade/pasillo.png) 62% 0/672px auto repeat-x #cecb9c}
+.app.a89 .fondos .sky{background-size:auto 100%!important}
+.app.a89 .bar .sky img{image-rendering:auto}
+.app.a89 .bar .bart h2.fit{background:none;padding:4px 0 6px 3px;-webkit-text-stroke:6px #06240a;text-shadow:0 3px 0 #06240a;overflow:visible}
+.app.a89 .bar h2{color:#78e01e}
+.app.a89 .barsub small{font:italic 400 17px/1 var(--body);letter-spacing:.3px;color:#fff;background:#d8123a;padding:4px 14px 5px;margin:0;border:0;clip-path:polygon(0 0,100% 0,calc(100% - 8px) 100%,8px 100%)}
+.app.a89 .barico a{background:#000;color:#fff;border:solid;border-width:6px 6px 5px;border-image:var(--caja);background-clip:padding-box;border-radius:0;box-shadow:none}
+.app.a89 .barico a.on{background:#000;color:var(--a2);box-shadow:none}
+.app.a89 .ticker{background:#000;border:0;border-top:2px solid #fff;box-shadow:0 1px 0 #929292 inset;color:#fff;margin:8px -14px -14px;padding:6px 14px}
+.app.a89 .ticker small{font:400 16px/1 var(--hud);color:var(--verde)}
+.app.a89 .ticker span+span{border-left-color:#444}
+
+/* ---------- títulos y botones ---------- */
+.app.a89 .sec,.app.a89 .sel-t{font:400 32px/1 var(--hud);letter-spacing:0;color:#fff;-webkit-text-stroke:0;text-shadow:2px 2px 0 var(--verde2)}
+.app.a89[data-mode=light] .sec,.app.a89[data-mode=light] .sel-t{color:#0c5a24;text-shadow:none}
+.app.a89 .sec svg{width:24px;height:24px}
+.app.a89 .btn{font:400 24px/1.1 var(--hud);border:2px solid #000;box-shadow:inset 0 -4px 0 #0004,inset 0 2px 0 #fff6,3px 3px 0 #000}
+.app.a89 .btn.small{font-size:16px}
+
+/* ---------- los paneles de cada uno, como el marcador del juego ---------- */
+.app.a89 .plhud{position:relative;display:block;min-height:42px;padding:0;border:0;border-radius:0;box-shadow:none;background:linear-gradient(#000,#000) 3px 13px/calc(100% - 7px) calc(100% - 17px) no-repeat,linear-gradient(#000,#000) calc(100% - 4px) 3px/calc(100% - 38px) 12px no-repeat}
+.app.a89 .plhud::before{content:"";position:absolute;inset:0;border-style:solid;border-width:13px 6px 5px 34px;border-image:url(../temas/arcade/marco.png) 13 6 5 34/13px 6px 5px 34px stretch}
+.app.a89 .plup{position:absolute;left:4px;top:-3px;font:400 16px/1 var(--hud);background:none;border:0;padding:0;color:var(--u1);-webkit-text-stroke:3px #000;paint-order:stroke fill}
+.app.a89 .plup small{font:400 8px/1 "Press Start 2P",monospace}
+.app.a89 .pl:nth-child(4n+2) .plup{color:var(--u2)}.app.a89 .pl:nth-child(4n+3) .plup{color:var(--u3)}.app.a89 .pl:nth-child(4n) .plup{color:var(--u4)}
+.app.a89 .plst{position:absolute;right:8px;top:6px;font:400 8px/1 "Press Start 2P",monospace;color:#c6d6ff}
+.app.a89 .plnm{position:absolute;left:7px;right:7px;bottom:6px;font:400 16px/1 var(--hud);color:#fff}
+.app.a89 .plgrid:not(:has(.plps:not(:empty))) .plps{display:none}
+.app.a89 .plps{font:400 16px/1.1 var(--hud);letter-spacing:0;word-spacing:0;color:var(--u1)}
+.app.a89 .plp{border:0;outline:2px solid #000;margin:2px;background:var(--pc)}
+.app.a89 .plp::after{display:none}
+
+/* ---------- tarjetas, campos y listas ---------- */
+:is(.app.a89) :is(.card,.daycard,.deckbox,.match,.hero,.total,.mybal,.hiscore,.p9,.mymatch,.tr,.timer){border:solid;border-width:6px 6px 5px;border-image:var(--caja);border-radius:0;box-shadow:none;background:var(--panel) padding-box}
+.app.a89 .p9{background:#0b0b3c padding-box}
+.app.a89 .p9t{font:400 32px/1 var(--hud);letter-spacing:0;color:#fff;text-shadow:2px 2px 0 var(--verde2)}
+.app.a89 .lbl{font:400 16px/1.2 var(--hud)}
+.app.a89 :is(.seg2,.seg3) button{font:400 24px/1 var(--hud);font-synthesis:none}
+.app.a89 .seg3 button{font-size:20px;padding:4px}
+.app.a89 :is(.seg2,.seg3) button small{font:400 17px/1.1 var(--body);margin-top:3px}
+.app.a89 .chips button{font:400 16px/1.1 var(--hud);font-synthesis:none}
+.app.a89[data-mode=light]::after{background:none}
+.app.a89[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.mid span,.how a,.mute a){color:var(--a3t)}
+.app.a89[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.st .kick,.st-unavailable,.mid2 .clock){color:var(--a1t)}
+.app.a89[data-mode=light] :is(.st-available,.mybal.pos){color:var(--okt)}
+.app.a89[data-mode=light] .imready{color:var(--okt);text-shadow:none;animation:none}
+.app.a89[data-mode=light] :is(.tour-c h3,.ddcuenta b){color:var(--a2t);text-shadow:none}
+.app.a89[data-mode=light] .ddj.yo b{color:var(--a3t)}
+.app.a89[data-mode=light] :is(.ready:not(.attract *)){color:#0c5a24;-webkit-text-stroke:0;text-shadow:none}
+.app.a89[data-mode=light] .plps{color:var(--a3t);text-shadow:none;animation-name:pstitila}
+@keyframes pstitila{50%{color:var(--ink)}}
+.app.a89[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
+.app.a89[data-mode=light] .btn.ghost{color:#fff}
+/* Lo que va sobre negro usa la letra del modo oscuro. */
+.app.a89[data-mode=light] :is(.tabs,.mymatch,.attract,.hiscore,.p9){--ink:#fff;--mute:#a9b4ee;--a1t:#ff6b84;--a2t:#ffce00;--a3:#5ad6ff;--a3t:#5ad6ff;--okt:#7ee07a;--panel:#0b0b3c;--bg:#06062e}
+
+.app.a89 .rk .w,.app.a89 .hud .up{color:var(--a1t)}
+.app.a89[data-mode=light] .hud .up{color:#ff6b84}
+
+/* ---------- barra de abajo ---------- */
+.app.a89 .tabs{background:#000;border-top:2px solid #fff;box-shadow:inset 0 1px 0 #929292}
+.app.a89 .tabs a{font:400 16px/1 var(--hud);color:#929bc4;padding:5px 0 9px}
+.app.a89 .tabs a svg{width:34px;height:34px;margin-bottom:2px;filter:grayscale(1) brightness(.75);image-rendering:pixelated}
+.app.a89 .tabs a.on{color:var(--a2)}.app.a89 .tabs a.on svg{filter:none}
+
+/* ---------- la partida: el marcador del juego sobre el escenario ---------- */
+.app.a89 .pside{isolation:isolate;--ink:#fff;--mute:#a9b4ee;--panel:#0b0b3c;--bg:#06062e;color:#fff;padding:14px 16px;background:url(../temas/arcade/pasillo.png) 40% 100%/auto 100% repeat-x #cecb9c;image-rendering:pixelated}
+.app.a89 .pside.opp,.app.a89 .pside.top{background:url(../temas/arcade/noche.png) 50% 100%/auto 100% repeat-x #00006b}
+.app.a89 .pside::before{content:"";position:absolute;inset:5px;z-index:-1;border:solid;border-width:6px 6px 5px;border-image:var(--caja);background:#000000d9 padding-box}
+.app.a89 .pside .who .nm{font:400 24px/1 var(--hud);color:#fff}
+.app.a89 .pside .who svg,.app.a89 .pside .who .av img{width:30px;height:30px}
+.app.a89 .pside :is(.tag,.gm,.sale){font:400 16px/1 var(--hud);border:0;background:none;color:var(--u1);padding:3px 4px}
+.app.a89 .pside.opp .tag{color:var(--u2)}
+.app.a89 .pside .gm{color:var(--verde)}
+.app.a89 .pside .sale{color:var(--mute)}.app.a89 .pside .sale[aria-pressed=true]{color:#000;background:var(--a2)}
+/* La barra del juego: una rayita por cada vida. */
+.app.a89 .pside .hp{flex:none;height:16px;overflow:hidden;border:2px solid #000;outline:0;--e1:#0000ff;--e2:#009cff;--e3:#00c6ff;--e4:#9ce7ff;--e5:#fff;
+  background:repeating-linear-gradient(90deg,#0000 0 calc(5% - 2px),#000 calc(5% - 2px) 5%),linear-gradient(90deg,var(--e1) 20%,var(--e2) 0 45%,var(--e3) 0 70%,var(--e4) 0 90%,var(--e5) 0)}
+.app.a89 .pside:is(.opp,.top) .hp{--e1:#ceb500;--e2:#e7ce00;--e3:#ffef00;--e4:#ffff9c}
+.app.a89 .pside .hp i{background:none;box-shadow:0 0 0 2000px #26263e}
+.app.a89 .pside .n{font:400 96px/.94 "Arcade 1989 Vidas",var(--hud);color:#77ce00;-webkit-text-stroke:0;text-shadow:6px 6px 0 #006b00}
+.app.a89 .pside .lrow{margin-top:5px}.app.a89 .pside .vidas{font-size:17px}
+.app.a89 .pside.opp .n{font-size:64px;text-shadow:4px 4px 0 #006b00}
+.app.a89 .pside .hp.poca~.lrow .n{color:#ff3b4e;text-shadow:6px 6px 0 #7a0014}
+.app.a89 .pside :is(.lb,.pb){background:var(--panel);color:#fff;border:2px solid #5a6bd0;box-shadow:none;font:400 32px/1 var(--hud)}
+.app.a89 .pside .pz .pl{font:400 16px/1 var(--hud);color:#fff}
+/* Con 5 vidas o menos se prende fuego el piso, como en el nivel 1. */
+.app.a89 .pside:has(.hp.poca)::after{content:"";position:absolute;inset:auto 9px 9px;height:51px;z-index:-1;background:url(../temas/arcade/fuego.png) 0 0/450px 153px repeat-x;animation:a89fuego .45s steps(3) infinite}
+@keyframes a89fuego{to{background-position-y:-153px}}
+.app.a89 .kot{font:400 64px/1 var(--hud);color:#ff3b4e;-webkit-text-stroke:0;text-shadow:3px 3px 0 #000,-2px -2px 0 #000}
+.app.a89 .pside .pips i{border-color:#8d99e6}
+/* "VS": la ciudad contra el pasillo. */
+.app.a89 .vsbg{opacity:1;background:#fff;image-rendering:pixelated}
+.app.a89 .vsbg::before,.app.a89 .vsbg::after{content:"";position:absolute;inset:0}
+.app.a89 .vsbg::before{background:url(../temas/arcade/noche.png) 30% 0/auto 62% repeat-x #00006b;clip-path:polygon(0 0,100% 0,100% 41.4%,0 58%)}
+.app.a89 .vsbg::after{background:url(../temas/arcade/pasillo.png) 42% 100%/auto 62% repeat-x #cecb9c;clip-path:polygon(0 58.8%,100% 42.2%,100% 100%,0 100%)}
+.app.a89 .ctl{background:#000;border-block:2px solid #fff;box-shadow:none;padding:6px}
+.app.a89 .tool{background:var(--panel,#0b0b3c);border:2px solid #5a6bd0;border-radius:0;box-shadow:none}
+.app.a89[data-mode=light] .tool{background:#0b0b3c}
+.app.a89 .tool small{font:400 16px/.8 var(--hud);color:#fff}
+.app.a89 .tool.ok{background:var(--a2);border-color:#000}.app.a89 .tool.ok b{font:400 24px/.9 var(--hud)}.app.a89 .tool.ok small{color:#000}
+.app.a89 .led{background:#000;border:2px solid #5a6bd0;border-radius:0;box-shadow:none}
+.app.a89 .led small{font:400 16px/1 var(--hud);color:var(--verde)}
+.app.a89 .led b{font:400 32px/.9 var(--hud);color:#fff;text-shadow:none;letter-spacing:0}
+.app.a89 .led.warn b{color:#ff5a6e}
+.app.a89 .syncrow{background:#000;border-bottom:2px solid #fff}
+.app.a89 .syncrow :is(.dot,.libro){font:400 16px/1 var(--hud)}
+.app.a89 .syncrow .libro{background:none;border:0;box-shadow:none;color:#fff}
+@media (max-height:700px){
+  .app.a89 .pside{padding:8px 12px;gap:2px}.app.a89 .pside::before{inset:2px}
+  .app.a89 .pside .who svg,.app.a89 .pside .who .av img{width:22px;height:22px}.app.a89 .pside .who .gm,.app.a89 .pside .who .sale{min-height:22px;padding:0 4px}
+  .app.a89 .pside .hp{height:12px}.app.a89 .pside .n{font-size:64px;line-height:.86;text-shadow:4px 4px 0 #006b00}.app.a89 .pside:is(.opp,.top) .n{font-size:48px;text-shadow:3px 3px 0 #006b00}
+  .app.a89 .pside .lb{height:42px}.app.a89 .pside.opp .lb{height:36px;min-height:36px}.app.a89 .pside .pb{height:34px;min-height:34px}
+  .app.a89 .ctl{padding:3px 6px}
+}
+
+/* ---------- los globos de diálogo del juego: cartelitos y anuncios ---------- */
+.app.a89 .toast,.app.a89 .pideav.anuncio{background:#4a4abd;color:#ffef3b;border:2px solid #42e7ff;border-radius:8px;box-shadow:0 0 0 2px #000,4px 4px 0 2px #0008}
+.app.a89 .toast.bad{background:#a01030;border-color:#ffb3c0;color:#fff}
+.app.a89 .pideav.anuncio{--ink:#fff;--mute:#d5d8ff;--a3:#fff}
+.app.a89 .pideav.anuncio .anuncio-t b{color:#ffef3b}
+
+.app.a89 .mymatch .mmt{font:400 16px/1 var(--hud);color:var(--verde)}
+.app.a89 .mymatch .mmgo{font:400 24px/.95 var(--hud);border:2px solid #000;box-shadow:inset 0 -4px 0 #0004,inset 0 2px 0 #fff6}
+.app.a89 .mymatch .mmp b{font:400 32px/1 "Arcade 1989 Vidas",var(--hud);color:#77ce00;text-shadow:2px 2px 0 #006b00}
+.app.a89 .mymatch .mmv i{font:400 16px/1 var(--hud)}
+.app.a89 .tour-c h3{font:400 32px/1 var(--hud);color:#fff;text-shadow:2px 2px 0 var(--verde2)}
+.app.a89 .timer strong{font:400 32px/1 var(--hud)}
+
+/* ---------- la portada: "press start" ---------- */
+.app.a89 .start.attract{background:#0084d6;border:solid;border-width:6px 6px 5px;border-image:var(--caja);background-clip:padding-box;box-shadow:none}
+.app.a89 .attract .marq{font:400 24px/1 var(--hud);color:#fff;background:#d8123a;clip-path:polygon(0 0,100% 0,calc(100% - 14px) 100%,14px 100%)}
+.app.a89 .attract .marq i{color:var(--a2)}
+.app.a89 .attract .ready{color:#78e01e;-webkit-text-stroke:7px #06240a;text-shadow:0 4px 0 #06240a}
+.app.a89 .attract .cta{font:400 24px/1 var(--hud);background:#000;color:#fff;border:0;box-shadow:none}
+.app.a89 .attract .credit{font:400 16px/1 var(--hud);color:#fff}
+.app.a89 .ready{font-size:30px;color:#78e01e;-webkit-text-stroke:6px #06240a;text-shadow:0 3px 0 #06240a}
+.app.a89 .hiscore{background:#000 padding-box}
+.app.a89 .hiscore p{font:400 16px/1.2 var(--hud);color:#a9b4ee}
+.app.a89 .hiscore .hh{font-size:24px;color:var(--verde)}.app.a89 .hiscore .hh a{color:#5ad6ff;font-size:16px;align-self:center}
+.app.a89 .dwhen{font:400 32px/1 var(--hud);letter-spacing:0;color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
+@media (prefers-reduced-motion:reduce){.app.a89 .pside::after{animation:none}}

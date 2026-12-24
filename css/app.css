@@ -958,6 +958,7 @@ a.mybal::after{margin-left:0}
 .fondos .fo .sky{display:block;position:absolute;inset:0}
 .fondos .fo .sky svg{width:100%;height:100%}
 .fondos .fo small{position:absolute;left:4px;bottom:4px;background:var(--c-ol);color:var(--c-cream);padding:1px 4px;font-size:11px}
+.fondos .fo.on small{color:var(--c-cream)!important} /* salía negro sobre negro */
 .fondos .fx{position:absolute;top:2px;right:2px;width:24px;height:24px;padding:0;background:var(--c-ol);color:var(--c-hi);border:0;font-size:12px;line-height:24px}
 .avimgs{grid-template-columns:repeat(auto-fill,minmax(66px,1fr))}
 .avimgs .fo{height:auto;aspect-ratio:1}
@@ -1297,27 +1298,8 @@ button.pl:disabled{cursor:default}
 .timg b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .app:has(.probando) .body{padding-bottom:64px}
 
-/* ---------- Arcade claro: que se lea ----------
-   Pared clarita y casi sin líneas, sin rayado encima de las letras, y colores de letra más oscuros que los de los botones.
-   Lo que va sobre un panel oscuro (barra de abajo, tu partida, PUSH START) usa la letra del modo oscuro.
-   Se mide con la foto de la pantalla (fondo incluido): el mínimo es 4,5. */
-.app[data-skin=arcade][data-mode=light]:not([data-tema]){--bg:#fff6df;--panel:#fffdf6;--mute:#53415f;--brick:#fdf0d2;--mortar:#f6e4bd;--a1t:#b5170e;--a2t:#6b4300;--a3t:#005a7a;--okt:#1b661a}
-.app[data-skin=arcade][data-mode=light]:not([data-tema])::after{background:none}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.lbl,.link,.mtag,.more>summary,.mid span,.how a,.mute a){color:var(--a3t)}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.timer strong,.win,.neg,.mybal.neg,.err,.st .kick,.st-unavailable,.mid2 .clock){color:var(--a1t)}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.st-available,.mybal.pos){color:var(--okt)}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) .imready{color:var(--okt);text-shadow:none;animation:none}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.tour-c h3,.ddcuenta b){color:var(--a2t);text-shadow:none}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) .ddj.yo b{color:var(--a3t)}
 /* "Veneno 3/10" salía blanco sobre blanco (en los tres diseños claros). */
 .app[data-mode=light]:not([data-tema]) .pz .pl{color:var(--ink)}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.sec,.ready:not(.attract *),.sel-t){color:var(--ink);-webkit-text-stroke:0;text-shadow:2px 2px 0 #ffc933}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) .plps{color:var(--a2t);text-shadow:none;animation-name:pstitila}
-@keyframes pstitila{50%{color:var(--ink)}}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) .pl:nth-child(even) .plps{color:var(--a3t)}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) .plup{color:#fff}
-.app[data-skin=arcade][data-mode=light]:not([data-tema]) :is(.tabs,.mymatch,.attract,.hiscore){--ink:#fff6e0;--mute:#c3b7d6;--a1t:#ff8a7f;--a2t:#ffd23f;--a3:#41e0ff;--a3t:#41e0ff;--okt:#7ee07a}
 
 /* ---------- Avatares del tema Street Fighter (js/avatares-sf2.js) ---------- */
 .avsf{display:block;width:100%;height:100%;object-fit:cover}

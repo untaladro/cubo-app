@@ -140,7 +140,7 @@ function derive(D, userId) {
   const owed = new Map();
   for (const c of [...closed, ...cancelled]) {
     const ex = (D.expenses || []).filter(x => x.cubo_id === c.id); if (!ex.length) continue;
-    const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), playersOf(c.id), 10);
+    const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), L.quienesPagan(playersOf(c.id), c.honor), 10);
     if (r.transfers.length) owed.set(c.id, r);
   }
   // Deudas viejas en una sola lista (la más vieja primero) y cuánto arrastra cada uno.
@@ -1129,7 +1129,8 @@ function Gastos({ S, c, players: pl }) {
   // Entran en "entre todos" los anotados y también quien jugó algún draft aunque después se haya bajado.
   const base = [...new Set([...(pl || S.players), ...S.drafts.filter(d => d.cubo_id === c.id).flatMap(d => d.seats || [])])];
   const players = base.length ? base : [me];
-  const { balance, transfers } = L.settle(ex, st, players, 10);
+  const pagan = L.quienesPagan(players, c.honor), gratis = players.filter(id => !pagan.includes(id)); // en un cucumple, quien cumple no paga
+  const { balance, transfers } = L.settle(ex, st, pagan, 10);
   const total = ex.reduce((t, e) => t + Number(e.amount), 0);
   const [concept, setConcept] = useState(''), [amount, setAmount] = useState(''), [payer, setPayer] = useState(me);
   const [pick, setPick] = useState(null); // null = todos
@@ -1146,24 +1147,24 @@ function Gastos({ S, c, players: pl }) {
   });
   const [payQ, setPayQ] = useState(null);
   const pay = run(async t => { await api.insert('settlements', { cubo_id: c.id, from_id: t.from, to_id: t.to, amount: t.amount }); setPayQ(null); play('ding'); toast(`Anotado: ${S.name(t.from)} le pasó ${money(t.amount)} a ${S.name(t.to)}`); });
-  const bd = L.breakdown(ex, st, players);
+  const bd = L.breakdown(ex, st, pagan), afuera = bd.outsiders.filter(id => !gratis.includes(id));
   const allAll = ex.every(e => !e.split?.length);
   const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Alias copiado: ' + t), () => toast(t));
   const mine = balance.get(me) || 0, boss = bossOf(S, c);
   return html`<section class="dsec" aria-labelledby="gastos-h">
     <h3 class="sec" id="gastos-h"><${Icon} k="money" /> Gastos ${ex.length > 0 && html`<span class="mute">· ${money(total)} en total</span>`}</h3>
-    ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 4 ? 'pos' : mine < -4 ? 'neg' : '')}>${mine > 4 ? `Te deben ${money(mine)}` : mine < -4 ? `Debés ${money(-mine)}` : 'Estás al día'}</div>`}
+    ${ex.length > 0 && html`<div class=${'mybal ' + (mine > 4 ? 'pos' : mine < -4 ? 'neg' : '')}>${mine > 4 ? `Te deben ${money(mine)}` : mine < -4 ? `Debés ${money(-mine)}` : gratis.includes(me) ? '🎂 Es tu cucumple: no pagás' : 'Estás al día'}</div>`}
     ${transfers.length > 0 && html`<div class="xfers">${transfers.map(t => { const to = S.mem.get(t.to);
       return html`<div class=${'xf ' + (t.from === me ? 'me' : '')}><span class="xw"><${Av} m=${S.mem.get(t.from)} /><b>${S.name(t.from)}</b><i>→</i><${Av} m=${to} /><b>${S.name(t.to)}</b></span><span class="xa">${money(t.amount)}</span>
         <button class="xpay" onClick=${() => setPayQ(payQ === t.from + t.to ? null : t.from + t.to)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
         ${payQ === t.from + t.to && html`<span class="rmq payq">¿${t.from === me ? 'Ya le pasaste' : `${S.name(t.from)} ya le pasó`} ${money(t.amount)}? <button class="link" onClick=${() => pay(t)}>Sí, pagado</button> <button class="link" onClick=${() => setPayQ(null)}>No</button></span>`}
         ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>`}
     ${ex.length > 0 && html`<details class="more how"><summary>¿Cómo se calcula?</summary>
-      <p>${allAll ? html`Total ${money(total)} entre los ${players.length} anotados: <b>${money(total / players.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también. Los montos se redondean a $10.</p>
-      ${bd.outsiders.length > 0 && html`<p class="warn">${bd.outsiders.map(id => S.name(id)).join(', ')} pagó pero no está anotado: no entra en la división y se le devuelve todo. Si viene, anotalo.</p>`}
+      <p>${allAll ? html`Total ${money(total)} entre ${gratis.length ? `los ${pagan.length} que pagan` : `los ${players.length} anotados`}: <b>${money(total / pagan.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también. Los montos se redondean a $10.</p>
+      ${afuera.length > 0 && html`<p class="warn">${afuera.map(id => S.name(id)).join(', ')} pagó pero no está anotado: no entra en la división y se le devuelve todo. Si viene, anotalo.</p>`}
       <ul class="bd">${bd.rows.map(r => html`<li class=${r.id === me ? 'me' : ''}><span class="bdn"><b>${S.name(r.id)}</b><span class=${r.net > 4 ? 'pos' : r.net < -4 ? 'neg' : ''}>${Math.abs(r.net) <= 4 ? 'al día' : (r.net > 0 ? 'le deben ' : 'debe ') + money(Math.abs(r.net))}</span></span>
         <small>pagó ${money(r.paid)} · le toca ${money(r.share)}${r.sent ? ' · ya pasó ' + money(r.sent) : ''}${r.received ? ' · ya recibió ' + money(r.received) : ''}</small></li>`)}</ul>
-      <p class="hint">"Entre todos" es entre los anotados de ahora: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>
+      <p class="hint">"Entre todos" es entre los anotados de ahora${gratis.length > 0 && `, menos ${nicksDe(S, gratis)}`}: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>
     </details>`}
     ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
     ${(() => { const who = players.filter(id => (S.carry.get(id) || 0) > 4 && c.status !== 'closed' && c.status !== 'cancelled');
@@ -1172,7 +1173,8 @@ function Gastos({ S, c, players: pl }) {
         <div class="row2"><input aria-label="Concepto" placeholder="Concepto (ej: carne)" maxlength="60" value=${concept} onInput=${e => setConcept(e.target.value)} /><input aria-label="Monto" inputmode="decimal" placeholder="$ monto" value=${amount} onInput=${e => setAmount(e.target.value)} /></div>
         <label class="lbl" for="gp">Pagó</label><${Desplegable} id="gp" label="Pagó" value=${payer} onChange=${setPayer} options=${people.map(id => ({ v: id, l: id === me ? 'Yo (' + S.name(id) + ')' : S.name(id), av: S.mem.get(id) }))} />
         <p class="lbl">Se divide entre</p>
-        <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${players.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...players])}><b>Algunos</b></button></div>
+        ${gratis.length > 0 && html`<p class="hint">🎂 ${nicksDe(S, gratis)} no ${gratis.length > 1 ? 'pagan' : 'paga'}: es su cucumple.</p>`}
+        <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${pagan.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...pagan])}><b>Algunos</b></button></div>
         ${pick && html`<div class="chips">${players.map(id => html`<button type="button" aria-pressed=${pick.includes(id)} onClick=${() => setPick(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id])}>${S.name(id)}</button>`)}</div>`}
         <div class="row2"><button class="btn" type="submit">Cargar gasto</button>${ex.length > 0 && html`<button type="button" class="btn ghost" onClick=${() => setOpen(false)}>Cancelar</button>`}</div>
       </form>` : html`<button class="btn ghost" onClick=${() => setOpen(true)}>+ Cargar gasto</button>`}

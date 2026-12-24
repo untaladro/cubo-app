@@ -332,6 +332,9 @@ export function settle(expenses, settlements, players, unit = 0) {
   return { balance: b2, transfers: tr };
 }
 
+// En un cucumple, quien cumple no paga: "entre todos" es entre los demás. Si pagó algo, se le devuelve entero.
+export const quienesPagan = (players, honor) => { const p = players.filter(id => !(honor || []).includes(id)); return p.length ? p : players; };
+
 // Lista típica de asado según la cantidad de gente.
 export function asadoList(n) {
   const kg = Math.max(1, Math.round(n * 0.4 * 2) / 2);

@@ -23,7 +23,7 @@ export const claves = t => ['t', G[t.t] + 'p'];
 
 // Con quién arranca cada uno. Raka, que es el Admin, con el que manda en el Santuario.
 const INICIAL = { Taladro: 'milo', Teta: 'kardia', Manu: 'shura', FKG: 'camus', Luggah: 'afrodita', Roli: 'albafica', Julito: 'afroditaespectro', Breas: 'mu', Pedi: 'shion', Chori: 'kikiaries', Mardia: 'aldebaran', Turro: 'saga', Goma: 'kanon', Chino: 'aioria', Porteria: 'shaka', Gugu: 'shunvirgo', Shimmy: 'mascara',
-  Raka: 'patriarca', Ash: 'seiya', LR: 'shiryu', Maxi: 'ikki', Porter: 'hyoga', Bachi: 'shun', Javi: 'poseidon', Veiker: 'radamanthys' };
+  Raka: 'patriarca', Ash: 'seiya', LR: 'shionlc', Maxi: 'ikki', Porter: 'hyoga', Bachi: 'shun', Javi: 'poseidon', Veiker: 'dohko' };
 const azar = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return n => { h = Math.imul(h ^ (h >>> 15), 2246822519) ^ 0x9e3779b9; return (h >>> 0) % n; }; };
 const con = ([g, x]) => ({ ...Object.fromEntries(K.map(k => [k, 0])), t: G.indexOf(g), [g + 'p']: U[g].indexOf(x) });
 const inicial = m => { const nick = m?.nick || '?'; return con(TODOS.find(q => q[1] === INICIAL[nick]) || TODOS[azar(nick)(TODOS.length)]); };

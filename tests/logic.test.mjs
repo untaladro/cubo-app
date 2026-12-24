@@ -215,5 +215,9 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   assert.deepEqual(L.paraFestejar(gente, [cubo()], ['2027-01-09']), ['b'], 'el que ya tuvo su cucumple no se repite');
   for (const x of [{ status: 'cancelled' }, { is_test: true }, { day: '2026-01-10' }]) assert.deepEqual(L.paraFestejar(gente, [cubo(x)], ['2027-01-09']), ['a', 'b'], 'cancelado, de prueba o del año pasado no cuenta');
   assert.equal(L.enLista(['A']), 'A'); assert.equal(L.enLista(['A', 'B', 'C']), 'A, B y C');
+  // Quien cumple no paga; si puso plata, se le devuelve entera. Un gasto "entre algunos" manda.
+  const t = ['a', 'b', 'd'], p = L.quienesPagan(t, ['a']); assert.deepEqual(p, ['b', 'd']); assert.deepEqual(L.quienesPagan(t, t), t); assert.deepEqual(L.quienesPagan(t), t);
+  const s = L.settle([{ payer_id: 'a', amount: 1000 }, { payer_id: 'b', amount: 3000 }], [], p, 10).balance; assert.deepEqual([s.get('a'), s.get('b'), s.get('d')], [1000, 1000, -2000]);
+  assert.equal(L.settle([{ payer_id: 'b', amount: 600, split: ['a', 'b'] }], [], p, 10).balance.get('a'), -300);
   console.log('cumpleaños ok');
 }

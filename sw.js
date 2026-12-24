@@ -122,8 +122,14 @@ self.addEventListener('push', e => {
   e.waitUntil(self.registration.showNotification(d.title || 'Cubo', {
     body: d.body || '', tag: d.tag || undefined, renotify: !!d.tag, data: { url: d.url || '' },
     icon: 'icons/icon-192.png?v=caja', badge: 'icons/badge-96.png',
-  }));
+  }).then(() => globito().catch(() => {})));
 });
+// El globito del ícono: cuántos avisos hay sin ver (iPhone y compu; en Android el puntito lo pone el sistema). Con la app a la vista no va.
+// Lo borra la app al abrirse (avisosVistos, en js/app.js).
+async function globito() {
+  if (!navigator.setAppBadge || (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).some(w => w.visibilityState === 'visible')) return;
+  await navigator.setAppBadge((await self.registration.getNotifications()).length || 1);
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   const target = new URL('./' + (e.notification.data && e.notification.data.url || ''), self.registration.scope).href;

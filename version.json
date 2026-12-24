@@ -1,12 +1,12 @@
 {
- "version": "0.26.0",
- "trae": "cumpleaños y cucumple",
+ "version": "0.26.1",
+ "trae": "globito en el ícono con los avisos sin ver",
  "archivos": {
   "index.html": "bf94b435f7ee",
   "manifest.webmanifest": "ed18aec17a33",
   "css/app.css": "2ba6f8618597",
   "css/arcade.css": "70b728ddc9d7",
-  "js/app.js": "785703f3f29c",
+  "js/app.js": "a7f93350a504",
   "js/avatares-cz.js": "dc3ae9793804",
   "js/avatares-d2.js": "d2fbfcd89b5e",
   "js/avatares-dbz.js": "45bb7bae0f25",

@@ -60,7 +60,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.26.0';
+const VERSION = '0.26.1';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -2452,6 +2452,14 @@ async function activarAvisos() {
   await api.rpc('push_sub', { p_endpoint: x.endpoint, p_p256dh: x.keys.p256dh, p_auth: x.keys.auth, p_ua: navigator.userAgent });
   return x.endpoint;
 }
+
+// Al abrir la app o volver a ella, los avisos ya están vistos: se van el globito del ícono y los que quedaron en el celu.
+async function avisosVistos() {
+  if (document.visibilityState !== 'visible') return;
+  try { await navigator.clearAppBadge?.(); } catch {}
+  try { for (const n of await (await navigator.serviceWorker?.getRegistration())?.getNotifications?.() || []) n.close(); } catch {}
+}
+document.addEventListener('visibilitychange', avisosVistos); avisosVistos();
 
 // Los avisos vienen activados para todos: lo único que falta es el permiso, y ese lo da cada uno en su celu.
 // Si ya lo dio, se prenden solos; si no, el cartel vuelve cada vez que abre la app. Quien no los quiere los apaga en Ajustes.

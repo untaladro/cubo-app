@@ -449,3 +449,20 @@ export function league(matches) {
     .sort((a, b) => b.safe - a.safe || b.r - a.r);
   return { rows, vs: (a, b) => [h2h.get(a + '|' + b) || 0, h2h.get(b + '|' + a) || 0] };
 }
+
+// ---------- cumpleaños ----------
+// Se guardan solo día y mes. El 29/2, en los años que no lo tienen, se festeja el 28 (igual que cumple_en en la base).
+const aMs = s => Date.parse(s + 'T00:00Z'), aDia = t => new Date(t).toISOString().slice(0, 10);
+export const cumpleEn = (c, anio) => aDia(Date.UTC(anio, c.mes - 1, Math.min(c.dia, new Date(Date.UTC(anio, c.mes, 0)).getUTCDate())));
+export const diasEntre = (a, b) => Math.round((aMs(b) - aMs(a)) / 864e5);
+// El próximo de cada uno (el de hoy cuenta), del más cercano al más lejano.
+export const proximosCumples = (cumples, hoy) => cumples.map(c => { const dia = [0, 1].map(k => cumpleEn(c, +hoy.slice(0, 4) + k)).find(d => d >= hoy); return { id: c.member_id, dia, falta: diasEntre(hoy, dia) }; }).sort((a, b) => a.falta - b.falta);
+// El que cae más cerca de un día, antes o después.
+export const cumpleCerca = (c, dia) => [-1, 0, 1].map(k => cumpleEn(c, +dia.slice(0, 4) + k)).sort((a, b) => Math.abs(diasEntre(a, dia)) - Math.abs(diasEntre(b, dia)))[0];
+// ¿Ya tiene cucumple? Un cubo en su honor (sin contar los de prueba) a menos de dos meses de su cumpleaños.
+export const conCucumple = (cubos, id, cumple) => cubos.some(c => (c.honor || []).includes(id) && !c.is_test && c.status !== 'cancelled' && Math.abs(diasEntre(cumple, c.day || (c.created_at || '').slice(0, 10))) <= 60);
+// Los que cumplen a menos de "cerca" días de alguna de esas fechas y todavía no tienen su cucumple.
+export const paraFestejar = (cumples, cubos, dias, cerca = 10) => cumples.filter(c => dias.some(d => { const x = cumpleCerca(c, d); return Math.abs(diasEntre(x, d)) <= cerca && !conCucumple(cubos, c.member_id, x); })).map(c => c.member_id);
+// El primer sábado desde ese día: festejar antes trae mala suerte.
+export const sabadoDesde = dia => aDia(aMs(dia) + (6 - new Date(aMs(dia)).getUTCDay()) * 864e5);
+export const enLista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1];

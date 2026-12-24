@@ -368,3 +368,24 @@ set role authenticated; select as_user(5); insert into anuncios (texto) values (
 with a as (update anuncios set texto = 'pisado' returning 1) select count(*) as cambiados from a; with a as (delete from anuncios returning 1) select count(*) as borrados from a;
 select texto as lee_chori from anuncios; reset role; set role anon; select count(*) as sin_entrar from anuncios; reset role;
 set role authenticated; select as_user(4); with a as (delete from anuncios returning 1) select count(*) as borra_el_admin from a; reset role;
+\echo '87) Cumpleaños: Chori carga el suyo pero no el de otro; Taladro (mod) carga el de Raka; 31/2 no existe; un pendiente no los ve'
+set role authenticated; select as_user(5); insert into cumples (dia, mes) values (1, 1); insert into cumples (member_id, dia, mes) select id, 2, 2 from members where nick = 'Raka';
+insert into cumples (dia, mes) values (3, 3) on conflict (member_id) do update set dia = 3, mes = 3; update cumples set dia = 31, mes = 2; select dia, mes from cumples;
+select as_user(1); insert into cumples (member_id, dia, mes) select id, 29, 2 from members where nick = 'Raka'; select count(*) as cargados from cumples;
+select as_user(5); with a as (update cumples set dia = 9 where member_id <> me() returning 1) select count(*) as pisa_a_otro from a; with a as (delete from cumples where member_id <> me() returning 1) select count(*) as borra_a_otro from a;
+select as_user(1); update members set status = 'pending' where nick = 'Chori'; select as_user(5); select count(*) as ve_el_pendiente from cumples;
+select as_user(1); update members set status = 'active' where nick = 'Chori'; set role anon; select count(*) as sin_entrar from cumples; reset role;
+select cumple_en(29, 2, 2027) as sin_29, cumple_en(29, 2, 2028) as con_29;
+\echo '88) Avisos de cumpleaños: hoy cumple Chori; le llega distinto que a los demás'
+create or replace function hoy_ar() returns date language sql as $$ select (now() at time zone 'America/Argentina/Buenos_Aires')::date $$;
+insert into push_subs (endpoint, member_id, p256dh, auth) select 'cu-' || nick, id, 'x', 'x' from members where status = 'active' on conflict do nothing;
+delete from cumples; delete from avisos; insert into cumples (member_id, dia, mes) select id, extract(day from hoy_ar()), extract(month from hoy_ar()) from members where nick = 'Chori';
+select avisos_cumples(); select (select count(*) from avisos where title = '🎂 ¡Feliz cumple!') as a_chori, count(*) > 0 as a_los_demas, bool_and(nick_de(member_id) <> 'Chori') as no_a_el from avisos where title = '🎂 Hoy cumple Chori';
+\echo '89) Los lunes, quién cumple la semana que viene; si ya tiene cucumple, no'
+delete from avisos; delete from cumples; insert into cumples (member_id, dia, mes) select id, extract(day from f), extract(month from f) from members, lateral (select hoy_ar() + case nick when 'Chori' then 7 else 9 end as f) x where nick in ('Chori', 'Raka');
+create function lunes() returns text language plpgsql as $$ begin delete from avisos; execute replace(pg_get_functiondef('avisos_cumples()'::regprocedure), 'extract(isodow from hoy) = 1', 'true'); perform avisos_cumples(); return (select max(body) from avisos where title = '🎂 ¿Armamos el cucumple?'); end $$;
+select lunes() = 'La semana que viene cumplen Chori (' || dia_txt(hoy_ar() + 7) || '), Raka (' || dia_txt(hoy_ar() + 9) || ')' as los_dos;
+select count(*) as a_ellos from avisos where nick_de(member_id) in ('Chori', 'Raka');
+select as_user(1); update cubos set status = 'cancelled' where status in ('open', 'confirmed', 'playing'); delete from avisos; set role authenticated;
+insert into cubos (title, honor) select 'cucu', array(select id from members where nick in ('Chori', 'Raka') order by nick); reset role;
+select distinct title, body from avisos where kind = 'cubo'; select lunes() is null as ya_tienen; select nicks_de('{}') is null as nadie;

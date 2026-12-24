@@ -29,16 +29,16 @@ export async function login(nick, pin) {
 export const logout = () => sb.auth.signOut({ scope: 'local' });
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios', 'cumples'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios', 'cumples']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
   const out = {};
   res.forEach((r, i) => { if (r.error && !OPTIONAL.has(TABLES[i])) throw r.error; out[TABLES[i]] = r.data || []; });
-  // Sin las migraciones de fotos la app sigue andando como antes (null = no disponible).
-  for (const t of ['cubo_photos', 'mazos']) if (res[TABLES.indexOf(t)].error) out[t] = null;
+  // Sin las migraciones de fotos o cumpleaños la app sigue andando como antes (null = no disponible).
+  for (const t of ['cubo_photos', 'mazos', 'cumples']) if (res[TABLES.indexOf(t)].error) out[t] = null;
   return out;
 }
 
@@ -69,7 +69,7 @@ export async function loadTable(t) {
 export function subscribe(onChange, onStatus = () => {}, onListo = () => {}) {
   const ch = sb.channel('db');
   ch.on('system', {}, p => { if (p?.extension === 'postgres_changes' && p.status === 'ok') onListo(); });
-  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs', 'mazos', 'anuncios'].includes(t)))
+  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs', 'mazos', 'anuncios', 'cumples'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
   ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));

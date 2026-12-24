@@ -1346,3 +1346,9 @@ button.pl:disabled{cursor:default}
 .tool.ok small{letter-spacing:-.3px}
 /* Celus bajos: todo más junto, así entra también con la franja de turnos extra */
 @media (max-height:700px){.pside{gap:3px;padding:4px 10px}.pside .hp{height:8px}.lb{height:46px}.pside.opp .lb{height:40px}.pside .pb{min-height:36px;height:36px}.pside .vidas{line-height:1;min-height:1em}.extra{padding:4px 8px}.life2 .tool{min-height:44px}.clk{flex-direction:row;gap:8px;min-width:0;padding:1px 10px}.clk span{font-size:20px}}
+/* Cumpleaños y cucumple */
+.pltorta{position:absolute;z-index:3;right:4px;bottom:5px;font:22px/1 sans-serif;filter:drop-shadow(0 1px 1px #000);pointer-events:none}
+.hero.cumple>div:last-child{min-width:0;flex:1}.hero.cumple .btn{margin-top:8px}
+.cu-av{display:flex;flex:none}.cu-av .av+.av{margin-left:-22px}
+.wavs{display:flex;justify-content:center;flex:none}.wavs.varios{zoom:.62;gap:18px}
+.cufecha{grid-template-columns:1fr 1.6fr}

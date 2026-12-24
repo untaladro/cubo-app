@@ -42,6 +42,7 @@ node tests/magic.cjs /tmp/magic     # tema Magic 93/94: criaturas y marcos
 node tests/pokemon.cjs /tmp/pokemon # tema Pokémon Rojo/Azul: los 151 y la partida como combate
 node tests/diablo.cjs /tmp/diablo  # tema Diablo II: los 83 personajes animados y la vida en la esfera
 node tests/zodiaco.cjs /tmp/zodiaco  # tema Caballeros del Zodíaco: los 123 personajes, sus casas y la vida en el reloj de fuego
+node tests/cumples.cjs /tmp/cumples    # cumpleaños y cucumple (SKIN=starcraft MODO=light)
 node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)

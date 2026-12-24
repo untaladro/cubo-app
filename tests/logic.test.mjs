@@ -202,3 +202,18 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   assert.deepEqual(recorrido([18, 15], 15), [20, 18, 15]); assert.deepEqual(recorrido([18], 14), [20, 18, 14]); assert.deepEqual(recorrido(null, 20), [20]);
   console.log('fin de ronda ok');
 }
+
+// Cumpleaños y cucumple
+{
+  const L = await import('../js/logic.js'), c = (member_id, dia, mes) => ({ member_id, dia, mes });
+  assert.equal(L.cumpleEn(c('x', 29, 2), 2027), '2027-02-28'); assert.equal(L.cumpleEn(c('x', 29, 2), 2028), '2028-02-29'); assert.equal(L.cumpleEn(c('x', 31, 12), 2026), '2026-12-31');
+  assert.deepEqual(L.proximosCumples([c('a', 3, 1), c('b', 30, 12), c('c', 29, 12)], '2026-12-30').map(x => [x.id, x.dia, x.falta]), [['b', '2026-12-30', 0], ['a', '2027-01-03', 4], ['c', '2027-12-29', 364]]);
+  assert.equal(L.cumpleCerca(c('a', 3, 1), '2026-12-28'), '2027-01-03'); assert.equal(L.cumpleCerca(c('b', 30, 12), '2027-01-02'), '2026-12-30');
+  assert.equal(L.sabadoDesde('2027-01-03'), '2027-01-09'); assert.equal(L.sabadoDesde('2027-01-09'), '2027-01-09');
+  const gente = [c('a', 3, 1), c('b', 30, 12), c('d', 10, 6)], cubo = x => ({ honor: ['a'], status: 'closed', day: '2027-01-09', ...x });
+  assert.deepEqual(L.paraFestejar(gente, [], ['2027-01-09']), ['a', 'b']); assert.deepEqual(L.paraFestejar(gente, [], ['2027-01-20', '2027-06-12']), ['d']);
+  assert.deepEqual(L.paraFestejar(gente, [cubo()], ['2027-01-09']), ['b'], 'el que ya tuvo su cucumple no se repite');
+  for (const x of [{ status: 'cancelled' }, { is_test: true }, { day: '2026-01-10' }]) assert.deepEqual(L.paraFestejar(gente, [cubo(x)], ['2027-01-09']), ['a', 'b'], 'cancelado, de prueba o del año pasado no cuenta');
+  assert.equal(L.enLista(['A']), 'A'); assert.equal(L.enLista(['A', 'B', 'C']), 'A, B y C');
+  console.log('cumpleaños ok');
+}

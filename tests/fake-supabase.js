@@ -12,7 +12,7 @@
       members: nicks.map(n => ({ id: uid(), user_id: null, nick: n, status: 'ghost', avatar_url: null, pay_alias: null, created_at: now() })),
       venues: [], seasons: [{ year: 2026, name: 'IRUCUP', prize: 'Llaverito' }, { year: 2025, name: 'IORIOCUP', prize: null }],
       cubos: [], cubo_dates: [], date_votes: [], cubo_venues: [], signups: [], drafts: [], matches: [],
-      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], mazos: [], anuncios: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
+      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], mazos: [], anuncios: [], cumples: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
     },
   };
   if (!load()) {
@@ -23,7 +23,7 @@
   const soy = () => { const m = window.__yo && db.t.members.find(x => x.nick === window.__yo); if (m?.user_id) db.session = { ...db.session, user: { ...db.session?.user, id: m.user_id } }; };
   soy();
   const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'], mazos: ['cubo_id', 'n', 'member_id'] };
+  const keys = { aviso_prefs: ['member_id'], cumples: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'], mazos: ['cubo_id', 'n', 'member_id'] };
   // Cortes de señal que sobreviven a recargar: localStorage 'fake-corte' = 'no' (el servidor no contesta y la sesión
   // no se puede renovar) o un número (tarda esos milisegundos en contestar).
   const corte = () => localStorage.getItem('fake-corte');
@@ -45,8 +45,8 @@
     const d = { ...r };
     if (!keys[t] && !d.id) d.id = uid();
     if (['cubos', 'signups', 'drafts', 'matches', 'venues', 'members'].includes(t) && !d.created_at) d.created_at = now();
-    if (t === 'cubos') Object.assign(d, { format: d.format || 'elim', is_test: !!d.is_test, status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId() });
-    if (['signups', 'date_votes'].includes(t) && !d.member_id) d.member_id = meId();
+    if (t === 'cubos') Object.assign(d, { format: d.format || 'elim', is_test: !!d.is_test, status: d.status || 'open', clock_mode: d.clock_mode || 'round', clock_minutes: d.clock_minutes || 40, created_by: d.created_by || meId(), honor: d.honor || [] });
+    if (['signups', 'date_votes', 'cumples'].includes(t) && !d.member_id) d.member_id = meId();
     if (t === 'cubo_venues') Object.assign(d, { state: d.state || 'proposed', proposed_by: d.proposed_by || meId() });
     if (t === 'cubo_dates') d.proposed_by = d.proposed_by || meId();
     if (['shop_items', 'expenses', 'settlements'].includes(t)) Object.assign(d, { created_at: d.created_at || now(), created_by: d.created_by || meId(), ...(t === 'expenses' ? { payer_id: d.payer_id || meId() } : {}), ...(t === 'shop_items' ? { done: !!d.done } : {}) });

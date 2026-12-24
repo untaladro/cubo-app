@@ -13,12 +13,12 @@ import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, colorDe, e
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
 // Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
-const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita }) => {
+const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita, honor }) => {
   const T = onClick ? 'button' : 'div';
   return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + (!empty && colorDe(m) || PCOL[i % PCOL.length]) + ';' + (!empty && estiloDe(m) || '')} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}<small>UP</small></span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
-    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
+    <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${honor && html`<span class="pltorta" role="img" aria-label="Cumple años">🎂</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
   </${T}>`;
 };
 const Av = ({ m, cls = '' }) => html`<span class=${'av ' + cls} dangerouslySetInnerHTML=${{ __html: avatarHtml(m) }} />`;
@@ -47,7 +47,12 @@ const elegirTema = (S, t) => { try { if (S && t !== (S.settings.theme || 'arcade
 const temaDeTodos = t => api.upsert('settings', [{ key: 'theme', value: t }, { key: 'theme_at', value: Date.now() }]);
 const txt = k => TE.textoDe(temaIA, k);
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
-const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
+const KEYS = { aviso_prefs: ['member_id'], cumples: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
+// Cucumple: el cubo en honor a quien cumple años (cubos.honor).
+const honorDe = (S, c) => (c?.honor || []).filter(id => S.mem.has(id));
+const nicksDe = (S, ids) => L.enLista(ids.map(id => S.mem.get(id)?.nick || '?'));
+const nombreCubo = (S, c) => honorDe(S, c).length ? 'Cucumple de ' + nicksDe(S, honorDe(S, c)) : 'Cubo ' + (c.day ? fmtDay(c.day) : '');
+const diaCucumple = (S, c) => honorDe(S, c).length > 0 && c.day && fmtDay(c.day); // el título ya no dice el día: va abajo
 const COLLECTIONS = ['Cuoriginal', 'Cuchori', 'Cubreas', 'MTGO Vintage Cube (prueba)', 'LSVCube (prueba)', "wtwlf123's Cube (prueba)", 'AlphaFrog Vintage Cube (prueba)', 'The Pauper Cube (prueba)'];
 const SCORES = [[2, 0], [2, 1], [1, 1], [1, 2], [0, 2]];
 let toastFn = () => {};
@@ -55,7 +60,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.25.0';
+const VERSION = '0.26.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -686,10 +691,11 @@ function NoCubo({ S }) {
   const [form, setForm] = useState(false);
   const last = S.closed[0], y = new Date().getFullYear();
   const top = L.cupRanking(cupRows(S, y)).filter(r => r.wins || r.finals).slice(0, 5);
-  if (form) return html`<${NewCubo} S=${S} onDone=${() => setForm(false)} />`;
+  if (form) return html`<${NewCubo} S=${S} para=${form.para} dia=${form.dia} onDone=${() => setForm(false)} />`;
   return html`<${Bar} title=${feliz(S)} sub="No hay nada programado" S=${S} />
     <div class="body">
       <${PendNote} S=${S} /><${Instalar} home />
+      <${CumpleCerca} S=${S} onArmar=${(para, dia) => { setForm({ para, dia }); play('coin'); }} />
       ${last && html`<div class="hero"><${Av} m=${S.mem.get(last.winner_id)} cls="av56" /><div><p class="t">Último cubo · ${fmtDay(last.day)}</p><p>Ganó ${S.mem.get(last.winner_id)?.nick} · ${last.players} jugadores</p></div></div>`}
       <button class="start attract" onClick=${() => { setForm(true); play('coin'); }} aria-label="Push start: proponer cubo">
         <span class="marq" aria-hidden="true"><i>★</i> CUBO ${y} <i>★</i></span>
@@ -706,8 +712,64 @@ function NoCubo({ S }) {
     </div>`;
 }
 
-function NewCubo({ S, onDone }) {
-  const [dates, setDates] = useState([{ day: nextSat(), time: '16:00' }]);
+// ---------- cumpleaños ----------
+const cumplesDe = S => (S.cumples || []).filter(c => S.mem.has(c.member_id) && S.mem.get(c.member_id).status !== 'inactive');
+const cumplenHoy = S => L.proximosCumples(cumplesDe(S), today()).filter(x => !x.falta).map(x => x.id);
+// Los que cumplen en las próximas 3 semanas (o cumplieron hace una) y no tienen cucumple. Juntos, si caen en la misma semana.
+const porFestejar = S => {
+  const hoy = today(), l = cumplesDe(S).map(c => { const dia = L.cumpleCerca(c, hoy); return { id: c.member_id, dia, falta: L.diasEntre(hoy, dia) }; })
+    .filter(x => x.falta >= -7 && x.falta <= 21 && !L.conCucumple(S.cubos, x.id, x.dia)).sort((a, b) => Math.abs(a.falta) - Math.abs(b.falta));
+  return l.filter(x => Math.abs(x.falta - l[0].falta) <= 6).sort((a, b) => a.falta - b.falta);
+};
+// Arriba de todo: quién cumple hoy y, si no hay ningún cubo armándose, el próximo cucumple por armar.
+function CumpleCerca({ S, onArmar }) {
+  const hoy = cumplenHoy(S), yo = hoy.includes(S.me.id), l = onArmar ? porFestejar(S) : [], resto = l.filter(x => x.falta);
+  if (!hoy.length && !l.length) return null;
+  const caras = hoy.length ? hoy : l.map(x => x.id), verbo = resto.length > 1 ? ['cumplen', 'cumplieron'] : ['cumple', 'cumplió'];
+  const armar = () => { const dias = l.map(x => x.dia), ult = dias[dias.length - 1]; onArmar(l.map(x => x.id), L.sabadoDesde(ult > today() ? ult : today())); };
+  return html`<div class="hero cumple"><div class="cu-av">${caras.slice(0, 3).map(id => html`<${Av} m=${S.mem.get(id)} cls="av56" />`)}</div>
+    <div><p class="t">🎂 ${hoy.length ? `Hoy ${hoy.length > 1 ? 'cumplen' : 'cumple'} ${nicksDe(S, hoy)}` : `${verbo[resto.every(x => x.falta < 0) ? 1 : 0]} ${nicksDe(S, caras)}`.replace(/^./, x => x.toUpperCase())}</p>
+      <p>${hoy.length ? (yo ? '¡Feliz cumple de parte de todo el cubo!' : 'Mandale un saludo') : l.map(x => fmtDay(x.dia)).filter((x, i, a) => a.indexOf(x) === i).join(' y ')}</p>
+      ${l.length > 0 && html`<button class="btn small" onClick=${armar}>Armar ${l.length > 1 ? 'el' : 'su'} cucumple</button>`}</div></div>`;
+}
+// A quién se festeja: primero los que cumplen cerca de la fecha; "todos" deja sumar a cualquiera.
+function Honor({ S, value, onChange, dias, todos }) {
+  const ids = [...new Set([...value, ...L.paraFestejar(cumplesDe(S), S.cubos, dias)])].filter(id => S.mem.has(id));
+  const fecha = id => { const c = cumplesDe(S).find(x => x.member_id === id); return c && fmtDay(L.cumpleCerca(c, dias[0] || today())); };
+  const otros = todos ? S.members.filter(m => m.status !== 'inactive' && !ids.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick)) : [];
+  if (!ids.length && !otros.length) return null;
+  return html`<p class="lbl">🎂 Cucumple en honor a</p>
+    ${ids.length > 0 && html`<div class="seg3 temas">${ids.map(id => html`<button type="button" aria-pressed=${value.includes(id)} onClick=${() => onChange(value.includes(id) ? value.filter(x => x !== id) : [...value, id])}><b>${S.mem.get(id).nick}</b>${fecha(id) && html`<small>${fecha(id)}</small>`}</button>`)}</div>`}
+    ${otros.length > 0 && html`<${Desplegable} label="Sumar a alguien al cucumple" placeholder="Sumar a alguien…" value="" onChange=${id => onChange([...value, id])} options=${otros.map(m => ({ v: m.id, l: m.nick, av: m }))} />`}`;
+}
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+// Cargar un cumpleaños: el propio en Ajustes; el Admin y los mods, el de cualquiera en Gente.
+function CargarCumple({ S, id }) {
+  const c = (S.cumples || []).find(x => x.member_id === id), [v, setV] = useState({ dia: c?.dia || '', mes: c?.mes || '' });
+  useEffect(() => setV({ dia: c?.dia || '', mes: c?.mes || '' }), [id, c?.dia, c?.mes]);
+  const poner = run(async p => { const n = { ...v, ...p }; setV(n); if (!n.dia || !n.mes || (n.dia === c?.dia && n.mes === c?.mes)) return;
+    if (n.dia > new Date(2028, n.mes, 0).getDate()) throw new Error(`${MESES[n.mes - 1].replace(/^./, x => x.toUpperCase())} no tiene ${n.dia}`);
+    await api.upsert('cumples', { member_id: id, dia: n.dia, mes: n.mes }, 'member_id'); toast('Cumpleaños guardado'); play('up'); });
+  const quitar = run(async () => { await api.remove('cumples', { member_id: id }); toast('Cumpleaños borrado'); });
+  return html`<div class="row2 cufecha"><${Desplegable} label="Día" placeholder="Día" value=${v.dia} onChange=${x => poner({ dia: +x })} options=${Array.from({ length: 31 }, (_, i) => ({ v: i + 1, l: String(i + 1) }))} />
+      <${Desplegable} label="Mes" placeholder="Mes" value=${v.mes} onChange=${x => poner({ mes: +x })} options=${MESES.map((l, i) => ({ v: i + 1, l }))} /></div>
+    ${c && html`<button class="link small" onClick=${quitar}>Borrarlo</button>`}`;
+}
+function Cumples({ S, boss }) {
+  const [quien, setQuien] = useState(''), l = L.proximosCumples(cumplesDe(S), today());
+  if (!S.cumples || (!l.length && !boss)) return null;
+  const fila = x => html`<div class="st"><${Av} m=${S.mem.get(x.id)} /><span class="nm">${S.mem.get(x.id).nick}</span><span class="mute">${fmtDay(x.dia)}${x.falta < 31 ? ` · ${x.falta === 0 ? '🎂 hoy' : x.falta === 1 ? 'mañana' : `en ${x.falta} días`}` : ''}</span></div>`;
+  return html`<h3 class="sec">Cumpleaños</h3>
+    ${l.length > 0 && html`<div class="stand">${l.slice(0, 3).map(fila)}</div>`}
+    ${l.length > 3 && html`<details class="more"><summary>Ver los ${l.length}</summary><div class="stand">${l.slice(3).map(fila)}</div></details>`}
+    ${boss && html`<details class="more"><summary>Cargar o corregir uno</summary><div class="form"><${Desplegable} label="De quién" placeholder="¿De quién?" value=${quien} onChange=${setQuien} options=${S.members.filter(m => m.status !== 'inactive').sort((a, b) => a.nick.localeCompare(b.nick)).map(m => ({ v: m.id, l: m.nick, av: m }))} />
+      ${quien && html`<${CargarCumple} S=${S} id=${quien} />`}</div></details>`}`;
+}
+
+function NewCubo({ S, para, dia, onDone }) {
+  const [dates, setDates] = useState([{ day: dia || nextSat(), time: '16:00' }]);
+  const [elegidos, setElegidos] = useState(para || null); // sin tocar nada: los que cumplen cerca de la fecha
+  const dias = dates.map(d => d.day).filter(Boolean), honor = elegidos || L.paraFestejar(cumplesDe(S), S.cubos, dias);
   const [col, setCol] = useState(COLLECTIONS[0]);
   const [cm, setCm] = useState('round');
   const [min, setMin] = useState(40);
@@ -722,21 +784,22 @@ function NewCubo({ S, onDone }) {
     const past = ds.find(d => d.day < today()); if (past) throw new Error(`El ${fmtDay(past.day)} ya pasó`);
     const dup = ds.find((d, i) => ds.findIndex(x => x.day === d.day) !== i); if (dup) throw new Error(`Pusiste dos veces el ${fmtDay(dup.day)}: dejá una sola con su hora`);
     const one = ds.length === 1 ? ds[0] : null;
-    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, is_test: test, format: fmt });
+    const [cubo] = await api.insert('cubos', { start_time: one ? one.time || null : null, collection: col, clock_mode: cm, clock_minutes: +min, prize: prize || null, is_test: test, format: fmt, ...(honor.length ? { honor } : {}) });
     try {
       await api.insert('cubo_dates', ds.map(d => ({ cubo_id: cubo.id, day: d.day, start_time: d.time || null })));
       if (one) await api.update('cubos', { id: cubo.id }, { day: one.day });
       await api.insert('signups', { cubo_id: cubo.id });
     } catch (e) { await api.remove('cubos', { id: cubo.id }).catch(() => {}); throw e; }
-    play('full'); toast('Cubo propuesto. ¡A compartirlo en el grupo!'); onDone();
+    play('full'); toast(`${honor.length ? 'Cucumple' : 'Cubo'} propuesto. ¡A compartirlo en el grupo!`); onDone();
   });
-  return html`<${Bar} title="Nuevo cubo" sub="Proponé una o varias fechas con su horario" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
+  return html`<${Bar} title=${honor.length ? 'Nuevo cucumple' : 'Nuevo cubo'} sub="Proponé una o varias fechas con su horario" chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
     <form class="body form" onSubmit=${save}>
       <p class="lbl">Fechas posibles y hora de arranque</p>
       ${dates.map((d, i) => html`<div class="dtrow"><${Fh} t="date" min=${today()} aria-label=${'Fecha ' + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
         <${Fh} t="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
+      <${Honor} S=${S} value=${honor} onChange=${setElegidos} dias=${dias} />
       <label class="lbl" for="co">Colección</label><${Desplegable} id="co" label="Colección" value=${col} onChange=${setCol} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
       <p class="lbl">Formato de cada draft</p>
       <div class="seg2">${[['elim', 'Eliminación directa', 'El que pierde queda afuera'], ['suizo', 'Suizo', 'Todos juegan todas las rondas, por puntos']].map(([k, l, d]) =>
@@ -748,7 +811,7 @@ function NewCubo({ S, onDone }) {
       <input id="mi" type="number" min="5" max="120" value=${min} onInput=${e => setMin(e.target.value)} />
       <label class="lbl" for="pz">Premio en juego (opcional)</label><input id="pz" maxlength="80" placeholder="Ej.: muñequito traído de Japón" value=${prize} onInput=${e => setPrize(e.target.value)} />
       <label class="chk"><input type="checkbox" checked=${test} onChange=${e => setTest(e.target.checked)} /> 🧪 Cubo de prueba <small>(para probar la app: arranca con 2, no cuenta para la Copa ni el adminato y se puede borrar)</small></label>
-      <button class="btn" type="submit">${test ? 'Crear cubo de prueba' : 'Proponer cubo'}</button>
+      <button class="btn" type="submit">${test ? 'Crear cubo de prueba' : honor.length ? 'Proponer cucumple' : 'Proponer cubo'}</button>
     </form>`;
 }
 
@@ -819,7 +882,7 @@ function Mesa8({ S, c, dia, onJoin }) {
   const armadoToggle = !inList ? onJoin : undefined;
   return html`<div class=${'mesa8' + (todos ? ' todos' : '')}>
     <div class="plgrid">${Array.from({ length: Math.max(8, tot) }, (_, i) => { const m = S.mem.get(ids[i]);
-      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && sinDraft && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
+      return m ? html`<${Panel} m=${m} i=${i} top=${S.name(m.id)} sub=${sub(m, i)} sel=${m.id === me} listo=${dia && sinDraft && listos.has(m.id)} invita=${abierto && sinDraft && m.id === me && !listos.has(me)} honor=${honorDe(S, c).includes(m.id)} stats=${S.puntaje(m.id)} onClick=${toca(m.id)}
           label=${abierto ? (m.id === me ? (listos.has(me) ? 'Ya estás listo: tocá para deshacer' : 'Marcar que estoy listo') : listos.has(m.id) ? undefined : 'Marcar listo a ' + S.name(m.id) + ' con su PIN') : undefined} />`
         : html`<${Panel} i=${i} top="—" sub=${armadoToggle && i === tot ? txt('press_start') : ''} empty onClick=${i === tot ? armadoToggle : undefined} />`; })}</div>
     ${tot >= 14 && html`<p class="hint">Con ${tot} conviene jugar en 2 mesas</p>`}
@@ -954,7 +1017,7 @@ function CuboView({ S, c }) {
   const setDia = patch => api.update('cubos', { id: c.id }, { status: 'open', ...patch });
   const when = [c.day && fmtDay(c.day), c.start_time && c.start_time + ' h'].filter(Boolean).join(' · ');
   const share = () => {
-    const txt = `🃏 Cubo ${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
+    const txt = `${honorDe(S, c).length ? `🎂 ${nombreCubo(S, c)}: ` : '🃏 Cubo '}${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
   const [other, setOther] = useState('');
@@ -979,8 +1042,8 @@ function CuboView({ S, c }) {
   const otrosDias = c.day && c.status !== 'playing' && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`;
 
   // ---- Confirmado o en juego: arriba lo del día.
-  if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.is_test && '🧪 Prueba', c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
-    <div class="body"><${PendNote} S=${S} /><${Instalar} home />
+  if (day) return html`<${Bar} title=${nombreCubo(S, c)} sub=${[c.is_test && '🧪 Prueba', diaCucumple(S, c), c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
+    <div class="body"><${PendNote} S=${S} /><${Instalar} home /><${CumpleCerca} S=${S} />
       <${Mesa8} S=${S} c=${c} dia onJoin=${toggle} />
       ${hoy && inList ? html`<details class="more"><summary>Bajarme, cambiar mi nombre o anotar a otro</summary><div class="form">${anotarse}</div></details>` : anotarse}
       ${!hoy && otrosDias}
@@ -992,8 +1055,8 @@ function CuboView({ S, c }) {
     </div>`;
 
   // ---- En armado: inscripción, fecha y sede (y ya se puede ir armando el asado).
-  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.is_test && '🧪 Prueba', c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<${EstadoCubo} c=${c} />`} />
-    <div class="body">
+  return html`<${Bar} title=${nombreCubo(S, c)} sub=${[c.is_test && '🧪 Prueba', diaCucumple(S, c), c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<${EstadoCubo} c=${c} />`} />
+    <div class="body"><${CumpleCerca} S=${S} />
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <${Mesa8} S=${S} c=${c} onJoin=${toggle} />
       ${banner && html`<p class="ready go" key=${banner}>${banner}</p>`}
@@ -1121,7 +1184,7 @@ function Gastos({ S, c, players: pl }) {
 
 // Lo que me deben o debo de cubos cerrados, y el acceso al registro.
 // Chiste interno: "Feliz viernes, Lucas. No hay nada programado".
-const feliz = S => 'Feliz ' + new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + S.me.nick;
+const feliz = S => cumplenHoy(S).includes(S.me.id) ? 'Feliz cumple ' + S.me.nick : 'Feliz ' + new Date().toLocaleDateString('es-AR', { weekday: 'long', timeZone: 'America/Argentina/Buenos_Aires' }) + ' ' + S.me.nick;
 
 function Pasados({ S }) {
   const me = S.me.id;
@@ -1165,7 +1228,7 @@ function HistTab({ S, arg }) {
     const parte = i => { const en = drafts.filter(d => (d.seats || []).includes(i)), con = d => L.conSealed(d, S.matches).has(i);
       return en.length && (en.length < drafts.length || en.some(con)) ? en.map(d => `draft ${d.n}${con(d) ? ' con sealed' : ''}`).join(' y ') : ''; };
     const revive = run(async () => { await api.update('cubos', { id: c.id }, { status: 'open' }); toast('Cubo reactivado'); location.hash = 'cubo'; });
-    if (c.status !== 'closed') return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${c.status === 'cancelled' ? 'Cancelado' : 'En curso'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
+    if (c.status !== 'closed') return html`<${Bar} title=${nombreCubo(S, c)} sub=${c.status === 'cancelled' ? 'Cancelado' : 'En curso'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
         ${c.status === 'cancelled' && html`<p class="hint">Este cubo se canceló. Si fue sin querer, se puede reactivar${S.cubo ? ' cuando no haya otro cubo armándose' : ''}.</p>
           ${!S.cubo && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id
@@ -1174,7 +1237,7 @@ function HistTab({ S, arg }) {
             : html`<p class="hint">Lo puede reactivar ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`)}`}
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
-    return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
+    return html`<${Bar} title=${nombreCubo(S, c)} sub=${[diaCucumple(S, c), venue?.name, c.collection].filter(Boolean).join(' · ') || 'Registro'} chip=${html`<a class="crown" href="#historial">◀ Registro</a>`} />
       <div class="body">
         <div class="hero">${adminPh ? html`<img class="hph" src=${adminPh.url} alt="Foto del admin" />` : html`<${Av} m=${S.mem.get(c.winner_id)} cls="av56" />`}
           <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cucomillas' : 'cupanchito') : ''}</small></div></div>
@@ -1192,7 +1255,7 @@ function HistTab({ S, arg }) {
         return html`<a class="hrow cx" href=${'#historial/' + c.id}><span class="hx"><b>${c.day ? fmtDay(c.day) : 'Sin fecha'} · cancelado</b><small>Propuesto el ${fmtDay((c.created_at || '').slice(0, 10))}</small></span>${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="mute">↺</span>`}</a>`; })}
         ${S.closed.map(c => { const ph = (S.cubo_photos || []).find(p => p.cubo_id === c.id && p.kind === 'admin'), o = S.owed.get(c.id), n = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).length;
         return html`<a class="hrow" href=${'#historial/' + c.id}>${ph ? html`<img src=${ph.url} alt="" />` : html`<${Av} m=${S.mem.get(c.winner_id)} />`}
-          <span class="hx"><b>${fmtDay(c.day || (c.closed_at || '').slice(0, 10))} · ♛ ${S.mem.get(c.winner_id)?.nick || '—'}</b><small>${c.players || '?'} jugadores · ${n} ${n === 1 ? 'foto' : 'fotos'}</small></span>
+          <span class="hx"><b>${fmtDay(c.day || (c.closed_at || '').slice(0, 10))} · ♛ ${S.mem.get(c.winner_id)?.nick || '—'}</b><small>${honorDe(S, c).length > 0 && `🎂 ${nombreCubo(S, c)} · `}${c.players || '?'} jugadores · ${n} ${n === 1 ? 'foto' : 'fotos'}</small></span>
           ${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="hok">✓</span>`}</a>`; })}</div>
     </div>`;
 }
@@ -2121,6 +2184,7 @@ function GenteTab({ S }) {
         ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>
         ${kicking === m.id && html`<div class="card kickc"><p>¿Echar a <b>${m.nick}</b>? Se borra su usuario y el apodo queda libre, con su cubero, para que lo reclame el verdadero dueño con su PIN.</p>
           <div class="row2"><button class="btn" onClick=${() => kick(m)}>Sí, echarlo</button><button class="btn ghost" onClick=${() => setKicking(null)}>No</button></div></div>`}`)}</div>
+      <${Cumples} S=${S} boss=${isAdmin || isMod} />
       ${ghosts.length > 0 && html`<h3 class="sec">Todavía sin entrar</h3><p class="hint">Tocá uno para armarle el cubero.</p>
         <div class="ghosts">${ghosts.map(g => html`<button class=${'gh ' + (edit === g.id ? 'on' : '')} onClick=${() => setEdit(edit === g.id ? null : g.id)}><${Av} m=${g} /><span>${g.nick}</span></button>`)}</div>
         ${ghosts.some(g => g.id === edit) && html`<${AvatarEditor} m=${S.mem.get(edit)} onClose=${() => setEdit(null)} />`}`}
@@ -2145,6 +2209,7 @@ function AjustesTab({ S, mode, setMode }) {
         <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
         ${edit ? html`<${AvatarEditor} m=${me} onClose=${() => setEdit(false)} />` : html`<button class="btn ghost" onClick=${() => setEdit(true)}>Cambiar avatar</button>`}
       </div>
+      ${S.cumples && html`<h3 class="sec">Mi cumpleaños</h3><div class="card form"><${CargarCumple} S=${S} id=${me.id} /></div>`}
       <h3 class="sec">Para los gastos</h3>
       <div class="card form">
         <label class="lbl" for=${aliasEd ? 'al' : undefined}>Mi alias o CBU</label>
@@ -2199,6 +2264,7 @@ function AjustesCubo({ S, c }) {
         <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => poner({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
         <label class="lbl" for="mi2">${ronda ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => poner({ clock_minutes: +e.target.value })} />
         <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => poner({ prize: e.target.value || null })} />
+        ${S.cumples && html`<${Honor} S=${S} value=${honorDe(S, c)} onChange=${honor => poner({ honor })} dias=${c.day ? [c.day] : []} todos />`}
       </div>
       ${boss && c.status === 'playing' && html`<h3 class="sec">Volver a empezar</h3>
       <div class="card form"><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan. Los READY se borran: para arrancar de nuevo, todos lo tocan otra vez.</p><${Confirm2} label="Deshacer el arranque" onYes=${deshacer} /></div>`}
@@ -2343,7 +2409,7 @@ function Lento() {
 // ---------- avisos en el celu (Web Push) ----------
 const AV_KINDS = [['anuncio', 'Anuncios del Admin y los mods'], ['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
   ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'], ['daditos', 'Te invitan a Daditos'],
-  ['copa', 'Nombre de la Copa'], ['aprobar', 'Alguien espera aprobación']];
+  ['copa', 'Nombre de la Copa'], ['cumple', 'Cumpleaños'], ['aprobar', 'Alguien espera aprobación']];
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const b64u = s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0)); };
@@ -2529,17 +2595,21 @@ function Overlays({ S }) {
   const recent = t => Date.now() - Date.parse(t) < 3 * 3600e3;
   const vsM = S.matches.filter(m => m.p2 && (m.p1 === me || m.p2 === me) && m.g1 == null && recent(m.created_at) && !seen('vs-' + m.id)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const winC = S.closed.find(c => c.closed_at && recent(c.closed_at) && !seen('win-' + c.id));
+  // El día del cucumple lo ven todos; el del cumpleaños, solo quien cumple. Una vez cada uno.
+  const c = S.cubo, cu = !S.viejo && c && c.status !== 'open' && c.day === today() && honorDe(S, c).length && !seen('cuc-' + c.id) ? { k: 'cuc-' + c.id, ids: honorDe(S, c), arriba: ['Hoy', c.start_time && c.start_time + ' h', S.venues.find(v => v.id === c.venue_id)?.name].filter(Boolean).join(' · '), dice: '¡Cucumple!', abajo: 'Hoy se juega en su honor' }
+    : !S.viejo && cumplenHoy(S).includes(me) && !seen('cum-' + today()) ? { k: 'cum-' + today(), ids: [me], arriba: fmtDay(today()), dice: '¡Feliz cumple!', abajo: 'De parte de todo el cubo' } : null;
   const [, force] = useState(0);
-  useEffect(() => { if (winC) play('win'); else if (vsM) play('vs'); }, [vsM?.id, winC?.id]);
+  useEffect(() => { if (winC) play('win'); else if (vsM) play('vs'); else if (cu) play('full'); }, [vsM?.id, winC?.id, cu?.k]);
+  const papelitos = () => Array.from({ length: 28 }, (_, i) => html`<i style=${{ left: (i * 37) % 100 + '%', animationDelay: ((i * 13) % 10) / 10 + .6 + 's', background: ['var(--a1)', 'var(--a2)', 'var(--a3)', '#fff'][i % 4] }}></i>`);
   if (winC) {
     const w = S.mem.get(winC.winner_id);
-    const conf = Array.from({ length: 28 }, (_, i) => html`<i style=${{ left: (i * 37) % 100 + '%', animationDelay: ((i * 13) % 10) / 10 + .6 + 's', background: ['var(--a1)', 'var(--a2)', 'var(--a3)', '#fff'][i % 4] }}></i>`);
     return html`<div class="overlay wx" onClick=${() => { mark('win-' + winC.id); force(x => x + 1); }}>
-      <div class="rays"></div><div class="conf">${conf}</div>
-      <p class="wt">Cubo ${fmtDay(winC.day)} · ${winC.players} jugadores</p>
+      <div class="rays"></div><div class="conf">${papelitos()}</div>
+      <p class="wt">${nombreCubo(S, winC)} · ${winC.players} jugadores</p>
       <div class="wav"><span class="wcrown" dangerouslySetInnerHTML=${{ __html: crownSvg }} /><${Av} m=${w} /></div>
       <p class="wname">${w?.nick}</p><p class="wword">${txt('ganador')}</p>
       ${winC.finalist_id && winC.finalist_id !== winC.winner_id && html`<p class="wadmin">Finalista: ${S.mem.get(winC.finalist_id)?.nick}</p>`}
+      ${honorDe(S, winC).includes(winC.winner_id) && html`<p class="wadmin">🎂 ¡Ganó su propio cucumple!</p>`}
       ${winC.prize && html`<p class="wadmin">Se lleva: ${winC.prize}</p>`}
       <p class="wadmin">♛ El admin del grupo pasa a ${w?.nick}</p>
       <p class="hint">Tocá para seguir</p></div>`;
@@ -2555,6 +2625,13 @@ function Overlays({ S }) {
       <p class="vsf">${txt('pelea')}</p>
       <p class="vsseed">Tocá para seguir</p></div>`;
   }
+  if (cu) return html`<div class="overlay wx" onClick=${() => { mark(cu.k); force(x => x + 1); }}>
+      <div class="rays"></div><div class="conf">${papelitos()}</div>
+      <p class="wt">🎂 ${cu.arriba}</p>
+      <div class=${'wavs' + (cu.ids.length > 1 ? ' varios' : '')}>${cu.ids.map(id => html`<div class="wav"><${Av} m=${S.mem.get(id)} /></div>`)}</div>
+      <p class="wname">${nicksDe(S, cu.ids)}</p><p class="wword">${cu.dice}</p>
+      <p class="wadmin">${cu.abajo}</p>
+      <p class="hint">Tocá para seguir</p></div>`;
   return null;
 }
 

@@ -22,10 +22,11 @@ export const RASGOS = {
 const K = Object.keys(RASGOS), largo = k => (RASGOS[k].opts || RASGOS[k].colors).length;
 export const claves = t => ['r', R[t.r] + 'u', 'c'];
 
-// Con quién arranca cada uno: el que más se le parece, y seis, cinco y cinco por raza.
+// Con quién arranca cada uno: el que más se le parece, sin repetir y con las tres razas parejas.
 const INICIAL = { Taladro: ['raynor', 1], Ash: ['tychus', 0], Goma: ['tosh', 6], Turro: ['swann', 5], Breas: ['thor', 4], Maxi: ['stetmann', 12],
   Manu: ['zeratul', 10], LR: ['artanis', 2], Teta: ['tassadar', 9], Shimmy: ['alarak', 0], Porteria: ['archon', 1],
-  Raka: ['stukov', 5], Chori: ['hydralisk', 11], Julito: ['zergling', 13], Luggah: ['abathur', 3], Pedi: ['dehaka', 7] };
+  Raka: ['stukov', 5], Chori: ['hydralisk', 11], Julito: ['zergling', 13], Luggah: ['abathur', 3], Pedi: ['dehaka', 7],
+  Bachi: ['firebat', 0], Chino: ['ghost', 13], Gugu: ['ht', 8], Mardia: ['stalker', 6], Porter: ['ultralisk', 1], FKG: ['roach', 4] };
 const azar = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return n => { h = Math.imul(h ^ (h >>> 15), 2246822519) ^ 0x9e3779b9; return (h >>> 0) % n; }; };
 function inicial(m) {
   const nick = m?.nick || '?', n = azar(nick), t = { r: n(R.length), ...Object.fromEntries(R.map(r => [r + 'u', n(U[r].length)])), c: n(EQUIPO.length) }, mio = INICIAL[nick];

@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '..'), OUT = process.argv[2];
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const js = body => ({ body, contentType: 'application/javascript' });
 const ok = (x, m) => { if (!x) throw new Error(m); };
-const GENTE = ['Taladro', 'Raka', 'Chori', 'Manu', 'Teta', 'Ash', 'Goma', 'Julito', 'Turro', 'LR', 'Maxi', 'Breas', 'Porteria', 'Luggah', 'Pedi', 'Shimmy'];
+const GENTE = ['Taladro', 'Raka', 'Chori', 'Manu', 'Teta', 'Ash', 'Goma', 'Julito', 'Turro', 'LR', 'Maxi', 'Breas', 'Porteria', 'Luggah', 'Pedi', 'Shimmy', 'Bachi', 'Chino', 'Gugu', 'Mardia', 'Porter', 'FKG'];
 const FOTO = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"%3E%3Crect width="9" height="9" fill="tomato"/%3E%3C/svg%3E';
 
 (async () => {
@@ -32,9 +32,9 @@ const FOTO = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewB
     await db(`const g = d.t.members[0], v = d.t.members; d.t.members = a.GENTE.map(n => ({ ...g, id: (v.find(x => x.nick === n) || { id: crypto.randomUUID() }).id, nick: n, avatar: n === 'Taladro' ? { hc: 1, sc: 3, tn: { t: 3, p: 1, v: 4, g: 0, f: 7 } } : null, avatar_url: ${process.env.SIN_FOTOS ? 'null' : "n === 'Manu' ? a.FOTO : null"} }));`);
     await tema('starcraft'); const { EJEMPLOS } = await import(path.join(ROOT, 'js/temas-ejemplos.js')), ficha = JSON.stringify(EJEMPLOS.starcraft);
     await p.evaluate(f => localStorage.setItem('cubo-tema-prueba', f), ficha); await reabrir(); await p.waitForSelector('.plp .avsc');
-    const n = process.env.SIN_FOTOS ? 16 : 15, u = await p.$$eval('.plp .avsc', L => L.map(x => x.getAttribute('src'))); ok(u.length === n && new Set(u).size === n, `son ${u.length} y distintos ${new Set(u).size}`);
-    ok(process.env.SIN_FOTOS || await p.locator('.plimg').count() === 1, 'la foto se conserva'); await limpia('la selección');
-    await p.setViewportSize({ width: 390, height: 1120 }); await shot('1-seleccion'); await p.setViewportSize({ width: 390, height: 844 });
+    const n = process.env.SIN_FOTOS ? 22 : 21, u = await p.$$eval('.plp .avsc', L => L.map(x => x.getAttribute('src'))); ok(u.length === n && new Set(u).size === n, `son ${u.length} y distintos ${new Set(u).size}`);
+    ok(process.env.SIN_FOTOS || await p.locator('.plimg').count() === 1, 'la foto se conserva'); ok(process.env.SIN_FOTOS || await p.$eval('.plp:has(.plimg)', e => getComputedStyle(e, '::after').backgroundImage) === 'none', 'nada encima de la foto'); await limpia('la selección');
+    await p.setViewportSize({ width: 390, height: 1480 }); await shot('1-seleccion'); await p.setViewportSize({ width: 390, height: 844 });
     paso = 'cada retrato existe, entero y de cara, y nada repetido entre razas';
     const mal = await p.evaluate(async () => { const m = await import('/js/avatares-sc2.js'), R = m.RASGOS, L = [], v = new Set(); for (const [r, k] of ['tu', 'pu', 'zu'].entries()) for (let i = 0; i < R[k].opts.length; i++) for (const f of ['cara', 'busto']) { const src = m[f](null, { nick: 'x', avatar: { star: { r, [k]: i } } }).match(/src="([^"]+)"/)[1], im = new Image(); im.src = src; try { await im.decode(); } catch { L.push(src); } if (v.has(src) || (f === 'cara' ? im.width !== 160 || im.height !== 160 : im.width !== 240 || im.height !== 364)) L.push(src + ' ' + im.width + 'x' + im.height); v.add(src); } return [L, v.size]; });
     ok(!mal[0].length && mal[1] === 102, `retratos: ${mal[1]} · ${mal[0].slice(0, 4)}`);

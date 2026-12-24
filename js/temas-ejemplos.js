@@ -110,6 +110,7 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .plps{font:700 11px/1.1 var(--body);letter-spacing:.8px;word-spacing:0;text-transform:uppercase;color:var(--a2);text-shadow:0 1px 2px #000;animation:none}
 .pl .plp{background:#05080d;border:2px solid var(--pc);outline:1px solid #000;box-shadow:0 0 10px color-mix(in srgb,var(--pc) 45%,transparent);overflow:hidden}
 .pl .plp::after{z-index:2;background:repeating-linear-gradient(0deg,rgba(0,0,0,.2) 0 1px,transparent 1px 3px),linear-gradient(0deg,color-mix(in srgb,var(--pc) 55%,transparent),transparent 34%);box-shadow:inset 0 0 12px rgba(0,0,0,.8)}
+.pl .plp:has(.plimg)::after{background:none;box-shadow:none}
 .pl.empty .plp{background:#070b10}
 .pl.sel .plp{border-color:#fff;box-shadow:0 0 0 1px var(--a2),0 0 18px var(--a2);animation:none}
 .plbig .pl.sel .plp{border-color:var(--pc);box-shadow:0 0 14px var(--pc)}

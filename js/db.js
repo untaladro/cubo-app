@@ -143,10 +143,11 @@ export const api = {
     if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
     await refetch('matches', m.id);
   },
+  // Cada archivo que se sube tiene un nombre único y no cambia nunca: el celu lo guarda un año y no lo baja de nuevo.
   async uploadPhoto(carpeta, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';
     const path = `${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-    const { error } = await sb.storage.from('fotos').upload(path, file, { contentType: file.type });
+    const { error } = await sb.storage.from('fotos').upload(path, file, { contentType: file.type, cacheControl: '31536000' });
     if (error) throw new Error(nice(error.message));
     return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;
   },
@@ -160,7 +161,7 @@ export const api = {
   async uploadAvatar(memberId, file) {
     const ext = (file.name.split('.').pop() || 'png').toLowerCase();
     const path = `${memberId}-${Date.now()}.${ext}`;
-    const { error } = await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
+    const { error } = await sb.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type, cacheControl: '31536000' });
     if (error) throw new Error(nice(error.message));
     return sb.storage.from('avatars').getPublicUrl(path).data.publicUrl;
   },

@@ -72,6 +72,19 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
       await p.evaluate(() => window.supabase.createClient().from('venues').insert({ name: 'Sede nueva' }).select()); await p.waitForTimeout(2600);
       ok(await p.evaluate(() => JSON.parse(localStorage.getItem('cubo-copia')).d.venues.some(v => v.name === 'Sede nueva')), 'la lectura vieja pisó el cambio');
     },
+    // Desbloquear el celu: se ve la pantalla, se cae el canal, se reconecta y vuelve a mandar los cambios. Antes se leía todo 4 veces.
+    async 'al volver a la app se leen los datos dos veces, no cuatro'() {
+      const p = await celu(); await p.waitForTimeout(2600);
+      const volver = (orden, listo = true) => p.evaluate(async ([orden, listo]) => { const n0 = window.__lecturas || 0, z = ms => new Promise(r => setTimeout(r, ms));
+        const ver = () => document.dispatchEvent(new Event('visibilitychange')), cae = () => window.__canal('CHANNEL_ERROR');
+        if (orden) { ver(); await z(20); cae(); } else { cae(); await z(20); ver(); }
+        await z(700); window.__canal('SUBSCRIBED'); await z(900); if (listo) window.__canalListo(); await z(4600); return window.__lecturas - n0; }, [orden, listo]);
+      await corte(p, '300'); const a = await volver(true), b = await volver(false), c = await volver(true, false);
+      ok(a === 2, 'leyó ' + a + ' veces'); ok(b === 2, 'si primero se cae el canal, leyó ' + b); ok(c === 2, 'si el canal no avisa que está listo, leyó ' + c + ': tiene que releer igual');
+      // Una lectura que quedó colgada mientras el celu dormía no frena la de la vuelta.
+      await corte(p, '60000'); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(2300); await corte(p, null);
+      const n = await p.evaluate(() => window.__lecturas); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(300); ok(await p.evaluate(() => window.__lecturas) === n + 1, 'una lectura colgada frenó la nueva'); ok(!p.errs.length, p.errs.join());
+    },
     async 'al salir se borra la copia'() {
       const p = await celu(); await p.evaluate(() => window.supabase.createClient().auth.signOut()); await p.waitForSelector('.plgrid');
       ok((await p.evaluate(() => localStorage.getItem('cubo-copia'))) === null, 'quedó la copia guardada'); await p.reload(); await p.waitForSelector('.plgrid');

@@ -55,7 +55,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.24.0';
+const VERSION = '0.24.1';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -179,44 +179,49 @@ function App() {
   useEffect(() => {
     if (!session) { setD(null); setCorte(null); return; }
     const uid = session.user.id, c = copia.leer(uid);
-    let live = true, hay = !!c, visto = c?.t || 0, pide = 0, otra;
+    let live = true, hay = !!c, visto = c?.t || 0, pide = 0, otra, cortado = false, desde = 0, respaldo;
+    const cortar = v => { cortado = v != null; setCorte(v); };
     // Cambios que llegan mientras se está leyendo todo: la lectura pudo salir antes de que existieran, así que se
     // aplican encima. Sin esto se perdían (un celu se quedó sin ver su partida y otro sorteó la ronda siguiente).
     let durante = [];
     if (c) setD({ ...c.d, viejo: true }); // hasta que conteste el servidor, "viejo": nada se dispara solo
     // Si el servidor no contesta en 5 segundos (o falla), se avisa que lo que se ve es lo último guardado y se reintenta.
     const load = async () => {
-      const n = ++pide, lento = setTimeout(() => live && n === pide && hay && setCorte(visto), 5000);
-      clearTimeout(otra); durante = [];
+      const n = ++pide, lento = setTimeout(() => live && n === pide && hay && cortar(visto), 5000);
+      clearTimeout(otra); clearTimeout(respaldo); durante = []; desde = Date.now();
       try {
         if (!await haySesion()) throw new Error('Sin conexión: probá de nuevo en un rato');
         const d = await loadAll();
         if (!live || n !== pide) return;
-        hay = true; visto = Date.now(); setD(durante.reduce((x, a) => aplicar(x, ...a), d)); setCorte(null);
+        hay = true; visto = Date.now(); setD(durante.reduce((x, a) => aplicar(x, ...a), d)); cortar(null);
       } catch (e) {
         if (!live || n !== pide) return;
-        if (hay) setCorte(visto); else toast(e.message, true);
+        if (hay) cortar(visto); else toast(e.message, true);
         otra = setTimeout(load, 15e3);
-      } finally { clearTimeout(lento); }
+      } finally { clearTimeout(lento); if (n === pide) desde = 0; }
     };
+    // Al volver a la app pasan dos cosas juntas (se ve la pantalla y se cae el canal): alcanza con una lectura.
+    // Si la que está en curso es de hace más de 2 segundos (el celu se durmió en el medio), se empieza otra.
+    const releer = () => { if (Date.now() - desde > 2000) load(); };
     reloadAll = load;
     load();
     const apply = (table, p) => { durante.push([table, p]); setD(prev => aplicar(prev, table, p)); };
     onEcho(apply);
     // La señal se cortó con la app abierta: hasta recién lo de la pantalla estaba al día, así que vale la hora de ahora.
     const alDia = () => { if (syncState.ok) visto = Date.now(); };
-    const seCorto = () => { alDia(); if (hay) setCorte(visto); load(); };
+    const seCorto = () => { alDia(); if (hay) cortar(visto); load(); };
     const unsub = subscribe(apply, ok => {
-      // Si el canal se cayó y volvió (celu dormido, wifi), se relee todo para no perder cambios.
+      // Si el canal se cayó y volvió (celu dormido, wifi), se relee todo para no perder cambios: de eso se encarga el último
+      // paso ("load", cuando el canal ya manda los cambios). Si no llega en 4 segundos, o si está la franja de sin conexión, acá.
       // Al caerse también: si es que no hay conexión (wifi sin internet), la lectura falla y aparece la franja.
-      if (ok && syncState.was === false) load();
-      if (live && !ok && syncState.was) { alDia(); load(); }
+      if (ok && syncState.was === false) { clearTimeout(respaldo); if (cortado) load(); else respaldo = setTimeout(load, 4000); }
+      if (live && !ok && syncState.was) { alDia(); releer(); }
       syncState.was = ok; syncState.ok = ok; syncState.subs.forEach(f => f(ok));
     }, load); // lo que cambió entre la primera lectura y este momento no llegó por el canal: se relee
-    const onVis = () => document.visibilityState === 'visible' && load();
+    const onVis = () => document.visibilityState === 'visible' && releer();
     document.addEventListener('visibilitychange', onVis);
     addEventListener('online', load); addEventListener('offline', seCorto);
-    return () => { live = false; clearTimeout(otra); unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); removeEventListener('offline', seCorto); };
+    return () => { live = false; clearTimeout(otra); clearTimeout(respaldo); unsub(); document.removeEventListener('visibilitychange', onVis); removeEventListener('online', load); removeEventListener('offline', seCorto); };
   }, [session?.user?.id]);
 
   // Se guarda la última copia cada vez que cambian los datos (no la que recién se leyó del aparato).

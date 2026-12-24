@@ -66,6 +66,7 @@
     if (!db.t[t]) db.t[t] = [];
     return {
       select: () => {
+        if (t === 'cubos') window.__lecturas = (window.__lecturas || 0) + 1; // cuántas veces se leyó todo
         if (corte() === 'no') return err('Failed to fetch');
         const foto = db.t[t].map(r => ({ ...r })); // como la base: contesta lo que había al preguntar, aunque tarde en llegar
         const all = lento().then(() => ({ data: foto, error: null }));
@@ -225,7 +226,7 @@
       // Broadcast entre pestañas del mismo navegador (para probar dos celus con la partida libre).
       channel: name => { const bc = {}, port = new BroadcastChannel('fake-rt-' + name);
         port.onmessage = e => (bc[e.data.event] || []).forEach(cb => cb({ payload: e.data.payload }));
-        const ch = { on(e, f, cb) { if (e === 'broadcast') (bc[f.event] = bc[f.event] || []).push(cb); else handlers.push({ table: f.table, cb }); return ch; },
+        const ch = { on(e, f, cb) { if (e === 'broadcast') (bc[f.event] = bc[f.event] || []).push(cb); else if (e === 'system') { if (name === 'db') window.__canalListo = () => cb({ extension: 'postgres_changes', status: 'ok' }); } else handlers.push({ table: f.table, cb }); return ch; },
           send(msg) { port.postMessage({ event: msg.event, payload: JSON.parse(JSON.stringify(msg.payload)) }); return Promise.resolve('ok'); },
           subscribe(st) { if (st) { setTimeout(() => st('SUBSCRIBED'), 0); if (name === 'db') window.__canal = st; } return ch; } }; return ch; },
       removeChannel() {},

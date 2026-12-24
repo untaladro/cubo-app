@@ -61,7 +61,7 @@ const servidor = () => new Promise(listo => {
     },
     async 'versión nueva con señal lenta: abre la que tiene, entera, y la nueva la próxima'(s) {
       const p = await celu(s); const n0 = s.pedidos.length; s.version = s.app = '9.0.0'; s.demora = r => /version|sw\.js/.test(r) ? 100 : 3000; const t = await abre(p); ok(t < 5000, 'tardó ' + t); ok((await mezcla(p)).join() === `${YA},${YA}`, 'mezcla: ' + await mezcla(p));
-      ok(!await p.$('.newver'), 'el cartel espera a que esté bajada'); await espera(p, '9.0.0'); await p.waitForSelector('.newver:has-text("9.0.0")'); ok(!s.pedidos.slice(n0).includes('/js/logic.js'), 'bajó de nuevo lo que no cambió'); ok((await mezcla(p)).join() === `${YA},${YA}`, 'la página abierta sigue con la suya: ' + await mezcla(p));
+      ok(!await p.$('.newver'), 'el cartel espera a que esté bajada'); await espera(p, '9.0.0'); await p.waitForSelector('.newver:has-text("9.0.0")'); { const otra = s.pedidos.slice(n0).filter(r => r === '/js/logic.js' || /^\/(fuentes|temas)\//.test(r)); ok(!otra.length, 'bajó de nuevo lo que no cambió: ' + otra); } ok((await mezcla(p)).join() === `${YA},${YA}`, 'la página abierta sigue con la suya: ' + await mezcla(p));
       s.demora = r => /version/.test(r) ? 100 : Infinity; await Promise.all([p.waitForNavigation({ waitUntil: 'commit' }), p.click('.newver')]); await p.waitForSelector('.pl'); ok((await mezcla(p)).join() === '9.0.0,9.0.0', 'ya bajada: ' + await mezcla(p));
     },
     async 'si el celu apaga el service worker, la pantalla abierta sigue con su versión'(s) {

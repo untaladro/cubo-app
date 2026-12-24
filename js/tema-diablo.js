@@ -5,7 +5,7 @@
 const consola = { consola: '#141210', consola_borde: '#8a7440', consola_arriba: '#24211d', consola_abajo: '#0a0908', consola_boton: '#24211d', consola_boton2: '#171513', consola_luz: '#e6d29a', consola_sombra: '#000000', tarjeta: '#171513', tarjeta2: '#24211d' };
 
 export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_texto: 18, avatares: 'd2',
-  fuentes: { titulos: 'Diablo Dos', texto: 'Alegreya Sans' },
+  fuentes: { titulos: 'Diablo Dos', texto: 'Diablo Texto' },
   textos: { ready: '¡Listo!', listo: '¿Listo?', pelea: '¡A la batalla!', ganador: 'Señor del Cubo', elegi_cubero: 'Elegí tu personaje', press_start: 'Entrar', insert_coin: 'Falta', jugador_listo: 'En el campamento', nuevo_retador: 'Se sumó al juego', hi_score: 'Escalera', proponer: 'Crear juego', ko: '¡Has muerto!', lleno: 'Juego lleno' },
   imagenes: { estatuas: 'temas/diablo/estatuas.webp', esfera: 'temas/diablo/esfera.webp', 'esfera-veneno': 'temas/diablo/esfera-veneno.webp', casilla: 'temas/diablo/casilla.png', placa: 'temas/diablo/placa.png', boton: 'temas/diablo/boton.png', 'boton-no': 'temas/diablo/boton-no.png', marco: 'temas/diablo/marco.png',
     piedra: 'temas/diablo/piedra.webp', 'piedra-clara': 'temas/diablo/piedra-clara.webp', campamento: 'temas/diablo/campamento.webp', puerta: 'temas/diablo/puerta.webp', fogon: 'temas/diablo/fogon.webp', logo: 'temas/diablo/logo.webp', veneno: 'temas/diablo/veneno.png', antidoto: 'temas/diablo/antidoto.png',
@@ -15,8 +15,8 @@ export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_
   claro: null,
   estilo: `
 @font-face{font-family:"Diablo Dos";src:url(temas/diablo/diablo.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Alegreya Sans";font-weight:400;src:url(temas/diablo/alegreya-sans-400.woff2) format("woff2");font-display:swap}
-@font-face{font-family:"Alegreya Sans";font-weight:700;src:url(temas/diablo/alegreya-sans-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Diablo Texto";font-weight:400;src:url(temas/diablo/alegreya-sans-400.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Diablo Texto";font-weight:700;src:url(temas/diablo/alegreya-sans-700.woff2) format("woff2");font-display:swap}
 .app{--dsz:1;--r:0;--bw:1px;--num:"Diablo Dos",serif;--oro:#d8c07c;--hueco:#0c0b0a;--e:1.2;--a1t:#ff7a66;--a2t:#d8c07c;--a3t:#9a9aff;--okt:#22e022;--escena:var(--img-campamento);--lado:16%;
   --casilla:var(--img-casilla) 5 4 8 8 fill/5px 4px 8px 8px;--casilla2:var(--img-casilla) 5 4 8 8/5px 4px 8px 8px;--placa:var(--img-placa) 3 3 6 5 fill/3px 3px 6px 5px;--boton:var(--img-boton) 0 26 fill/0 30px;
   background:linear-gradient(#0b0a09b3,#0b0a09b3),var(--img-piedra)}

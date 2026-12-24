@@ -1,0 +1,6 @@
+Dibujos de Saint Seiya (Los Caballeros del Zodíaco): son de Masami Kurumada, Toei Animation y, los de The Lost Canvas, TMS Entertainment. Aparecen en este tema para uso del grupo.
+Todos salen de saintseiya.fandom.com (la wiki de Saint Seiya en inglés): los 123 personajes, las doce casas y los demás lugares, el logo, la pantalla de los de Bronce, las cajas de las armaduras, el báculo de Atenea y la rosa de Afrodita.
+tools/zodiaco.py los recorta y arma todo: las caras, los bustos y los cuerpos enteros, los fondos, y dibuja el reloj de fuego (con el círculo zodiacal de la serie), las llamas, el marco dorado, la guarda y los fondos que se repiten.
+casas/mar.webp son las columnas de la casa de Libra teñidas de mar: en la wiki no hay una buena imagen del templo de Poseidón.
+Letras de Google Fonts, con licencia SIL Open Font License 1.1 (openfontlicense.org): santuario.woff2 es Cinzel, de Natanael Gama; santuario-texto es GFS Neohellenic, de la Greek Font Society.
+Los signos del reloj son de DejaVu Sans (dejavu-fonts.github.io).

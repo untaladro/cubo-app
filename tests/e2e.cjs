@@ -327,11 +327,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
       await elegir('Jugador', 'Manu'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
       await p.click('.tabs a[href="#torneo"]'); await todosListos(); await p.waitForTimeout(700); await closeOverlay();
-      await p.click('a.cfg'); await p.waitForSelector('.cfgbox[open]'); await shot('14a-ajustes');
-      await p.click('.cfgbox button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
+      await p.click('.bar a.estado:has-text("En juego")'); await p.waitForSelector('h3:text-is("La partida")'); await shot('14a-ajustes');
+      await p.click('button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);
       const left = await p.evaluate(() => { const db = window.__fakeDb(); const c = db.t.cubos.find(x => x.is_test); return { st: c.status, d: db.t.drafts.filter(x => x.cubo_id === c.id).length }; });
       if (left.st !== 'open' || left.d) throw new Error('deshacer arranque no limpió: ' + JSON.stringify(left));
-      await p.click('.tabs a[href="#cubo"]'); if (!(await p.$('.cfgbox[open]'))) await p.click('#cfg-h'); await p.waitForSelector('.cfgbox[open]', { timeout: 3000 });
+      if (!await p.evaluate(() => location.hash === '#cubo')) throw new Error('deshacer el arranque no vuelve al cubo');
+      await p.click('.barico a[aria-label="Ajustes"]'); await p.click('.seg2 button:has-text("Este cubo")');
       await p.click('button:has-text("Borrar cubo de prueba")'); await p.click('button:has-text("Sí, borrar cubo de prueba")'); await p.waitForTimeout(500);
       if (await p.evaluate(() => window.__fakeDb().t.cubos.some(x => x.is_test))) throw new Error('no se borró el cubo de prueba');
       await shot('14b-prueba-borrada');

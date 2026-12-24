@@ -775,8 +775,11 @@ a.mybal{display:block;text-decoration:none}
 .frow{display:flex;align-items:center;gap:8px;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);padding:8px 10px;margin:6px 0}
 .frow a{flex:1;display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .frow small{color:var(--mute)}
-a.cfg{display:inline-block;margin:0 0 6px;color:var(--a2);font-size:.85em;text-decoration:none;border:1px solid var(--line);border-radius:12px;padding:3px 10px}
-.cfgbox[open]>summary{color:var(--a2)}
+.crown.estado{position:relative;display:inline-flex;align-items:center;gap:5px;text-decoration:none}
+.crown.estado svg{width:1.25em;height:1.25em;fill:currentColor}
+.crown.estado::after{content:"";position:absolute;inset:-11px -8px}
+.row2>:only-child{grid-column:1/-1}
+.form>.sede{margin:2px 0 4px}
 
 /* asado con precio y detalle de gastos */
 .shop .it .pr{font-size:.8em;padding:0;margin-top:2px;align-self:flex-start}
@@ -849,7 +852,7 @@ a.mybal::after{margin-left:0}
    (Los títulos con borde negro y lo que va sobre fondo oscuro siguen en amarillo.) */
 .app[data-mode=light]{--a2t:#8a5a00}
 .app[data-skin=torneo][data-mode=light]{--a2t:#7d5800}
-.app[data-mode=light] :is(.vh .hr,.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,a.cfg,.cfgbox[open]>summary,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
+.app[data-mode=light] :is(.vh .hr,.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
 .app[data-mode=light]:not([data-skin=arcade]) :is(.sec,.ready,.dwhen,.win,.bar h2){color:var(--a2t)}
 
 /* ---- Pantalla de attract (inicio sin cubo) ---- */

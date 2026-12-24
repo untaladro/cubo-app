@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.17.0';
+const VERSION = '0.17.1';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -657,10 +657,10 @@ const Mana = ({ m, v }) => {
 };
 
 // ---------- CUBO ----------
-function CuboTab({ S, arg }) {
+function CuboTab({ S }) {
   const c = S.cubo;
   if (!c) return html`<${NoCubo} S=${S} />`;
-  return html`<${CuboView} S=${S} c=${c} arg=${arg} />`;
+  return html`<${CuboView} S=${S} c=${c} />`;
 }
 
 // Aviso a los activos: alguien se registró y espera que lo aprueben.
@@ -905,11 +905,12 @@ function QueDia({ S, c, dates, boss, onJoin }) {
   </section>`;
 }
 
-function CuboView({ S, c, arg }) {
+// El estado del cubo, en el encabezado: al tocarlo se abren sus ajustes.
+const estadoDe = c => ({ open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' })[c.status];
+const EstadoCubo = ({ c }) => html`<a class="crown estado" href="#ajustes/cubo" aria-label=${estadoDe(c) + ': ajustes del cubo'}>${estadoDe(c)}<${Icon} k="gear" /></a>`;
+
+function CuboView({ S, c }) {
   const me = S.me.id;
-  const [cfgOpen, setCfgOpen] = useState(arg === 'ajustes');
-  const openCfg = () => { setCfgOpen(true); setTimeout(() => document.getElementById('cfg-h')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); };
-  useEffect(() => { if (arg === 'ajustes') openCfg(); }, [arg]);
   const venue = S.venues.find(v => v.id === c.venue_id);
   const ids = S.players, tot = ids.length, inList = ids.includes(me);
   const dates = S.cubo_dates.filter(d => d.cubo_id === c.id).sort((a, b) => a.day.localeCompare(b.day) || (a.start_time || '').localeCompare(b.start_time || ''));
@@ -949,30 +950,12 @@ function CuboView({ S, c, arg }) {
   const boss = S.adminId === me || isModOf(S) || c.created_by === me;
   const pastDay = c.day && c.day < today();
   const day = c.status !== 'open';
-  const statusTxt = (c.is_test ? '🧪 Prueba · ' : '') + { open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' }[c.status];
-  const delCubo = run(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo de prueba borrado'); location.hash = 'cubo'; });
 
   const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
     <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
   const addOther = html`<details class="more"><summary>Anotar a alguien que no tiene la app</summary>
     <div class="row2"><${Desplegable} label="Jugador" value=${other} onChange=${setOther} options=${notIn.map(m => ({ v: m.id, l: m.nick, av: m }))} />
     <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>`;
-  const resetCubo = run(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); });
-  const settingsBox = html`<details class="more cfgbox" open=${cfgOpen} onToggle=${e => setCfgOpen(e.target.open)}><summary id="cfg-h">⚙ Ajustes del cubo</summary>
-    <div class="form">
-      ${boss && c.status === 'playing' && html`<div class="card"><p><b>Deshacer el arranque</b></p><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan. Los READY se borran: para arrancar de nuevo, todos lo tocan otra vez.</p><${Confirm2} label="Deshacer el arranque" onYes=${resetCubo} /></div>`}
-      ${day && html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>
-        ${venue?.address && html`<p class="hint">📍 ${venue.name}: ${venue.address}</p>`}
-`}
-      <label class="lbl" for="co2">Colección</label><${Desplegable} id="co2" label="Colección" value=${c.collection} onChange=${v => setCubo({ collection: v })} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
-      <p class="lbl">Reloj</p>
-      <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => setCubo({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
-      <label class="lbl" for="mi2">${c.clock_mode === 'round' ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => setCubo({ clock_minutes: +e.target.value })} />
-      <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => setCubo({ prize: e.target.value || null })} />
-      ${boss ? html`${c.status === 'confirmed' && html`<${Confirm2} label="Cambiar el día" onYes=${soltarDia} /><${Confirm2} label="Cambiar la sede" onYes=${run(() => setDia({ venue_id: null }))} />`}
-        ${c.is_test ? html`<${Confirm2} label="Borrar cubo de prueba (con todo lo que tenga)" onYes=${delCubo} />` : html`<${Confirm2} label="Cancelar cubo" onYes=${() => setCubo({ status: 'cancelled' })} />`}`
-        : html`<p class="hint">Cambiar el día o la sede, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
-    </div></details>`;
   const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
   // Anotarse está siempre a la vista. A quien ya está, el día del cubo se le pliega para dejar lugar a lo del día.
@@ -983,7 +966,7 @@ function CuboView({ S, c, arg }) {
   const otrosDias = c.day && c.status !== 'playing' && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`;
 
   // ---- Confirmado o en juego: arriba lo del día.
-  if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ') || statusTxt} chip=${html`<span class="crown">${statusTxt}</span>`} />
+  if (day) return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.is_test && '🧪 Prueba', c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body"><${PendNote} S=${S} /><${Instalar} home />
       <${Mesa8} S=${S} c=${c} dia onJoin=${toggle} />
       ${hoy && inList ? html`<details class="more"><summary>Bajarme, cambiar mi nombre o anotar a otro</summary><div class="form">${anotarse}</div></details>` : anotarse}
@@ -992,12 +975,11 @@ function CuboView({ S, c, arg }) {
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
       ${hoy && otrosDias}
-      ${settingsBox}
       <${Pasados} S=${S} />
     </div>`;
 
   // ---- En armado: inscripción, fecha y sede (y ya se puede ir armando el asado).
-  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<span class="crown">${statusTxt}</span>`} />
+  return html`<${Bar} title=${'Cubo ' + (c.day ? fmtDay(c.day) : '')} sub=${[c.is_test && '🧪 Prueba', c.start_time && c.start_time + ' h', venue?.name, c.collection].filter(Boolean).join(' · ') || 'Votando fecha y sede'} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body">
       ${c.prize && html`<div class="prize"><${Raw} h=${trophySvg} /><div><p class="lbl">Premio en juego</p>${c.prize}</div></div>`}
       <${Mesa8} S=${S} c=${c} onJoin=${toggle} />
@@ -1005,7 +987,7 @@ function CuboView({ S, c, arg }) {
       ${anotarse}
 
       <h3 class="sec">Fecha y hora</h3>
-      ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en Ajustes del cubo.</p>`}
+      ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en <a href="#ajustes/cubo">Ajustes</a>.</p>`}
       ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${soltarDia}>Cambiar</button></div>${otrosDias}`
         : html`${[...dates].sort((a, b) => votan(b) - votan(a)).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="link" onClick=${() => elegirDia(d)}>Elegir esta fecha</button><//>`)}
           <${OtraFecha} c=${c} dates=${dates} label="Proponer otra fecha" abierto=${dates.length === 0} />`}
@@ -1018,7 +1000,6 @@ function CuboView({ S, c, arg }) {
 
       <${Asado} S=${S} c=${c} />
       <${Gastos} S=${S} c=${c} />
-      ${settingsBox}
       <${Pasados} S=${S} />
     </div>`;
 }
@@ -1305,9 +1286,8 @@ function Tourney({ S, c }) {
       ${over && champ && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(champ)} onClose=${() => closeCubo(champ, second)} />`}`;
   };
 
-  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`, !elim && 'Suizo', c.collection].filter(Boolean).join(' · ')} />
+  return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`, !elim && 'Suizo', c.collection].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body">
-      <a class="cfg" href="#cubo/ajustes">⚙ Ajustes del cubo</a>
       <${MyMatch} S=${S} c=${c} />
       ${done.length > 0 && html`<ul class="dlines">${done.map(d => html`<li>Draft ${d.n}<b>♛ ${nick(d.winner_id)}</b></li>`)}</ul>`}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
@@ -2090,6 +2070,7 @@ function AjustesTab({ S, mode, setMode }) {
   const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
   return html`<${Bar} title="Ajustes" sub=${me.nick} />
     <div class="body">
+      <${QueAjustar} S=${S} />
       <h3 class="sec">Mi cubero</h3>
       <div class="card form">
         <div class="who2"><${Av} m=${me} cls="av56" /><b>${me.nick}</b>${isAdmin && html` <span class="crown">♛ Admin</span>`}</div>
@@ -2120,7 +2101,43 @@ function AjustesTab({ S, mode, setMode }) {
     </div>`;
 }
 
-const AjustesRuta = p => p.arg === 'tema' ? html`<${TemaIA} S=${p.S} />` : html`<${AjustesTab} ...${p} />`;
+// Con un cubo en marcha, Ajustes tiene dos partes: lo de cada uno y lo del cubo.
+const QueAjustar = ({ S, cubo }) => S.cubo && html`<div class="seg2">${[['', 'La app'], ['/cubo', 'Este cubo']].map(([k, l]) => html`<button aria-pressed=${!!k === !!cubo} onClick=${() => location.replace('#ajustes' + k)}><b>${l}</b></button>`)}</div>`;
+
+function AjustesCubo({ S, c }) {
+  const boss = bossOf(S, c), venue = S.venues.find(v => v.id === c.venue_id), ronda = c.clock_mode === 'round';
+  const poner = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
+  const yVolver = f => run(async () => { await f(); location.hash = 'cubo'; }); // lo que sigue se ve en el cubo: votar, elegir la sede, armar otro
+  const soltarDia = yVolver(async () => { await guardarDia(c, S.cubo_dates.filter(d => d.cubo_id === c.id), S.players); await api.update('cubos', { id: c.id }, { status: 'open', day: null }); });
+  const soltarSede = yVolver(() => api.update('cubos', { id: c.id }, { status: 'open', venue_id: null }));
+  const deshacer = yVolver(async () => { await api.rpc('reset_cubo', { p_cubo: c.id }); await reloadAll(); toast('Arranque deshecho'); });
+  const borrar = yVolver(async () => { await api.rpc('delete_cubo', { p_cubo: c.id }); await reloadAll(); toast('Cubo de prueba borrado'); });
+  const cancelar = yVolver(() => api.update('cubos', { id: c.id }, { status: 'cancelled' }));
+  return html`<${Bar} title="Ajustes" sub=${['Cubo', c.day && fmtDay(c.day)].filter(Boolean).join(' ')} />
+    <div class="body">
+      <${QueAjustar} S=${S} cubo />
+      ${c.status !== 'open' && html`<h3 class="sec">Cuándo y dónde</h3>
+      <div class="card form">
+        <label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => poner({ start_time: e.target.value || null })} /></label>
+        ${venue && html`<p class="sede">📍 ${venue.name}${venue.address && html`<span class="mute"> · ${venue.address}</span>`}</p>`}
+        ${boss && c.status === 'confirmed' && html`<${Confirm2} label="Cambiar el día" onYes=${soltarDia} /><${Confirm2} label="Cambiar la sede" onYes=${soltarSede} />`}
+      </div>`}
+      <h3 class="sec">La partida</h3>
+      <div class="card form">
+        <label class="lbl" for="co2">Colección</label><${Desplegable} id="co2" label="Colección" value=${c.collection} onChange=${v => poner({ collection: v })} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
+        <p class="lbl">Reloj</p>
+        <div class="seg2">${[['round', 'Ronda'], ['chess', 'Ajedrez']].map(([k, l]) => html`<button type="button" aria-pressed=${c.clock_mode === k} onClick=${() => poner({ clock_mode: k, clock_minutes: k === 'round' ? 40 : 20 })}><b>${l}</b></button>`)}</div>
+        <label class="lbl" for="mi2">${ronda ? 'Minutos por ronda' : 'Minutos por jugador'}</label><input id="mi2" type="number" min="5" max="120" value=${c.clock_minutes} onChange=${e => poner({ clock_minutes: +e.target.value })} />
+        <label class="lbl" for="pz2">Premio en juego</label><input id="pz2" value=${c.prize || ''} onChange=${e => poner({ prize: e.target.value || null })} />
+      </div>
+      ${boss && c.status === 'playing' && html`<h3 class="sec">Volver a empezar</h3>
+      <div class="card form"><p class="hint">Borra los drafts y las partidas de este cubo y lo vuelve a ${c.is_test ? 'armado' : 'confirmado'}. Anotados, asado, gastos y fotos quedan. Los READY se borran: para arrancar de nuevo, todos lo tocan otra vez.</p><${Confirm2} label="Deshacer el arranque" onYes=${deshacer} /></div>`}
+      ${boss ? c.is_test ? html`<${Confirm2} label="Borrar cubo de prueba (con todo lo que tenga)" onYes=${borrar} />` : html`<${Confirm2} label="Cancelar cubo" onYes=${cancelar} />`
+        : html`<p class="hint">Cambiar el día o la sede, cancelar o borrar el cubo lo puede hacer ${S.name(c.created_by) || 'quien lo armó'}, el Admin o un moderador.</p>`}
+    </div>`;
+}
+
+const AjustesRuta = p => p.arg === 'tema' ? html`<${TemaIA} S=${p.S} />` : p.arg === 'cubo' && p.S.cubo ? html`<${AjustesCubo} S=${p.S} c=${p.S.cubo} />` : html`<${AjustesTab} ...${p} />`;
 const probarTema = f => { try { if (f) localStorage.setItem('cubo-tema-prueba', JSON.stringify(TE.paraGuardar(f))); else localStorage.removeItem('cubo-tema-prueba'); } catch {} dispatchEvent(new Event('cubo-tema')); };
 
 // ---------- Crear tema con tu IA ----------

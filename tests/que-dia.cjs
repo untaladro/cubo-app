@@ -92,9 +92,17 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     ok(!await p.$('button:has-text("Confirmar cubo")') && await p.isVisible('.row2 button:has-text("Me bajo")'), 'confirmado, anotarse o bajarse sigue a la vista');
     paso = 'cambiar el día vuelve a votar, conserva la lista y al elegir otra vez se confirma solo';
     await base("T.settings.find(x => x.key === 'mods').value = ['Taladro']; for (const n of ['Chori', 'LR', 'Manu', 'Raka', 'Turro', 'Taladro']) if (!T.signups.some(s => s.member_id === id(n))) T.signups.push({ cubo_id: c.id, member_id: id(n), created_at: new Date().toISOString() });"); await releer();
-    await p.click('.cfgbox summary'); await p.click('.cfgbox button:has-text("Cambiar el día")'); await p.click('.cfgbox button:has-text("Sí, cambiar el día")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")', { timeout: 3000 });
+    await p.click('.bar a.estado:has-text("Confirmado")'); await p.click('button:has-text("Cambiar el día")'); await p.click('button:has-text("Sí, cambiar el día")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")', { timeout: 3000 });
     e = await anotados(); ok(e.st === 'open' && !e.day && e.n.length === 6, 'cambiar el día tocó a los anotados: ' + JSON.stringify(e)); ok(/Falta: elegir la fecha/.test(await p.textContent('.body')), 'falta decir qué falta');
     await p.click('.card.vote >> nth=0 >> button:has-text("Elegir esta fecha")'); await confirmado(vie); e = await anotados(); ok(['Ash', 'Bachi', 'Luggah'].every(n => e.n.includes(n)), 'los que podían ese día quedan anotados: ' + e.n);
+
+    paso = 'en armado, la fecha elegida también se puede cambiar'; await base("c.status = 'open'; c.venue_id = null;"); await releer();
+    await p.click('.dchosen button:has-text("Cambiar")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")'); ok(!(await anotados()).day, 'no soltó la fecha');
+    paso = 'Ajustes: lo del cubo está aparte, se guarda y sin ser jefe no se cancela'; await base("c.status = 'confirmed'; c.day = a; T.settings.find(x => x.key === 'mods').value = [];", sab); await releer();
+    await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForSelector('h3:text-is("Mi cubero")'); await p.click('.seg2 button:has-text("Este cubo")'); await p.waitForSelector('h3:text-is("Cuándo y dónde")');
+    ok(!await p.$('button:has-text("Cancelar cubo")') && !await p.$('button:has-text("Cambiar el día")'), 'no es jefe: no puede cancelar ni cambiar el día'); await p.fill('#pz2', 'Un Fernet'); await p.press('#pz2', 'Tab'); await p.click('.seg2 button:has-text("Ajedrez")'); await p.waitForTimeout(250);
+    ok(await p.evaluate(() => { const c = JSON.parse(localStorage.getItem('fake-db')).t.cubos.find(x => x.prize === 'Un Fernet'); return c?.clock_mode === 'chess' && c.clock_minutes === 20; }), 'no guardó el premio o el reloj');
+    await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('a.estado');
 
     paso = 'el día del cubo la encuesta va abajo de todo lo del día';
     await base("c.day = a", dia(0)); await releer(); ok(await p.evaluate(() => { const q = document.querySelector('.quedia'), g = [...document.querySelectorAll('h3')].find(x => /Gastos/.test(x.textContent)); return !!(q && g && (g.compareDocumentPosition(q) & 4)); }), 'el día del cubo la encuesta va abajo');

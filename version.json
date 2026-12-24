@@ -1,10 +1,10 @@
 {
- "version": "0.17.0",
- "trae": "tema Dragon Ball Z con un guerrero para cada uno",
+ "version": "0.17.1",
+ "trae": "los ajustes del cubo, a la vista",
  "archivos": {
   "index.html": "98c7bca91f22",
-  "css/app.css": "18b4beb823a7",
-  "js/app.js": "c496e4fc76a8",
+  "css/app.css": "f5ff907e8b12",
+  "js/app.js": "feb874ac2f4b",
   "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sf2-capas.js": "c090a929f073",
   "js/avatares-sf2.js": "3a1697c680d9",
@@ -19,7 +19,7 @@
   "js/logic.js": "f5e98254c231",
   "js/sprite.js": "e4dcbff9ad00",
   "js/temas-catalogo.js": "f0a5051a18c1",
-  "js/temas-ejemplos.js": "09e8721b2f46",
+  "js/temas-ejemplos.js": "8d88d354a542",
   "js/temas-pedido.js": "d9276828fc4a",
   "js/temas.js": "2869911afd94",
   "js/ui.js": "d0a051c42773",

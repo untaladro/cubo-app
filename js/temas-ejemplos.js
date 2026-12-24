@@ -248,7 +248,9 @@ ${consola('zerg')}
 :is(.card,.deckbox,.match,.timer,.hero,.total,.hrow,.xf,.dlines){background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 rgba(0,0,0,.55)}
 .sec,.sel-t{color:var(--oro);-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:0 2px 0 #d3200f,0 4px 0 #000;letter-spacing:.03em}
 .sec :is(small,.mute){color:#cdd3f2}
-.btn{background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border:2px solid #000;border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #1f3f9e,0 6px 0 #000;font-size:17px;padding-top:4px;-webkit-text-stroke:3px #1b1740;paint-order:stroke fill;text-shadow:none;letter-spacing:.05em}
+.btn{background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border:2px solid #000;border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #1f3f9e,0 6px 0 #000;font-size:17px;padding-top:calc(8px + .29em);-webkit-text-stroke:3px #1b1740;paint-order:stroke fill;text-shadow:none;letter-spacing:.05em}
+.app .btn.small{padding-top:.29em}
+.app .crown{padding-top:calc(4px + .29em)}
 .lbl{font-size:15px;letter-spacing:.03em}
 .pb{font-size:26px;line-height:1;padding:7px 0 0}
 .app .attract .cta{font-size:12px;background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border-radius:10px;text-shadow:1px 1px 0 #000}

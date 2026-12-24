@@ -1,22 +1,29 @@
 // Fichas de ejemplo: Arcade, el de siempre, escrito como ficha (sirve de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
-// Consolas de cada raza: paneles, botones y la barra de abajo. Salen de las capturas oficiales de
-// StarCraft: Remastered (kit de prensa de Blizzard) con tools/consolas-reales.py: marcos y botones son
-// píxeles reales recortados ("9-slice"); la barra es el tramo central real de cada consola, entero. El marco
-// de los paneles zerg es carne dibujada (tools/consolas.py): el tubo real, repetido, parecía una soga.
-// m / b = cortes de la imagen (arriba, derecha, abajo, izquierda) y cuántos px de pantalla vale cada px.
+// Consolas de cada raza, con píxeles reales de las capturas oficiales de StarCraft: Remastered (kit de prensa
+// de Blizzard), recortados por tools/consolas-reales.py en "9-slice". m = paneles (con el grosor que ocupa cada lado), b = botones, base = la consola entera (barra de abajo), borde = lo que cierra
+// el banner: el lado de arriba de la base, o el tubo suelto en zerg. Cada pieza: cortes de la imagen (arriba,
+// derecha, abajo, izquierda) y cuántos px de pantalla vale cada px. alto = el de la consola de abajo; pico =
+// cuánto sobresale lo que no tapa (cajas, puntas de la trenza, cuerno); cuelga = cuánto baja el borde del banner.
 const CONSOLA = {
-  terran: { m: [[40, 38, 22, 38], .5], b: [[18, 18, 18, 18], .42], barra: { arriba: 18, fondo: '#08090c' } },
-  protoss: { m: [[56, 30, 24, 30], .45], b: [[18, 18, 18, 18], .42], barra: { arriba: 26, fondo: '#08090b' } },
-  zerg: { m: [[60, 42, 45, 42], 1 / 3], b: [[18, 18, 18, 18], .42], barra: { arriba: 30, fondo: '#190d08' } },
+  terran: { m: [[47, 40, 34, 40], .5, '20px 16px 14px'], b: [[23, 18, 20, 21], .42, '7px'], base: [[88, 220, 34, 303], .54], alto: 94, pico: 12, borde: ['base', [59, 220, 0, 303], .42], cuelga: 13 },
+  protoss: { m: [[56, 30, 24, 30], .45, '25px 14px 11px'], b: [[23, 18, 20, 21], .42, '7px'], base: [[118, 174, 38, 174], .54], alto: 108, pico: 19, borde: ['base', [78, 174, 0, 174], .42], cuelga: 13 },
+  zerg: { m: [[145, 311, 62, 311], .3, '27px 17px 15px'], b: [[23, 18, 20, 21], .42, '7px'], base: [[192, 311, 62, 105], .54], alto: 134, pico: 29, borde: ['borde', [98, 311, 0, 38], .42], cuelga: 20 },
 };
+const PIE = 61; // alto de los botones de la barra de abajo: adentro de la pantalla de la consola
 const consola = r => {
   const c = CONSOLA[r], u = k => `url(temas/starcraft/consola/${r}-${k}.webp)`;
-  const bi = (k, [s, f]) => { const w = s.map(x => Math.round(x * f * 10) / 10 + 'px').join(' ');
-    return `border-style:solid;border-width:${w};border-image:${u(k)} ${s.join(' ')} fill / ${w} / 0 round`; };
-  return `.card,.start.attract,.hiscore,.match,.deckbox,.p9{${bi('marco', c.m)};background:none;border-radius:0;clip-path:none;backdrop-filter:none}
+  const bi = (k, [s, f, grosor], como = 'round') => { const w = s.map(x => Math.round(x * f * 10) / 10 + 'px').join(' ');
+    return `border-style:solid;border-width:${grosor || w};border-image:${u(k)} ${s.join(' ')} fill / ${w} / 0 ${como}`; };
+  return `.card,.start.attract,.hiscore,.match,.deckbox,.p9{${bi('marco', c.m)};background:none;border-radius:0;box-shadow:none;clip-path:none;backdrop-filter:none}
 .btn:not(.ghost),.scores button,.attract .cta{${bi('boton', c.b)};background:none;border-radius:0;clip-path:none;box-shadow:none}
-.tabs{border:0;border-radius:0;box-shadow:none;padding-top:${c.barra.arriba}px;background:${u('barra')} center top/100% auto no-repeat,linear-gradient(transparent ${c.barra.arriba}px,${c.barra.fondo} ${c.barra.arriba}px)}`;
+.tabs{margin-top:-${c.alto - PIE}px;padding-top:${c.alto - PIE}px}
+.tabs::before{${bi('base', c.base, 'round stretch')}}
+.body{padding-bottom:${c.alto - PIE - c.pico + 14}px;scroll-padding-bottom:${c.alto - PIE}px}
+.app:has(.probando) .body{padding-bottom:${c.alto - PIE + 50}px}
+.life2{margin-bottom:${c.alto - PIE - c.pico}px}
+.probando,.pideav{bottom:calc(${c.alto - c.pico + 6}px + env(safe-area-inset-bottom))}
+.bar::after{bottom:-${c.cuelga}px;${bi(c.borde[0], c.borde.slice(1))}}`;
 };
 
 export const EJEMPLOS = {
@@ -37,7 +44,8 @@ export const EJEMPLOS = {
       'fondo-terran': 'temas/starcraft/fondo-terran.webp', 'fondo-protoss': 'temas/starcraft/fondo-protoss.webp', 'fondo-zerg': 'temas/starcraft/fondo-zerg.webp',
       'nave-terran': 'temas/starcraft/nave-terran.webp', 'nave-protoss': 'temas/starcraft/nave-protoss.webp', 'nave-zerg': 'temas/starcraft/nave-zerg.webp', 'nave-adjunta': 'temas/starcraft/nave-adjunta.webp',
       logo: 'temas/starcraft/logo.webp', adjunta: 'temas/starcraft/retratos/adjutant-c.webp',
-      minerales: 'temas/starcraft/minerales.webp', gas: 'temas/starcraft/gas.webp',
+      minerales: 'temas/starcraft/minerales.webp', gema: 'temas/starcraft/consola/protoss-gema.webp',
+      'gas-terran': 'temas/starcraft/gas-terran.webp', 'gas-protoss': 'temas/starcraft/gas-protoss.webp', 'gas-zerg': 'temas/starcraft/gas-zerg.webp',
       raynor: 'temas/starcraft/raynor.webp', artanis: 'temas/starcraft/artanis.webp', kerrigan: 'temas/starcraft/kerrigan.webp',
       'sup-terran': 'temas/starcraft/suministro-terran.webp', 'sup-protoss': 'temas/starcraft/suministro-protoss.webp', 'sup-zerg': 'temas/starcraft/suministro-zerg.webp' },
     iconos: { cal: 'img:terran', sword: 'img:protoss', cube: 'img:zerg' },
@@ -57,7 +65,6 @@ export const EJEMPLOS = {
 .app{isolation:isolate;background:#000;--retrato:var(--img-adjunta);--nave:var(--img-nave-adjunta);--fondo:var(--img-nave-adjunta)}
 .app::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.56) 40%,rgba(0,0,0,.74)),var(--fondo,none) center top/cover no-repeat}
 .app::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:40;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
-.bar{border-bottom:1px solid var(--line);box-shadow:0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(0,0,0,.6)}
 .bar h2{font-family:"StarCraft",var(--disp);font-size:20px;line-height:1.15;letter-spacing:1px;color:var(--a2);text-shadow:0 0 12px color-mix(in srgb,var(--a2) 60%,transparent),0 2px 0 #000}
 .app .bart h2{position:relative;font-size:16px;line-height:1.1;padding-left:64px;min-height:54px;max-height:none;display:flex;align-items:center;overflow:visible}
 .app .bart h2::before{content:"";position:absolute;left:0;top:50%;margin-top:-27px;width:52px;height:52px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),var(--retrato,none) center/cover;border:1px solid var(--a2);box-shadow:0 0 0 2px #000,0 0 12px color-mix(in srgb,var(--a2) 45%,transparent),inset 0 0 14px rgba(0,0,0,.7);animation:transmision 6s infinite}
@@ -76,14 +83,14 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .ticker{border-radius:0;background:rgba(0,0,0,.6);border:1px solid var(--line)}
 .ticker small{display:none}
 .tk-ad::before,.tk-cp::before{content:"";flex:none;width:18px;height:18px;margin-right:4px;background:var(--img-minerales) center/contain no-repeat}
-.tk-cp::before{background-image:var(--img-gas)}
+.tk-cp::before{background-image:var(--gas,var(--img-gas-terran))}
 .tk-cp .tk-cup{display:none}
 .tk-sup{display:flex;align-items:center;gap:4px;flex:none}
-.tk-sup::before{content:"";flex:none;width:18px;height:18px;background:var(--suministro,var(--img-sup-terran)) center/contain no-repeat;image-rendering:pixelated}
+.tk-sup::before{content:"";flex:none;width:18px;height:18px;background:var(--suministro,var(--img-sup-terran)) center/contain no-repeat}
 .tk-sup b{font-family:var(--disp);color:#3ef03e;text-shadow:0 1px 0 #000}
 .tk-sup b.full{color:#ff2e2e}
 .tabs a{font-family:"StarCraft",var(--disp);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mute);text-shadow:0 1px 2px #000,0 0 6px #000,0 0 10px #000}
-.tabs a svg{width:30px;height:30px;opacity:.8;filter:grayscale(.6) drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000)}
+.tabs a svg{width:28px;height:28px;margin-bottom:1px;opacity:.8;filter:grayscale(.6) drop-shadow(0 0 2px #000) drop-shadow(0 0 5px #000)}
 .tabs a.on{color:var(--a2);text-shadow:0 0 8px var(--a2);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--a2) 28%,transparent),transparent 70%)}
 .tabs a.on svg{opacity:1;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 7px var(--a2))}
 .plup{display:none}
@@ -98,7 +105,14 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .attract .cta{font-family:var(--disp);border-radius:2px;background:color-mix(in srgb,var(--a1) 40%,black);border:1px solid color-mix(in srgb,var(--a1) 60%,white);box-shadow:inset 0 0 12px var(--a1);color:#fff}
 .attract .credit{font-family:var(--disp);color:var(--a3)}
 .hiscore{border-radius:0;border:1px solid var(--line);background:rgba(0,0,0,.55);font-family:var(--disp)}
-/* encabezado: la escena de cada raza */
+/* encabezado: la escena de cada raza, cerrada abajo por el borde de su consola */
+.bar{position:relative;z-index:5;border-bottom:0;padding-bottom:18px}
+.bar::after{content:"";position:absolute;left:0;right:0;z-index:-1;pointer-events:none;filter:drop-shadow(0 4px 5px rgba(0,0,0,.75))}
+.body{padding-top:30px}
+/* abajo, la consola entera: los emblemas van en la pantalla y lo que se desplaza pasa por detrás */
+.tabs,.app .tabs{position:relative;z-index:6;background:none;border:0;border-radius:0;box-shadow:none;pointer-events:none}
+.tabs::before{content:"";position:absolute;inset:0;z-index:-1;filter:drop-shadow(0 -3px 5px rgba(0,0,0,.7))}
+.tabs a{pointer-events:auto;padding:3px 0 15px;height:61px;box-sizing:border-box}
 .bar{background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.12) 55%,rgba(0,0,0,.3)),linear-gradient(180deg,rgba(0,0,0,.1) 35%,rgba(0,0,0,.72)),var(--nave) var(--lado,center)/cover}
 .barsub,.bar small{color:#d5e2ee;text-shadow:0 1px 2px #000,0 0 6px #000}
 .start.attract::before{content:"";display:block;width:min(78%,290px);aspect-ratio:584/242;margin:2px auto -6px;background:var(--img-logo) center/contain no-repeat}
@@ -127,6 +141,8 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .wav{margin-top:74px;border:2px solid var(--a2);box-shadow:0 0 26px color-mix(in srgb,var(--a2) 60%,transparent)}
 /* la partida y los dados: consola, sin restos del Arcade */
 .hp,.pside .hp{position:relative;width:92%;height:17px;transform:none;background:#0b0f0b;border:1px solid #6b7a88;box-shadow:0 0 0 1px #000,0 0 8px rgba(0,0,0,.8);padding:2px}
+.pside .hp{flex:none}
+@media (max-height:700px){.pside .hp{height:9px;padding:1px}.life2.celu:has(.extra){grid-template-rows:minmax(0,.9fr) auto auto minmax(0,1.1fr)}}
 .hp i{background:linear-gradient(180deg,#a5ff86,#35d41f 45%,#128a08);box-shadow:0 0 9px rgba(62,240,62,.55);transition:width .25s ease-out}
 .hp.media i{background:linear-gradient(180deg,#fff0a0,#f2c21c 45%,#a87408);box-shadow:0 0 9px rgba(242,194,28,.55)}
 .hp.poca i{background:linear-gradient(180deg,#ffb09a,#f0341c 45%,#8f0d04);box-shadow:0 0 11px rgba(240,52,28,.8)}
@@ -178,8 +194,6 @@ ${consola('terran')}
         estilo: `
 .app{--emblema:var(--img-terran);--fondo:var(--img-fondo-terran);--nave:var(--img-nave-terran);--lado:center 40%;--retrato:var(--img-raynor);--suministro:var(--img-sup-terran)}
 ${consola('terran')}
-.bar::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:3px;background:repeating-linear-gradient(-45deg,var(--a3) 0 8px,#111 8px 16px);opacity:.85}
-.bar{position:relative}
 ` },
       // Protoss: Aiur, oro y energía celeste
       partida: { oscuro: { fondo: '#060a18', panel: '#101a36', acento: '#1e9fd6', destacado: '#f3c04a', info: '#62f0ff', linea: '#c9a43a',
@@ -188,10 +202,12 @@ ${consola('terran')}
         sonidos: { ding: 'temas/starcraft/sonidos/p-investigacion.mp3', error: 'temas/starcraft/sonidos/p-minerales.mp3', full: 'temas/starcraft/sonidos/p-purga.mp3',
           vs: 'temas/starcraft/sonidos/nuclear.mp3', win: 'temas/starcraft/sonidos/p-poder.mp3', ko: 'temas/starcraft/sonidos/p-pilones.mp3' },
         estilo: `
-.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--nave:var(--img-nave-protoss);--retrato:var(--img-artanis);--suministro:var(--img-sup-protoss)}
+.app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--nave:var(--img-nave-protoss);--retrato:var(--img-artanis);--gas:var(--img-gas-protoss);--suministro:var(--img-sup-protoss)}
 .app{--dado:#17408f;--dado-linea:#62f0ff;--dado-tinta:#effdff;--dado-letra:"StarCraft"}
 .dd{--pano:#12305a;--madera:#b08a2e;--vaso:#1f3f7a}
 ${consola('protoss')}
+.tabs::after{content:"";position:absolute;left:50%;top:10px;width:74px;height:30px;margin-left:-37px;background:var(--img-gema) center/contain no-repeat}
+.bar::before{content:"";position:absolute;left:50%;bottom:-10px;width:57px;height:24px;margin-left:-28px;background:var(--img-gema) center/contain no-repeat;pointer-events:none}
 .ctl{background:linear-gradient(#1a2650,#060a18);border-block:2px solid var(--line)}
 .tool,.rbar button{border-radius:10px 2px;background:linear-gradient(#24357a,#0c1430)}
 .lb,.pb{border:1px solid var(--line);border-radius:14px 3px;background:radial-gradient(ellipse at 50% 0,rgba(98,240,255,.35),transparent 65%),linear-gradient(#24357a,#0a1130);color:#dff8ff;box-shadow:inset 0 0 0 1px #000,0 0 10px rgba(98,240,255,.3);text-shadow:0 0 8px #62f0ff}
@@ -214,7 +230,7 @@ ${consola('protoss')}
       cubo: { oscuro: { fondo: '#0e0510', panel: '#22102a', texto: '#f3e6f2', apagado: '#b996b8', acento: '#9b2fae', destacado: '#ff9a3c', info: '#c6ff3d', linea: '#6a2462', tarjeta: '#22102a', tarjeta2: '#3a1640', ok: '#c6ff3d' },
         sonidos: { ding: 'temas/starcraft/sonidos/z-evolucion.mp3', error: 'temas/starcraft/sonidos/z-minerales.mp3', full: 'temas/starcraft/sonidos/z-overlords.mp3' },
         estilo: `
-.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--nave:var(--img-nave-zerg);--lado:center 55%;--retrato:var(--img-kerrigan);--suministro:var(--img-sup-zerg)}
+.app{--emblema:var(--img-zerg);--fondo:var(--img-fondo-zerg);--nave:var(--img-nave-zerg);--lado:center 55%;--retrato:var(--img-kerrigan);--gas:var(--img-gas-zerg);--suministro:var(--img-sup-zerg)}
 ${consola('zerg')}
 .p9{border-radius:22px 8px 26px 6px/12px 20px 8px 24px}
 .card,.p9{animation:latido 3.2s ease-in-out infinite}

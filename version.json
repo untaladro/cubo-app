@@ -1,6 +1,6 @@
 {
  "version": "0.19.1",
- "trae": "StarCraft: una unidad distinta para cada uno",
+ "trae": "StarCraft: consolas enteras y una unidad distinta cada uno",
  "archivos": {
   "index.html": "98c7bca91f22",
   "css/app.css": "5019f72d73a8",
@@ -20,7 +20,7 @@
   "js/logic.js": "f5e98254c231",
   "js/sprite.js": "e4dcbff9ad00",
   "js/temas-catalogo.js": "f0a5051a18c1",
-  "js/temas-ejemplos.js": "4eda2a9426f0",
+  "js/temas-ejemplos.js": "512f0e6b437d",
   "js/temas-pedido.js": "d9276828fc4a",
   "js/temas.js": "13bc96d42747",
   "js/ui.js": "9eb3511c43d5",

@@ -2,6 +2,7 @@
 @font-face{font-family:"Press Start 2P";font-weight:400;font-display:swap;src:url(../fuentes/press-start-2p.woff2) format("woff2")}
 @font-face{font-family:"Luckiest Guy";font-weight:400;font-display:swap;src:url(../fuentes/luckiest-guy.woff2) format("woff2")}
 @font-face{font-family:"VT323";font-weight:400;font-display:swap;src:url(../fuentes/vt323.woff2) format("woff2")}
+@font-face{font-family:"Bangers";font-weight:400;font-display:swap;src:url(../fuentes/bangers.woff2) format("woff2")}
 @font-face{font-family:"Bungee";font-weight:400;font-display:swap;src:url(../fuentes/bungee.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(../fuentes/barlow-condensed-500.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../fuentes/barlow-condensed-700.woff2) format("woff2")}
@@ -1327,6 +1328,7 @@ button.pl:disabled{cursor:default}
 .pside .sale[aria-pressed=true]{background:var(--c-ok);color:var(--c-ol);border:1px solid var(--c-ol)}
 .pside .vidas{margin:0;min-height:1.2em;max-width:100%;overflow:hidden;white-space:nowrap;font-size:.9em;line-height:1.2;color:var(--mute)}
 .pside .vidas b{color:var(--ink)}
+.pside .pips{justify-content:center}
 .medio{min-width:0}
 .extra{display:flex;align-items:center;gap:8px;padding:7px 8px;background:var(--c-live-panel);color:var(--c-cream);border-bottom:2px solid var(--c-ol);font-family:var(--body);line-height:1.15}
 .extra b{flex:1;font-weight:700}

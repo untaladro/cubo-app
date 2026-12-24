@@ -53,11 +53,10 @@ assert.ok(!ped.includes('undefined'));
 assert.ok(ped.includes('Zelda'));
 assert.ok(T.validar(ped.match(/```json\n([\s\S]*?)\n```/)[1]).ficha, 'el ejemplo del pedido valida');
 assert.equal(P.recortar('.a{x:1}@keyframes k{0%{o:0}}.b{y:2}', 2), '.a{x:1}\n@keyframes k{0%{o:0}}\n/* … más reglas */');
-// Avatares de Street Fighter: cada opción de cada rasgo se dibuja, entera y con colores de verdad
-const { figura } = await import('../js/avatares-sf2.js'), { TRAITS, PRESETS } = await import('../js/sprite.js');
-for (const pelo of TRAITS.hair.opts.keys()) for (const [k, r] of Object.entries(TRAITS)) for (let i = 0; i < (r.opts || r.colors).length; i++) {
-  const f = figura({ ...PRESETS.Taladro, hair: pelo, [k]: i }), n = f.filter(Boolean);
-  assert.ok(f.length === 112 * 128 && n.length > 7000 && n.every(c => /^#[0-9a-f]{6}$/.test(c)), `avatar ${pelo} ${k} ${i}`); }
-for (const [k, r] of Object.entries(TRAITS)) if (r.opts && k !== 'band') assert.equal(new Set(r.opts.map((_, i) => figura({ ...PRESETS.Taladro, [k]: i }).join())).size, r.opts.length, 'dos opciones iguales en ' + k);
+// Avatares de Street Fighter: los 17, cada cubero con uno que existe, y la paleta nueva respeta los brillos del dibujo
+const SF = await import('../js/avatares-sf2.js'); assert.equal(new Set(SF.RASGOS.p.opts).size, 17);
+for (const nick of ['Taladro', 'Raka', 'Gugu', 'Alguien nuevo', '']) { const t = SF.rasgos({ nick }); for (const [k, r] of Object.entries(SF.RASGOS)) assert.ok(t[k] >= 0 && t[k] < (r.opts || r.colors).length, `${nick} ${k}`); assert.ok(SF.claves(t).includes('f')); }
+assert.deepEqual(SF.rasgos({ nick: 'Raka', avatar: { sf: { p: 99, f: 3 } } }).p, SF.rasgos({ nick: 'Raka' }).p, 'un personaje que no existe no rompe nada');
+{ const t = SF.tabla([40, 95, 161, 233], ['#101010', '#404040', '#909090', '#f0f0f0']); assert.deepEqual([t[0], t[40 * 3], t[161 * 3]], [0, 16, 144]); for (let l = 1; l < 256; l++) assert.ok(t[l * 3] >= t[l * 3 - 3], 'más claro nunca queda más oscuro'); }
 assert.equal(T.validar({ ...EJEMPLOS.arcade, avatares: '../x' }).ficha.avatares, undefined, 'solo avatares conocidos');
 console.log('temas ok');

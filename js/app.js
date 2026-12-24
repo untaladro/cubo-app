@@ -55,7 +55,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.20.0';
+const VERSION = '0.21.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -1353,7 +1353,7 @@ function Fotos({ S, c, title = 'Fotos del día' }) {
   const ps = (S.cubo_photos || []).filter(p => p.cubo_id === c.id).sort((a, b) => (a.kind === 'admin' ? -1 : 0) - (b.kind === 'admin' ? -1 : 0) || (a.created_at || '').localeCompare(b.created_at || ''));
   const [zoom, setZoom] = useState(null);
   return html`<section class="dsec" aria-labelledby=${'fotos-' + c.id}>
-    <h3 class="sec" id=${'fotos-' + c.id}>📷 ${title} ${ps.length > 0 && html`<span class="mute">· ${ps.length}</span>`}</h3>
+    <h3 class="sec" id=${'fotos-' + c.id}><span class="emo">📷</span> ${title} ${ps.length > 0 && html`<span class="mute">· ${ps.length}</span>`}</h3>
     ${ps.length > 0 ? html`<div class="pgrid">${ps.map(p => html`<button class=${'ph ' + p.kind} onClick=${() => setZoom(p)} aria-label=${p.kind === 'admin' ? 'Foto del admin' : 'Foto'}><img loading="lazy" src=${p.url} alt="" />${p.kind === 'admin' && html`<b>♛ ADMIN</b>`}</button>`)}</div>`
       : ''}
     <${PhotoUp} S=${S} c=${c} />
@@ -1456,7 +1456,7 @@ function FreeMatches({ S }) {
   </section>`;
 }
 
-const Tools = ({ S }) => html`<section class="dsec tools" aria-labelledby="tools-h"><h3 class="sec" id="tools-h">🎲 Dados y moneda</h3><${Dice} inline /><${DaditosLink} S=${S} /></section>`;
+const Tools = ({ S }) => html`<section class="dsec tools" aria-labelledby="tools-h"><h3 class="sec" id="tools-h"><span class="emo">🎲</span> Dados y moneda</h3><${Dice} inline /><${DaditosLink} S=${S} /></section>`;
 // ---------- Daditos (sin base: ver js/daditos.js) ----------
 const PIPS = { 1: [[8, 8]], 2: [[4.6, 4.6], [11.4, 11.4]], 3: [[4.6, 4.6], [8, 8], [11.4, 11.4]], 4: [[4.6, 4.6], [11.4, 4.6], [4.6, 11.4], [11.4, 11.4]],
   5: [[4.6, 4.6], [11.4, 4.6], [8, 8], [4.6, 11.4], [11.4, 11.4]], 6: [[4.6, 4], [11.4, 4], [4.6, 8], [11.4, 8], [4.6, 12], [11.4, 12]] };
@@ -1915,7 +1915,7 @@ function Live({ S, m, c }) {
         ${!m.is_free && m.g1 == null && (!sale || sale === s) && html`<button class="sale" aria-pressed=${sale === s} onClick=${() => marcarSale(s)} aria-label=${(sale === s ? 'Sale ' : 'Marcar que sale ') + S.name(p?.id)}>${sale === s ? 'SALE' : '¿SALE?'}</button>`}</div>
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
         <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
-      <div class=${'hp' + (life <= 5 ? ' poca' : life <= 10 ? ' media' : '')}><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
+      <div class=${'hp' + (life <= 5 ? ' poca' : life <= 10 ? ' media' : '')} style=${{ '--v': Math.max(0, Math.min(100, life * 5)) + '%' }}><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
       <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${!!del['l' + s]?.d && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
       <p class="vidas" aria-label="Historial de vidas">${rec.length > 1 && html`${rec.length > 9 ? '… ' : ''}${rec.slice(-9, -1).map(x => x + ' → ')}<b>${life}</b>`}</p>
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>

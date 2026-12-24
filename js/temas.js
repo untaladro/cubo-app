@@ -16,7 +16,7 @@ export const FUENTES = {
 };
 
 // Las que ya vienen con la app (carpeta fuentes, declaradas en css/app.css): no se piden a Google.
-const PROPIAS = ['Press Start 2P', 'VT323', 'Luckiest Guy', 'Bungee', 'Barlow Condensed', 'Michroma', 'Rajdhani'];
+const PROPIAS = ['Press Start 2P', 'VT323', 'Luckiest Guy', 'Bungee', 'Bangers', 'Barlow Condensed', 'Michroma', 'Rajdhani'];
 
 // Claves de color de la ficha -> variable CSS. Las que falten salen del estilo base.
 export const COLORES = {

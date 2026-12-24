@@ -1,3 +1,3 @@
 Fuentes de la app y de los temas que vienen con ella (solo letras latinas), bajadas de Google Fonts para que abran sin señal.
-Barlow Condensed, Bungee, VT323, Press Start 2P, Michroma y Rajdhani: licencia SIL Open Font License 1.1 (openfontlicense.org).
+Barlow Condensed, Bungee, Bangers, VT323, Press Start 2P, Michroma y Rajdhani: licencia SIL Open Font License 1.1 (openfontlicense.org).
 Luckiest Guy: licencia Apache 2.0 (apache.org/licenses/LICENSE-2.0).

@@ -12,7 +12,7 @@
       members: nicks.map(n => ({ id: uid(), user_id: null, nick: n, status: 'ghost', avatar_url: null, pay_alias: null, created_at: now() })),
       venues: [], seasons: [{ year: 2026, name: 'IRUCUP', prize: 'Llaverito' }, { year: 2025, name: 'IORIOCUP', prize: null }],
       cubos: [], cubo_dates: [], date_votes: [], cubo_venues: [], signups: [], drafts: [], matches: [],
-      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], mazos: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
+      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], mazos: [], anuncios: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
     },
   };
   if (!load()) {
@@ -35,8 +35,9 @@
   addEventListener('storage', e => {
     if (e.key !== K || !e.newValue || localStorage.getItem('fake-dos') !== '1') return;
     const antes = db; db = JSON.parse(e.newValue);
-    for (const t of ['matches', 'drafts', 'cubos', 'signups']) for (const r of db.t[t]) { const o = antes.t[t].find(x => x.id && x.id === r.id); if (JSON.stringify(o) !== JSON.stringify(r)) emit(t, o ? 'UPDATE' : 'INSERT', r, o || {}); }
+    for (const t of ['matches', 'drafts', 'cubos', 'signups', 'anuncios']) for (const r of db.t[t]) { const o = antes.t[t].find(x => x.id && x.id === r.id); if (JSON.stringify(o) !== JSON.stringify(r)) emit(t, o ? 'UPDATE' : 'INSERT', r, o || {}); }
     for (const r of db.t.settings) if (JSON.stringify(antes.t.settings.find(x => x.key === r.key)) !== JSON.stringify(r)) emit('settings', 'UPDATE', r, r);
+    for (const r of antes.t.anuncios || []) if (!db.t.anuncios.some(x => x.id === r.id)) emit('anuncios', 'DELETE', {}, r);
     soy();
   });
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
@@ -52,6 +53,7 @@
     if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
     if (t === 'matches') Object.assign(d, { is_free: !!d.is_free, created_by: d.created_by || meId(), live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, p1_ok: false, p2_ok: false, updated_at: now() });
     if (t === 'cubo_photos') Object.assign(d, { kind: d.kind || 'dia', uploaded_by: d.uploaded_by || meId(), created_at: now() });
+    if (t === 'anuncios') Object.assign(d, { member_id: d.member_id || meId(), created_at: now() });
     if (t === 'mazos') Object.assign(d, { id: d.id || uid(), uploaded_by: d.uploaded_by || meId(), created_at: now() });
     if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0, dropped: d.dropped || [] });
     return d;

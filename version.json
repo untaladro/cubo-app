@@ -1,10 +1,10 @@
 {
  "version": "0.20.0",
- "trae": "cada uno elige su tema en Ajustes",
+ "trae": "tu propio tema, y anuncios del Admin para todos",
  "archivos": {
   "index.html": "98c7bca91f22",
-  "css/app.css": "82068681acd0",
-  "js/app.js": "3bb7aaead589",
+  "css/app.css": "383c8691b1e8",
+  "js/app.js": "d74856850356",
   "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sc2.js": "fd5df88aaff6",
   "js/avatares-sf2-capas.js": "c090a929f073",
@@ -13,7 +13,7 @@
   "js/avatares-tortugas.js": "265ed0843809",
   "js/config.js": "f4db68d6a37d",
   "js/daditos.js": "dcd944bd4292",
-  "js/db.js": "768788d23ff8",
+  "js/db.js": "ea8c01d9b0be",
   "js/dice3d.js": "c7ea5f7188c3",
   "js/fichas.js": "19c9e24c3c9f",
   "js/libre.js": "719826327f71",

@@ -29,9 +29,9 @@ export async function login(nick, pin) {
 export const logout = () => sb.auth.signOut({ scope: 'local' });
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos', 'anuncios']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
@@ -69,12 +69,13 @@ export async function loadTable(t) {
 export function subscribe(onChange, onStatus = () => {}, onListo = () => {}) {
   const ch = sb.channel('db');
   ch.on('system', {}, p => { if (p?.extension === 'postgres_changes' && p.status === 'ok') onListo(); });
-  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs', 'mazos'].includes(t)))
+  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs', 'mazos', 'anuncios'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
   ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));
-  // Las fotos de mazos van en otro canal: si la tabla no está, no se cae el de las partidas.
-  const mz = sb.channel('mazos').on('postgres_changes', { event: '*', schema: 'public', table: 'mazos' }, p => onChange('mazos', p));
+  // Las fotos de mazos y los anuncios van en otro canal: si falta una tabla, no se cae el de las partidas.
+  const mz = sb.channel('mazos').on('postgres_changes', { event: '*', schema: 'public', table: 'mazos' }, p => onChange('mazos', p))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'anuncios' }, p => onChange('anuncios', p));
   mz.subscribe();
   return () => { sb.removeChannel(ch); sb.removeChannel(mz); };
 }

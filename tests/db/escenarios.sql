@@ -359,3 +359,12 @@ insert into mazos (cubo_id, n, member_id, url, uploaded_by) select cubo_id, 2, m
 with b as (delete from mazos returning 1) select count(*) as borradas from b;
 select as_user(1); update mazos set url = 'u3'; select reset_cubo((select id from cubos where title = 'finde')); select count(*) as drafts from drafts where cubo_id = (select id from cubos where title = 'finde');
 select url as sigue from mazos; reset role; set role anon; select count(*) as sin_entrar from mazos; reset role;
+\echo '86) Anuncios: lo manda Taladro (mod) y le llega a Raka; Chori lo lee pero no puede mandar, borrar ni cambiar; nadie firma por otro; sin entrar no se ve'
+reset role; delete from avisos; delete from aviso_prefs; set role authenticated; select as_user(1);
+insert into anuncios (texto) values ('Se corre a las 14'); insert into anuncios (texto) values ('   ');
+insert into anuncios (texto, member_id) select 'trucho', id from members where nick = 'Raka';
+reset role; select string_agg(nick_de(member_id) || ':' || title || ':' || body, ',') as avisos from avisos where kind = 'anuncio';
+set role authenticated; select as_user(5); insert into anuncios (texto) values ('de Chori');
+with a as (update anuncios set texto = 'pisado' returning 1) select count(*) as cambiados from a; with a as (delete from anuncios returning 1) select count(*) as borrados from a;
+select texto as lee_chori from anuncios; reset role; set role anon; select count(*) as sin_entrar from anuncios; reset role;
+set role authenticated; select as_user(4); with a as (delete from anuncios returning 1) select count(*) as borra_el_admin from a; reset role;

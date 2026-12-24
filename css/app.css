@@ -1233,6 +1233,11 @@ a.mybal::after{margin-left:0}
 .pideav-b{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-end;gap:12px}
 .pideav-b .btn{width:auto;padding:0 18px;text-decoration:none;display:inline-flex;align-items:center}
 .app[data-skin=arcade] .pideav{border:3px solid var(--c-ol);box-shadow:4px 4px 0 var(--c-ol)}
+.app .pideav.anuncio{border-color:var(--gold);align-items:start}
+.anuncio a,.anun a{color:inherit}
+.anuncio-t{min-width:0}.anuncio-t p,.pideav .anuncio-t p{margin:0;line-height:1.3;white-space:pre-wrap;overflow-wrap:anywhere}
+.anuncio .anuncio-t{grid-column:2/-1;max-height:42vh;overflow-y:auto}.anuncio-q small{opacity:.75}
+.anun{display:grid;grid-template-columns:auto 1fr auto;gap:4px 10px;align-items:start}
 @keyframes pideav-in{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 
 /* ---------- recorrido de bienvenida ---------- */

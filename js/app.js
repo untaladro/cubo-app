@@ -270,7 +270,7 @@ function App() {
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
     ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : prueba ? !(tab === 'ajustes' && arg === 'tema') && html`<div class="probando" role="status"><span>🎨 Probando <b>${prueba.nombre}</b></span><a href="#ajustes/tema">Editar</a><button onClick=${() => probarTema(null)}>Quitar</button></div>`
-      : (tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]) && html`<${PideAvisos} />`}
+      : html`<${Cartel} S=${S} jugando=${tab === 'partida' || tab === 'daditos'} pide=${tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
       html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}</a>`)}</nav>`);
 }
@@ -2108,6 +2108,7 @@ function GenteTab({ S }) {
       ${pend.length > 0 && html`<h3 class="sec">Para aprobar</h3>${pend.map(m => html`<div class="card vote"><div class="vh"><span class="who2"><${Av} m=${m} /> <b>${m.nick}</b></span></div>
         <p class="hint">${m.self_made ? 'Apodo nuevo.' : 'Reclama un apodo de la lista: fijate que sea él antes de aprobar.'}</p>
         <div class="seg3"><button onClick=${run(async () => { if (!confirm(`¿Seguro que ${m.nick} es quien dice ser? Si no lo conocés, preguntá en el grupo antes de aprobar.`)) return; await api.update('members', { id: m.id }, { status: 'active' }); toast(m.nick + ' aprobado'); })}>Aprobar</button><button onClick=${() => kick(m)}>Rechazar</button></div></div>`)}`}
+      <${Anuncios} S=${S} boss=${isAdmin || isMod} />
       <h3 class="sec">Miembros</h3>
       <div class="stand">${act.map(m => html`<div class="st"><${Av} m=${m} /><span class="nm">${m.nick}</span><span class="mute">${m.id === S.adminId ? '♛' : ''}${(S.settings.mods || []).includes(m.nick) ? ' MOD' : ''}</span>
         ${canKick(m) && html`<button class="link kick" onClick=${() => setKicking(kicking === m.id ? null : m.id)}>Echar</button>`}</div>
@@ -2333,7 +2334,7 @@ function Lento() {
 }
 
 // ---------- avisos en el celu (Web Push) ----------
-const AV_KINDS = [['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
+const AV_KINDS = [['anuncio', 'Anuncios del Admin y los mods'], ['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
   ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'], ['daditos', 'Te invitan a Daditos'],
   ['copa', 'Nombre de la Copa'], ['aprobar', 'Alguien espera aprobación']];
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -2404,12 +2405,47 @@ function PideAvisos() {
   </div>`;
 }
 
+// ---------- anuncios del Admin y los mods ----------
+// Lo visto se guarda en el celu. No se muestran los de hace más de 3 días ni los propios.
+let pasado = null;
+const VISTO = 'cubo-anuncio-visto', DIAS3 = 3 * 864e5;
+const anunciosNuevos = S => { const desde = Math.max(+pref.get(VISTO, 0) || 0, Date.now() - DIAS3);
+  return (S.anuncios || []).filter(a => a.member_id !== S.me.id && Date.parse(a.created_at) > desde).sort((a, b) => a.created_at.localeCompare(b.created_at)); };
+const conLinks = t => t.split(/(https?:\/\/[^\s<>"]+)/).map((x, i) => i % 2 ? html`<a href=${x} target="_blank" rel="noopener noreferrer">${x.replace(/^https?:\/\/(www\.)?/, '').slice(0, 40)}</a>` : x);
+// Lo que va abajo de todo: el anuncio sin ver y, si no hay, el pedido de activar los avisos.
+// En plena partida el anuncio pasa como un cartelito y queda esperando para cuando se sale.
+function Cartel({ S, jugando, pide }) {
+  const [, redibujar] = useState(0), lista = anunciosNuevos(S), a = lista[0], n = lista.length, quien = a && S.name(a.member_id);
+  useEffect(() => { if (!a) return; if (!jugando) play('coin'); else if (pasado !== a.id) { pasado = a.id; toast(`📣 ${quien}: ${a.texto.length > 90 ? a.texto.slice(0, 90) + '…' : a.texto}`); } }, [a?.id, jugando]);
+  if (!a) return pide ? html`<${PideAvisos} />` : null;
+  if (jugando) return null;
+  const listo = () => { pref.set(VISTO, Date.parse(a.created_at)); play('tick'); redibujar(x => x + 1); };
+  return html`<div class="pideav anuncio" role="region" aria-label="Anuncio">
+    <${Av} m=${S.mem.get(a.member_id)} />
+    <div class="anuncio-t"><p class="anuncio-q"><b>${quien}</b> <small>${horaDe(a.created_at).replace(/^las /, 'hoy ')}</small></p><p>${conLinks(a.texto)}</p></div>
+    <div class="pideav-b">${n > 1 && html`<small>1 de ${n}</small>`}<button class="btn small" onClick=${listo}>${n > 1 ? 'Siguiente' : 'Entendido'}</button></div>
+  </div>`;
+}
+function Anuncios({ S, boss }) {
+  const [t, setT] = useState(''), [va, setVa] = useState(false), lista = [...(S.anuncios || [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3);
+  const mandar = run(async () => { const texto = t.trim(); if (!texto) throw new Error('Escribí el anuncio'); setVa(true); try { await api.insert('anuncios', { texto }); setT(''); toast('Mandado a todos'); play('coin'); } finally { setVa(false); } });
+  const borrar = run(async a => { if (!confirm('¿Borrar este anuncio para todos?')) return; await api.remove('anuncios', { id: a.id }); toast('Anuncio borrado'); });
+  if (!S.anuncios || (!boss && !lista.length)) return null;
+  return html`<h3 class="sec">Anuncios</h3>
+    ${boss && html`<form class="card form" onSubmit=${mandar}>
+      <textarea rows="3" maxlength="280" aria-label="Anuncio para todos" placeholder="ej: Mañana arrancamos 13 en punto" value=${t} onInput=${e => setT(e.target.value)} />
+      <button class="btn" type="submit" disabled=${va || !t.trim()}>Mandar a todos</button>
+      <p class="hint">Le llega al celu a quien tiene los avisos activados. Los demás lo ven al abrir la app.</p></form>`}
+    ${lista.map(a => html`<div class="card anun" key=${a.id}><${Av} m=${S.mem.get(a.member_id)} /><div class="anuncio-t"><p class="anuncio-q"><b>${S.name(a.member_id)}</b> <small>${horaDe(a.created_at).replace(/^las /, 'hoy ')}</small></p><p>${conLinks(a.texto)}</p></div>
+      ${boss && html`<button class="del" aria-label="Borrar anuncio" onClick=${() => borrar(a)}>✕</button>`}</div>`)}`;
+}
+
 // Recorrido de bienvenida: la primera vez en este celu (y desde Ajustes cuando quieras).
 const TOUR = [
   { k: 'cal', t: 'iasejuega', d: ['Acá se arma el próximo cubo: votás la fecha, proponés sede y te anotás.', 'También van el asado, los gastos (quién pagó y quién debe) y las fotos del día.'] },
   { k: 'sword', t: 'Partida', d: ['El día del cubo se sortean las rondas y ves contra quién jugás.', 'En la partida llevás la vida en vivo, aunque se corte la señal. Al final, cada uno firma el resultado.', 'Sin cubo en juego: partidas libres y Daditos.'] },
   { k: 'cube', t: 'Cubo', d: ['Las cartas de cada cubo. Tocá una para ver su ficha: texto oficial, dorso, fichas relacionadas, mazmorra y rulings.', 'El buscador encuentra por mecánica (iniciativa, monarca, tesoro…). En "Mi mazo" armás el tuyo.'] },
-  { k: 'cup', t: 'Arriba de todo', d: ['🏆 La Copa del año, el histórico y la liga.', '👥 La gente del grupo.', '⚙️ Ajustes: tu avatar, el tema, el sonido y los avisos.'] },
+  { k: 'cup', t: 'Arriba de todo', d: ['🏆 La Copa del año, el histórico y la liga.', '👥 La gente del grupo y los anuncios.', '⚙️ Ajustes: tu avatar, el tema, el sonido y los avisos.'] },
 ];
 function Tour({ onClose }) {
   const [i, setI] = useState(0), p = TOUR[i], ultimo = i === TOUR.length - 1;

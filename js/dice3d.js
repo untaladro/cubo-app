@@ -96,7 +96,7 @@ function drawDie(ctx, die, q, cx, cy, size, sq, theme) {
       for (const [x, y] of PIPS[f.label]) { ctx.beginPath(); ctx.arc(x * 30, y * 30, f.label === 1 ? 17 : 11, 0, 7); ctx.fill(); }
     } else {
       const t = String(f.label);
-      ctx.font = `400 ${t.length > 1 ? 30 : 36}px "Luckiest Guy", "Bungee", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `400 ${t.length > 1 ? 30 : 36}px ${theme.letra ? theme.letra + ',' : ''}"Luckiest Guy", "Bungee", sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = 5; ctx.strokeStyle = theme.edge; ctx.strokeText(t, 0, 6); ctx.fillStyle = theme.ink; ctx.fillText(t, 0, 6);
       if (t === '6' || t === '9') ctx.fillRect(-9, 22, 18, 4);
     }
@@ -105,6 +105,12 @@ function drawDie(ctx, die, q, cx, cy, size, sq, theme) {
 }
 
 const THEMES = { 6: { body: [246, 240, 226], edge: '#1a1a1a', ink: '#141414', one: '#d4202a' }, 20: { body: [196, 32, 48], edge: '#2a0508', ink: '#fff6d8' } };
+
+// Un tema puede cambiar el dado desde su estilo: --dado (color #rrggbb), --dado-linea, --dado-tinta y --dado-letra.
+function temaDe(canvas, sides) {
+  const e = getComputedStyle(canvas), v = k => e.getPropertyValue(k).trim(), T = THEMES[sides], c = v('--dado');
+  return !/^#[0-9a-f]{6}$/i.test(c) ? T : { body: [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), edge: v('--dado-linea') || T.edge, ink: v('--dado-tinta') || T.ink, one: v('--dado-tinta') || T.one, letra: v('--dado-letra') };
+}
 
 function setup(canvas) {
   const dpr = Math.min(2.5, devicePixelRatio || 1), w = canvas.clientWidth, h = canvas.clientHeight;
@@ -116,7 +122,7 @@ function shadow(ctx, x, y, rx, a) { ctx.save(); ctx.globalAlpha = a; ctx.fillSty
 
 // Tirada animada. Devuelve una promesa que se resuelve cuando el dado se queda quieto.
 export function rollDie(canvas, sides, value, { onBounce = () => {}, reduced = false } = {}) {
-  const die = sides === 6 ? CUBE : D20, theme = THEMES[sides];
+  const die = sides === 6 ? CUBE : D20, theme = temaDe(canvas, sides);
   const { ctx, w, h } = setup(canvas);
   const qEnd = targetQ(die, value), a1 = norm([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]), a2 = norm([1, Math.random(), Math.random() - 0.5]);
   const spin1 = (5 + Math.random() * 3) * Math.PI, spin2 = (2 + Math.random() * 2) * Math.PI;

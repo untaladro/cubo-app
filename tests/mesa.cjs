@@ -50,6 +50,8 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
 
     paso = 'quién sale: un toque, se puede corregir'; ok(await p.locator('.sale').count() === 2, 'se puede marcar cualquiera de los dos');
     await p.click(rival + '.sale'); await p2.waitForFunction(() => document.querySelectorAll('.sale').length === 1); ok(await p2.textContent('.pside.opp .sale') === 'SALE', 'lo ve el otro'); await entra('con todo'); await shot('1-historial');
+    if (process.env.SKIN === 'starcraft') { const r = await p.evaluate(() => [...document.querySelectorAll('.life2 *')].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && /\w/.test(n.textContent)) && /^"?(Press Start|Luckiest|VT323|Bungee)/.test(getComputedStyle(e).fontFamily)).map(e => e.className)); ok(!r.length, 'letra del Arcade en la partida: ' + r);
+      ok((await p.$$eval('.tool > span', L => L.map(e => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage))).every(x => /svg/.test(x)), 'los botones llevan su dibujo'); }
     await p.click(rival + '.sale'); await p.waitForFunction(() => document.querySelectorAll('.sale').length === 2); await p.click(yo + '.sale'); await p.waitForFunction(() => document.querySelectorAll('.sale').length === 1); await p2.close();
 
     paso = 'conceder: el game se da tocando G'; await p.click(rival + '.gm'); await p.waitForFunction(() => /G1/.test(document.querySelector('.pside.opp .gm').textContent)); await p.waitForTimeout(300);

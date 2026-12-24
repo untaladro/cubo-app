@@ -8,14 +8,14 @@ import * as TE from './temas.js';
 import { LISTOS } from './temas-ejemplos.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { defaultTraits, TRAITS } from './sprite.js';
-import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
+import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, colorDe, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
 
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
 // Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
 const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita }) => {
   const T = onClick ? 'button' : 'div';
-  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + PCOL[i % PCOL.length]} onClick=${onClick} aria-label=${label}>
+  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + (!empty && colorDe(m) || PCOL[i % PCOL.length])} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}UP</span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
     <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.18.0';
+const VERSION = '0.19.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -1907,8 +1907,8 @@ function Live({ S, m, c }) {
         ${!m.is_free && m.g1 == null && (!sale || sale === s) && html`<button class="sale" aria-pressed=${sale === s} onClick=${() => marcarSale(s)} aria-label=${(sale === s ? 'Sale ' : 'Marcar que sale ') + S.name(p?.id)}>${sale === s ? 'SALE' : '¿SALE?'}</button>`}</div>
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
         <span>${L.mmss(left(s))}</span><small>${to ? 'sin tiempo' : clock.run && clock.turn === s ? 'tocá al terminar tu turno' : clock.run ? 'esperando' : 'tocá para arrancar'}</small></button>`}
-      <div class="hp"><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
-      <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${del['l' + s] && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
+      <div class=${'hp' + (life <= 5 ? ' poca' : life <= 10 ? ' media' : '')}><i style=${{ width: Math.max(0, Math.min(100, life * 5)) + '%' }}></i></div>
+      <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${!!del['l' + s]?.d && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
       <p class="vidas" aria-label="Historial de vidas">${rec.length > 1 && html`${rec.length > 9 ? '… ' : ''}${rec.slice(-9, -1).map(x => x + ' → ')}<b>${life}</b>`}</p>
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>
         <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>

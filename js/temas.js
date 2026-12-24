@@ -28,7 +28,7 @@ export const COLORES = {
   boton_arriba: '--c-gbtn-top', boton_abajo: '--c-gbtn-bot',
 };
 export const BASES = ['arcade', 'torneo']; // 'torneo' ya no se elige solo: es la base de StarCraft
-export const AVATARES = ['sf2', 'dbz']; // dibujos propios de los avatares: js/avatares-NOMBRE.js
+export const AVATARES = ['sf2', 'dbz', 'sc2']; // dibujos propios de los avatares: js/avatares-NOMBRE.js
 export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, asado, gastos)', partida: 'el torneo y la partida en vivo', cubo: 'las cartas del cubo' };
 export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',

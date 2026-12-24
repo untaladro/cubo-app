@@ -10,6 +10,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 // y rasgos(m)), el editor usa esos. La foto de cada uno va siempre primero.
 let dibujo = null;
 export const dibujoPropio = () => dibujo?.RASGOS ? dibujo : null;
+export const colorDe = m => m && dibujo?.color?.(m); // el color de equipo, si el tema tiene
 export const SIN_DIBUJO = { cara: () => '', busto: () => '' }; // mientras se baja: mejor vacío que un avatar de otro tema
 export const setDibujo = d => { dibujo = d; };
 

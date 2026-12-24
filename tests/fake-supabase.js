@@ -19,6 +19,9 @@
     const id = n => db.t.members.find(m => m.nick === n).id;
     db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Ash', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
+  // Quién usa esta pestaña (window.__yo = apodo), para tener dos personas sobre la misma base.
+  const soy = () => { const m = window.__yo && db.t.members.find(x => x.nick === window.__yo); if (m?.user_id) db.session = { ...db.session, user: { ...db.session?.user, id: m.user_id } }; };
+  soy();
   const save = () => localStorage.setItem(K, JSON.stringify(db));
   const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'], mazos: ['cubo_id', 'n', 'member_id'] };
   // Cortes de señal que sobreviven a recargar: localStorage 'fake-corte' = 'no' (el servidor no contesta y la sesión
@@ -33,6 +36,8 @@
     if (e.key !== K || !e.newValue || localStorage.getItem('fake-dos') !== '1') return;
     const antes = db; db = JSON.parse(e.newValue);
     for (const t of ['matches', 'drafts', 'cubos', 'signups']) for (const r of db.t[t]) { const o = antes.t[t].find(x => x.id && x.id === r.id); if (JSON.stringify(o) !== JSON.stringify(r)) emit(t, o ? 'UPDATE' : 'INSERT', r, o || {}); }
+    for (const r of db.t.settings) if (JSON.stringify(antes.t.settings.find(x => x.key === r.key)) !== JSON.stringify(r)) emit('settings', 'UPDATE', r, r);
+    soy();
   });
   const meId = () => db.t.members.find(m => m.user_id === db.session?.user.id)?.id;
   const defaults = (t, r) => {

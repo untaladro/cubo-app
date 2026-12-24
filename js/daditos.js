@@ -107,7 +107,7 @@ export function motor(me, { send, guardar = () => {}, leer = () => null, onInvit
     }
   }
   function mezclar(M) {
-    if (!M?.id) return false;
+    if (!M?.id || (M.base?.t || 0) < Date.now() - VIDA_MS) return false; // las mesas viejas de otro celu no entran
     const cur = st.mesas[M.id]; let cambio = false;
     if (!cur) { st.mesas[M.id] = JSON.parse(JSON.stringify(M)); cambio = true; }
     else {

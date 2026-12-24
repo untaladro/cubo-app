@@ -15,7 +15,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     p.errs = []; p.on('pageerror', e => p.errs.push(e.message));
     if (!real) await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(path.join(ROOT, 'tests/fake-supabase.js'), 'utf8'))));
     if (!real) await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
-    await ctx.route(/fonts\.(googleapis|gstatic)|supabase\.co/, r => r.abort());
+    await ctx.route(/fonts\.(googleapis|gstatic)|supabase\.co/, r => r.abort()); await ctx.routeWebSocket(/.*/, ws => ws.close()); // ni el canal en vivo: nunca se toca la app de verdad
     await p.addInitScript(() => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); });
     p.shot = n => OUT && p.screenshot({ path: path.join(OUT, n + '.png') });
     if (real) return p;

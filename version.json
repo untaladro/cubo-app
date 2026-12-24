@@ -1,10 +1,10 @@
 {
- "version": "0.19.1",
- "trae": "StarCraft: consolas enteras y una unidad distinta cada uno",
+ "version": "0.20.0",
+ "trae": "cada uno elige su tema en Ajustes",
  "archivos": {
   "index.html": "98c7bca91f22",
-  "css/app.css": "5019f72d73a8",
-  "js/app.js": "bd7dbe9cc02f",
+  "css/app.css": "82068681acd0",
+  "js/app.js": "3bb7aaead589",
   "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sc2.js": "fd5df88aaff6",
   "js/avatares-sf2-capas.js": "c090a929f073",
@@ -12,7 +12,7 @@
   "js/avatares-tortugas-capas.js": "e137790ba679",
   "js/avatares-tortugas.js": "265ed0843809",
   "js/config.js": "f4db68d6a37d",
-  "js/daditos.js": "9bb15f645ebc",
+  "js/daditos.js": "dcd944bd4292",
   "js/db.js": "768788d23ff8",
   "js/dice3d.js": "c7ea5f7188c3",
   "js/fichas.js": "19c9e24c3c9f",

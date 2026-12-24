@@ -77,4 +77,8 @@ assert.equal(JSON.stringify(vista(T, id)), JSON.stringify(vista(C, id)), 'Taladr
 // Abandonos: quedan Taladro y sale Chori y después Raka → gana Taladro.
 C.salir(id); await pasos(); R.salir(id); await pasos();
 for (const m of J) { b = vista(m, id); assert.equal(b.estado, 'fin', m.me); assert.equal(b.ganador, 'Taladro'); }
+// Una mesa vencida que manda otro celu no entra (se guardaba y se borraba en el mismo paso, y dejaba un error).
+let roto = null; process.on('unhandledRejection', e => { roto = e; });
+T.recibir('dd', { id: 'dd-vieja', base: { estado: 'espera', creador: 'Raka', v: 1, t: Date.now() - 864e5 * 30, by: 'Raka' }, sum: {}, sellos: {}, revs: {} }); await espera();
+assert.ok(!roto && !vista(T, 'dd-vieja'), 'mesa vencida: ' + roto?.message);
 console.log('daditos ok');

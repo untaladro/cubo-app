@@ -307,6 +307,8 @@ input,select,textarea{font-size:16px}
 .app[data-skin=arcade] .scores button,.app[data-skin=arcade] .seg2 button,.app[data-skin=arcade] .seg3 button,.app[data-skin=arcade] .chips button{border:2px solid var(--c-ol);box-shadow:2px 2px 0 var(--c-ol)}
 .seg2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .seg3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.temas{grid-template-columns:repeat(2,1fr)}
+.temas button small{display:block;font-size:.8em;opacity:.8}
 .seg2 button{display:flex;flex-direction:column;align-items:center;justify-content:center}
 .seg2 small{color:var(--mute);font-size:.8em}
 [aria-pressed=true]{background:var(--a2)!important;color:var(--c-ol)!important}

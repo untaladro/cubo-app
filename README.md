@@ -11,7 +11,7 @@ Sitio: https://untaladro.github.io/cubo-app/ · Mockups originales: `/mockups/`
 - **Torneo.** Drafts con primera ronda al azar o por asiento, suizo sin revanchas, bye rotativo, posiciones (puntos, OMW%, GW%), final entre ganadores de draft, cierre con categoría (cubo, con comillas, cupanchito).
 - **Partida.** La ven solo los dos jugadores, sincronizada entre ambos celulares: vida, veneno, reloj de ajedrez, games, dados y moneda. Al final se carga el resultado.
 - **Copa.** Ranking anual (cubos ganados; desempate por tamaño y finales), historial 2025–2026, premio anual.
-- **Gente.** Aprobar ingresos, avatar, alias/CBU, oscuro/claro, sonido, tema del grupo (lo cambia el Admin del cubo).
+- **Gente.** Aprobar ingresos, avatar, alias/CBU, oscuro/claro, sonido, tema (cada uno el suyo; el Admin y los mods pueden ponerlo para todos).
 
 Pendiente: listas de las colecciones del grupo y propuestas/vetos de cartas, varias mesas, Elo, mazo ganador con foto.
 

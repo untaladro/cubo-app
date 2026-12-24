@@ -38,6 +38,11 @@ let temaIA = null;
 // Salida de emergencia: abrir la app con ?sintema apaga el tema en este aparato (hasta abrirla sin eso).
 const sinTema = /[?&]sintema\b/.test(location.search);
 const leerTemaIA = () => { if (sinTema) return null; try { const t = localStorage.getItem('cubo-tema-prueba'); return t ? TE.validar(t).ficha : null; } catch { return null; } };
+// Tema propio: lo elige cada uno en Ajustes y queda en ese celu, hasta que el Admin o un mod cambia el del grupo.
+const selloTema = S => `${S.settings.theme || 'arcade'}|${S.settings.theme_at || ''}`;
+const temaPropio = S => { try { const p = JSON.parse(localStorage.getItem('cubo-tema-propio')); return p && (p.t === 'arcade' || LISTOS[p.t]) && (!S || p.sello === selloTema(S)) ? p.t : null; } catch { return null; } };
+const elegirTema = (S, t) => { try { if (S && t !== (S.settings.theme || 'arcade')) localStorage.setItem('cubo-tema-propio', JSON.stringify({ t, sello: selloTema(S) })); else localStorage.removeItem('cubo-tema-propio'); } catch {} dispatchEvent(new Event('cubo-tema')); };
+const temaDeTodos = t => api.upsert('settings', [{ key: 'theme', value: t }, { key: 'theme_at', value: Date.now() }]);
 const txt = k => TE.textoDe(temaIA, k);
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const KEYS = { aviso_prefs: ['member_id'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'] };
@@ -48,7 +53,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.19.1';
+const VERSION = '0.20.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -229,10 +234,11 @@ function App() {
   const [tour, setTour] = useState(() => pref.get('cubo-tour', '') !== 'visto');
   useEffect(() => { const ver = () => setTour(true); addEventListener('cubo-tour', ver); return () => removeEventListener('cubo-tour', ver); }, []);
   // Tema: la prueba de este aparato (si hay) o el tema hecho con IA que eligió el grupo.
-  const [prueba, setPrueba] = useState(leerTemaIA);
-  useEffect(() => { const f = () => setPrueba(leerTemaIA()); addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
-  // El tema del grupo: uno de los que vienen con la app (settings theme = 'starcraft'…) o uno pegado a mano (theme = 'ia').
-  const th = S?.settings?.theme;
+  const [prueba, setPrueba] = useState(leerTemaIA), [, setPropio] = useState(0);
+  useEffect(() => { const f = () => { setPrueba(leerTemaIA()); setPropio(x => x + 1); }; addEventListener('cubo-tema', f); return () => removeEventListener('cubo-tema', f); }, []);
+  // El propio de este celu o el del grupo: uno de los que vienen con la app (settings theme = 'starcraft'…) o uno pegado a mano (theme = 'ia').
+  const propio = temaPropio(S), th = propio || S?.settings?.theme;
+  useEffect(() => { if (S && !D.viejo && !propio) elegirTema(null); }, [S && selloTema(S)]); // cambió el del grupo: el propio se olvida
   const fichaGrupo = th === 'ia' ? S?.settings?.tema_ia : LISTOS[th]?.ficha || null;
   const grupo = useMemo(() => !sinTema && fichaGrupo ? TE.validar(fichaGrupo).ficha : null, [fichaGrupo]);
   const tema = prueba || grupo;
@@ -2121,7 +2127,8 @@ function AjustesTab({ S, mode, setMode }) {
   const [snd, setSnd] = useState(sound.on);
   const [edit, setEdit] = useState(false);
   const isAdmin = S.adminId === me.id;
-  const setTheme = run(async v => { await api.upsert('settings', { key: 'theme', value: v }); });
+  const boss = isAdmin || isModOf(S), delGrupo = S.settings.theme || 'arcade', tema = temaPropio(S) || delGrupo;
+  const temas = [['arcade', 'Arcade'], ...Object.entries(LISTOS).map(([k, t]) => [k, t.nombre]), ...(S.settings.tema_ia && delGrupo === 'ia' ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])], nombreTema = temas.find(([k]) => k === tema)?.[1];
   return html`<${Bar} title="Ajustes" sub=${me.nick} />
     <div class="body">
       <${QueAjustar} S=${S} />
@@ -2145,9 +2152,10 @@ function AjustesTab({ S, mode, setMode }) {
       <div class="card form">
         <div class="seg2">${[['dark', 'Oscuro'], ['light', 'Claro']].map(([k, l]) => html`<button aria-pressed=${mode === k} onClick=${() => setMode(k)}><b>${l}</b></button>`)}</div>
         <div class="seg2">${[[true, '♪ Sonido'], [false, 'Mudo']].map(([k, l]) => html`<button aria-pressed=${snd === k} onClick=${() => { sound.on = k; setSnd(k); if (k) play('coin'); }}><b>${l}</b></button>`)}</div>
-        <p class="lbl">Tema del grupo ${isAdmin || isModOf(S) ? '' : '(lo eligen el Admin y los mods)'}</p>
-        <div class="seg3" style="grid-template-columns:repeat(2,1fr)">${[['arcade', 'Arcade'], ...Object.entries(LISTOS).map(([k, t]) => [k, t.nombre]), ...(S.settings.tema_ia && S.settings.theme === 'ia' ? [['ia', '🎨 ' + (S.settings.tema_ia.nombre || 'Tema del grupo')]] : [])].map(([k, l]) => html`<button disabled=${!(isAdmin || isModOf(S))} aria-pressed=${(S.settings.theme || 'arcade') === k} onClick=${() => setTheme(k)}>${l}</button>`)}</div>
-        ${(S.settings.theme || 'arcade') === 'arcade' && html`<${Fondos} S=${S} puede=${isAdmin || isModOf(S)} />`}
+        <p class="lbl">Tema en este celu</p>
+        <div class="seg3 temas">${temas.map(([k, l]) => html`<button aria-pressed=${tema === k} onClick=${() => elegirTema(S, k)}><b>${l}</b>${k === delGrupo && html`<small>el del grupo</small>`}</button>`)}</div>
+        ${boss && tema !== delGrupo && html`<button class="btn" onClick=${run(async () => { await temaDeTodos(tema); toast(nombreTema + ' puesto para todos'); })}>Poner ${nombreTema} para todos</button>`}
+        ${tema === 'arcade' && html`<${Fondos} S=${S} puede=${boss} />`}
       </div>
       <button class="link" onClick=${() => { pref.set('cubo-tour', ''); dispatchEvent(new Event('cubo-tour')); }}>Ver el recorrido de la app otra vez</button>
       <button class="btn ghost" onClick=${logout}>Salir</button>
@@ -2226,7 +2234,7 @@ function TemaIA({ S }) {
   const usar = run(async () => {
     if (f.pendientes.length) throw new Error('Faltan subir imágenes: ' + f.pendientes.join(', '));
     await api.upsert('settings', { key: 'tema_ia', value: TE.paraGuardar(f) });
-    await api.upsert('settings', { key: 'theme', value: 'ia' });
+    await temaDeTodos('ia');
     probarTema(null); toast('Tema puesto para todo el grupo');
   });
   const imgs = f ? [...Object.keys(f.imagenes), ...f.pendientes] : [];
@@ -2265,7 +2273,7 @@ function TemaIA({ S }) {
           <p class="hint">Solo lo ves vos. Recorré las pestañas; abajo queda una franja para volver acá o quitarlo. Si algo queda roto, abrí la app con ?sintema al final del link.</p>
           ${jefe ? html`<${Confirm2} label="Usar para todo el grupo" onYes=${usar} />` : html`<p class="hint">Para ponerlo para todo el grupo, pasale la ficha al Admin o a un mod.</p>`}
         </div>`}
-      ${jefe && S.settings.theme === 'ia' && html`<button class="link" onClick=${run(async () => { await api.upsert('settings', { key: 'theme', value: 'arcade' }); toast('Volvió Arcade para el grupo'); })}>Volver el grupo a Arcade</button>`}
+      ${jefe && S.settings.theme === 'ia' && html`<button class="link" onClick=${run(async () => { await temaDeTodos('arcade'); toast('Volvió Arcade para el grupo'); })}>Volver el grupo a Arcade</button>`}
     </div>`;
 }
 

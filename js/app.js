@@ -8,14 +8,14 @@ import * as TE from './temas.js';
 import { LISTOS } from './temas-ejemplos.js';
 import { rollDie, flipCoin } from './dice3d.js';
 import { defaultTraits, TRAITS } from './sprite.js';
-import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, colorDe, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
+import { setDibujo, dibujoPropio, SIN_DIBUJO, avatarHtml, cuberoHtml, colorDe, estiloDe, traitsOf, skySvg, crownSvg, trophySvg, icons, play, sound, setSonidosTema } from './ui.js';
 
 // ---------- utilidades ----------
 const PCOL = ['#1d4fe0', '#ff9a00', '#9b30e8', '#f02a2a', '#f0c800', '#22a845', '#ff4fa3', '#14b8c4'];
 // Panel de selección estilo arcade: cajita HUD arriba, panel de color con el cubero que se sale del marco.
 const Panel = ({ m, i, top, sub, free, sel, empty, onClick, stats, listo, label, invita }) => {
   const T = onClick ? 'button' : 'div';
-  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + (!empty && colorDe(m) || PCOL[i % PCOL.length])} onClick=${onClick} aria-label=${label}>
+  return html`<${T} type=${onClick ? 'button' : undefined} class=${'pl' + (free ? ' free' : '') + (sel ? ' sel' : '') + (empty ? ' empty' : '') + (listo ? ' listo' : '') + (invita ? ' invita' : '')} style=${'--pc:' + (!empty && colorDe(m) || PCOL[i % PCOL.length]) + ';' + (!empty && estiloDe(m) || '')} onClick=${onClick} aria-label=${label}>
     <span class="plhud"><span class="plup">${i + 1}<small>UP</small></span><span class="plst">${stats || ''}</span><b class="plnm">${top}</b></span>
     <span class="plps">${sub}</span>
     <span class="plp">${!empty && html`<span class="plspr" dangerouslySetInnerHTML=${{ __html: cuberoHtml(m) }} />`}${empty && html`<span class="plq">?</span>`}${listo && html`<span class="plok" aria-hidden="true">${txt('ready').replace(/!$/, '')}</span>`}</span>
@@ -55,7 +55,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.21.0';
+const VERSION = '0.22.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -1910,7 +1910,7 @@ function Live({ S, m, c }) {
     const pid = s === 'a' ? m.p1 : m.p2, p = S.mem.get(pid), life = val('l' + s), pz = val('p' + s);
     const to = chess && left(s) <= 0, dead = life <= 0 || pz >= 10 || to, rec = L.recorrido(hist(s), life);
     const cls = top ? (vista === 'mesa' ? 'top ' : 'opp ') : '';
-    return html`<div class=${'pside ' + cls + (dead ? 'ko' : '')}>
+    return html`<div class=${'pside ' + cls + (dead ? 'ko' : '')} style=${estiloDe(p)}>
       <div class="who">${mine && html`<span class=${'tag ' + (pid === me ? 'yo' : '')}>${pid === me ? 'VOS' : 'RIVAL'}</span>`}<${Av} m=${p} /><span class="nm">${S.name(p?.id)}</span><button class="gm" onClick=${() => conceder(s)} aria-label=${`${S.name(p?.id)} ganó ${s === 'a' ? games[0] : games[1]}. Darle este game`}>G${s === 'a' ? games[0] : games[1]}</button>
         ${!m.is_free && m.g1 == null && (!sale || sale === s) && html`<button class="sale" aria-pressed=${sale === s} onClick=${() => marcarSale(s)} aria-label=${(sale === s ? 'Sale ' : 'Marcar que sale ') + S.name(p?.id)}>${sale === s ? 'SALE' : '¿SALE?'}</button>`}</div>
       ${chess && html`<button class=${'clk ' + (clock.run && clock.turn === s ? 'act ' : '') + (to ? 'out' : '')} onClick=${() => tapClock(s)}>
@@ -1921,7 +1921,7 @@ function Live({ S, m, c }) {
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>
         <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
         <button class="pb" onClick=${() => pz < 10 && add('p' + s, 1)} aria-label=${'Sumar veneno a ' + S.name(p?.id)}>+</button></div>
-      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : 'K.O.'}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? ' · ☠ 10 venenos' : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
+      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : txt('ko')}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? ' · ☠ 10 venenos' : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
     </div>`;
   };
   const evTxt = ev && Date.now() - evSeen < 12000 && evSeen ? Object.entries(ev.ch || {}).filter(([, d]) => d).map(([k, d]) =>
@@ -2544,9 +2544,9 @@ function Overlays({ S }) {
     return html`<div class="overlay vsx" onClick=${() => { mark('vs-' + vsM.id); force(x => x + 1); }}>
       <div class="vsbg"></div>
       <p class="vst">${vsM.is_final ? "Final del cubo" : vsM.is_free ? (vsM.label || "Partida libre") : `Draft ${d?.n} · Ronda ${vsM.round}`}</p>
-      <div class="vsd l"><div class="vsav"><${Av} m=${a} /></div><p class="vsn">${S.name(a?.id)}</p></div>
+      <div class="vsd l" style=${estiloDe(a)}><div class="vsav"><${Av} m=${a} /></div><p class="vsn">${S.name(a?.id)}</p></div>
       <div class="vsmark"><span>VS</span></div>
-      <div class="vsd r"><div class="vsav"><${Av} m=${b} /></div><p class="vsn">${S.name(b?.id)}</p></div>
+      <div class="vsd r" style=${estiloDe(b)}><div class="vsav"><${Av} m=${b} /></div><p class="vsn">${S.name(b?.id)}</p></div>
       <p class="vsf">${txt('pelea')}</p>
       <p class="vsseed">Tocá para seguir</p></div>`;
   }

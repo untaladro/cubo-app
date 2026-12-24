@@ -1,12 +1,13 @@
 {
- "version": "0.21.0",
- "trae": "Street Fighter de nuevo, con los 17 personajes",
+ "version": "0.22.0",
+ "trae": "Tema nuevo: Magic 93/94, con 102 criaturas",
  "archivos": {
   "index.html": "bf94b435f7ee",
-  "css/app.css": "954498ac6d94",
+  "css/app.css": "8bffbaa0b6f8",
   "css/arcade.css": "70b728ddc9d7",
-  "js/app.js": "9d8e4e0a074e",
+  "js/app.js": "28f66bb6e0b8",
   "js/avatares-dbz.js": "45bb7bae0f25",
+  "js/avatares-mtg.js": "e68f8297d7c8",
   "js/avatares-sc2.js": "fd5df88aaff6",
   "js/avatares-sf2.js": "a21a187e9d52",
   "js/avatares-tortugas-capas.js": "e137790ba679",
@@ -19,11 +20,12 @@
   "js/libre.js": "719826327f71",
   "js/logic.js": "f5e98254c231",
   "js/sprite.js": "e4dcbff9ad00",
+  "js/tema-magic.js": "06fb39e01dbf",
   "js/temas-catalogo.js": "f0a5051a18c1",
-  "js/temas-ejemplos.js": "b2ab357d25d1",
+  "js/temas-ejemplos.js": "c04f0e7b8940",
   "js/temas-pedido.js": "d9276828fc4a",
-  "js/temas.js": "f93517b2493a",
-  "js/ui.js": "9eb3511c43d5",
+  "js/temas.js": "275d1d3ebf7c",
+  "js/ui.js": "689923a9d56b",
   "vendor/preact-htm.js": "72284e8e9079",
   "vendor/supabase.js": "8596965fe918"
  }

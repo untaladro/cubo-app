@@ -1,3 +1,4 @@
+import { MAGIC } from './tema-magic.js';
 // Fichas de ejemplo: Arcade, el de siempre, escrito como ficha (sirve de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
 // Consolas de cada raza, con píxeles reales de las capturas oficiales de StarCraft: Remastered (kit de prensa
@@ -27,6 +28,7 @@ const consola = r => {
 };
 
 export const EJEMPLOS = {
+  magic: MAGIC,
   arcade: { formato: 1, nombre: 'Arcade', base: 'arcade', fuentes: { titulos: 'Press Start 2P', texto: 'VT323' },
     oscuro: { fondo: '#120d1c', panel: '#231a33', texto: '#fff6e0', apagado: '#b3a6c9', acento: '#ff3b30', destacado: '#ffd23f', info: '#41e0ff' },
     claro: { fondo: '#f7e2b5', panel: '#fff8e6', texto: '#1a1020', apagado: '#6d5a7a', acento: '#e0261b', destacado: '#ffbf00', info: '#008fc2' } },
@@ -504,7 +506,7 @@ ${consola('zerg')}
 .pside .pips i{border-color:var(--mute)}
 .ctl{background:linear-gradient(180deg,#222b66,#0a0d24);border-block:3px solid var(--gi)}
 .led{background:#070a1c;border:2px solid var(--oro);border-radius:6px;color:var(--oro)}
-.led b{color:#7dff6b;text-shadow:0 0 8px rgba(90,255,80,.65)}
+.led b{font-size:min(17px,3.7vw);letter-spacing:0;color:#7dff6b;text-shadow:0 0 8px rgba(90,255,80,.65)}
 :is(.hiscore,.htab){background:var(--noche);border:2px solid var(--gi);box-shadow:0 3px 0 #000}
 :is(.neg,.mybal.neg,.err,.timer strong,.rk .w){color:#ff8576}
 :is(.hiscore,.htab) .hh{color:var(--oro)}
@@ -533,4 +535,4 @@ ${consola('zerg')}
 };
 
 // Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
-export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz } };
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz }, magic: { nombre: 'Magic 93/94', ficha: EJEMPLOS.magic } };

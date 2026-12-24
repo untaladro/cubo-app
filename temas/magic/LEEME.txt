@@ -1,0 +1,105 @@
+Dibujos de Magic: The Gathering (Alpha, Arabian Nights, Antiquities y Legends, 1993-1994). Son de Wizards of the Coast y de cada artista.
+Bajados de Scryfall (scryfall.com). Los marcos, de Card Conjurer; el dorso, de Scryfall. Los arma tools/magic.py.
+
+Serra Angel: Douglas Shuler, https://scryfall.com/card/lea/39/serra-angel
+Savannah Lions: Daniel Gelon, https://scryfall.com/card/lea/38/savannah-lions
+White Knight: Daniel Gelon, https://scryfall.com/card/lea/43/white-knight
+Benalish Hero: Douglas Shuler, https://scryfall.com/card/lea/4/benalish-hero
+Northern Paladin: Douglas Shuler, https://scryfall.com/card/lea/29/northern-paladin
+Samite Healer: Tom Wänerstrand, https://scryfall.com/card/lea/37/samite-healer
+Mesa Pegasus: Melissa A. Benson, https://scryfall.com/card/lea/28/mesa-pegasus
+Pearled Unicorn: Cornelius Brudi, https://scryfall.com/card/lea/30/pearled-unicorn
+Veteran Bodyguard: Douglas Shuler, https://scryfall.com/card/lea/41/veteran-bodyguard
+King Suleiman: Mark Poole, https://scryfall.com/card/arn/6/king-suleiman
+Camel: Sandra Everingham, https://scryfall.com/card/arn/3/camel
+War Elephant: Kristen Bishop, https://scryfall.com/card/arn/11/war-elephant
+Akron Legionnaire: Mark Poole, https://scryfall.com/card/leg/1/akron-legionnaire
+Osai Vultures: Dan Frazier, https://scryfall.com/card/leg/29/osai-vultures
+Prodigal Sorcerer: Douglas Shuler, https://scryfall.com/card/lea/73/prodigal-sorcerer
+Mahamoti Djinn: Dan Frazier, https://scryfall.com/card/lea/64/mahamoti-djinn
+Lord of Atlantis: Melissa A. Benson, https://scryfall.com/card/lea/62/lord-of-atlantis
+Merfolk of the Pearl Trident: Jeff A. Menges, https://scryfall.com/card/lea/66/merfolk-of-the-pearl-trident
+Clone: Julie Baroh, https://scryfall.com/card/lea/51/clone
+Vesuvan Doppelganger: Quinton Hoover, https://scryfall.com/card/lea/87/vesuvan-doppelganger
+Pirate Ship: Tom Wänerstrand, https://scryfall.com/card/lea/70/pirate-ship
+Serendib Efreet: Anson Maddocks, https://scryfall.com/card/arn/20/serendib-efreet
+Serendib Djinn: Anson Maddocks, https://scryfall.com/card/arn/19/serendib-djinn
+Sage of Lat-Nam: Pete Venters, https://scryfall.com/card/atq/13/sage-of-lat-nam
+Azure Drake: Dan Frazier, https://scryfall.com/card/leg/46/azure-drake
+Giant Tortoise: Kaja Foglio, https://scryfall.com/card/arn/15/giant-tortoise
+Psionic Entity: Justin Hampton, https://scryfall.com/card/leg/67/psionic-entity
+Time Elemental: Amy Weber, https://scryfall.com/card/leg/81/time-elemental
+Juzám Djinn: Mark Tedin, https://scryfall.com/card/arn/29/juz%C3%A1m-djinn
+Sengir Vampire: Anson Maddocks, https://scryfall.com/card/lea/127/sengir-vampire
+Hypnotic Specter: Douglas Shuler, https://scryfall.com/card/lea/112/hypnotic-specter
+Lord of the Pit: Mark Tedin, https://scryfall.com/card/lea/114/lord-of-the-pit
+Nightmare: Melissa A. Benson, https://scryfall.com/card/lea/118/nightmare
+Royal Assassin: Tom Wänerstrand, https://scryfall.com/card/lea/123/royal-assassin
+Black Knight: Jeff A. Menges, https://scryfall.com/card/lea/94/black-knight
+Plague Rats: Anson Maddocks, https://scryfall.com/card/lea/121/plague-rats
+Zombie Master: Jeff A. Menges, https://scryfall.com/card/lea/137/zombie-master
+Drudge Skeletons: Sandra Everingham, https://scryfall.com/card/lea/106/drudge-skeletons
+Khabál Ghoul: Douglas Shuler, https://scryfall.com/card/arn/30/khab%C3%A1l-ghoul
+El-Hajjâj: Dameon Willich, https://scryfall.com/card/arn/24/el-hajj%C3%A2j
+Junún Efreet: Christopher Rush, https://scryfall.com/card/arn/28/jun%C3%BAn-efreet
+Priest of Yawgmoth: Mark Tedin, https://scryfall.com/card/atq/19/priest-of-yawgmoth
+Shivan Dragon: Melissa A. Benson, https://scryfall.com/card/lea/174/shivan-dragon
+Goblin King: Jesper Myrfors, https://scryfall.com/card/lea/154/goblin-king
+Dragon Whelp: Amy Weber, https://scryfall.com/card/lea/141/dragon-whelp
+Kird Ape: Ken Meyer, Jr., https://scryfall.com/card/arn/40/kird-ape
+Keldon Warlord: Kev Brockschmidt, https://scryfall.com/card/lea/160/keldon-warlord
+Uthden Troll: Douglas Shuler, https://scryfall.com/card/lea/180/uthden-troll
+Hurloon Minotaur: Anson Maddocks, https://scryfall.com/card/lea/158/hurloon-minotaur
+Gray Ogre: Dan Frazier, https://scryfall.com/card/lea/156/gray-ogre
+Stone Giant: Dameon Willich, https://scryfall.com/card/lea/176/stone-giant
+Two-Headed Giant of Foriys: Anson Maddocks, https://scryfall.com/card/lea/179/two-headed-giant-of-foriys
+Ironclaw Orcs: Anson Maddocks, https://scryfall.com/card/lea/159/ironclaw-orcs
+Ali from Cairo: Mark Poole, https://scryfall.com/card/arn/36/ali-from-cairo
+Atog: Jesper Myrfors, https://scryfall.com/card/atq/23/atog
+Dwarven Warriors: Douglas Shuler, https://scryfall.com/card/lea/143/dwarven-warriors
+Force of Nature: Douglas Shuler, https://scryfall.com/card/lea/194/force-of-nature
+Craw Wurm: Daniel Gelon, https://scryfall.com/card/lea/190/craw-wurm
+Birds of Paradise: Mark Poole, https://scryfall.com/card/lea/186/birds-of-paradise
+Llanowar Elves: Anson Maddocks, https://scryfall.com/card/lea/210/llanowar-elves
+Erhnam Djinn: Ken Meyer, Jr., https://scryfall.com/card/arn/48/erhnam-djinn
+Grizzly Bears: Jeff A. Menges, https://scryfall.com/card/lea/199/grizzly-bears
+Fungusaur: Daniel Gelon, https://scryfall.com/card/lea/195/fungusaur
+Elvish Archers: Anson Maddocks, https://scryfall.com/card/lea/191/elvish-archers
+Verduran Enchantress: Kev Brockschmidt, https://scryfall.com/card/lea/222/verduran-enchantress
+Gaea's Liege: Dameon Willich, https://scryfall.com/card/lea/196/gaeas-liege
+Ironroot Treefolk: Jesper Myrfors, https://scryfall.com/card/lea/203/ironroot-treefolk
+Ley Druid: Sandra Everingham, https://scryfall.com/card/lea/205/ley-druid
+Rabid Wombat: Kaja Foglio, https://scryfall.com/card/leg/198/rabid-wombat
+Durkwood Boars: Mike Kimble, https://scryfall.com/card/leg/182/durkwood-boars
+Juggernaut: Dan Frazier, https://scryfall.com/card/lea/255/juggernaut
+Obsianus Golem: Jesper Myrfors, https://scryfall.com/card/lea/267/obsianus-golem
+Living Wall: Anson Maddocks, https://scryfall.com/card/lea/258/living-wall
+Triskelion: Douglas Shuler, https://scryfall.com/card/atq/73/triskelion
+Su-Chi: Christopher Rush, https://scryfall.com/card/atq/66/su-chi
+Tetravus: Mark Tedin, https://scryfall.com/card/atq/71/tetravus
+Dragon Engine: Anson Maddocks, https://scryfall.com/card/atq/49/dragon-engine
+Yotian Soldier: Christopher Rush, https://scryfall.com/card/atq/79/yotian-soldier
+Brass Man: Christopher Rush, https://scryfall.com/card/arn/59/brass-man
+Shapeshifter: Dan Frazier, https://scryfall.com/card/atq/64/shapeshifter
+Grapeshot Catapult: Dan Frazier, https://scryfall.com/card/atq/52/grapeshot-catapult
+Clay Statue: Jesper Myrfors, https://scryfall.com/card/atq/44/clay-statue
+Bronze Horse: Mark Poole, https://scryfall.com/card/leg/276/bronze-horse
+Mishra's War Machine: Amy Weber, https://scryfall.com/card/atq/57/mishras-war-machine
+Nicol Bolas: Edward P. Beard, Jr., https://scryfall.com/card/leg/246/nicol-bolas
+Dakkon Blackblade: Richard Kane Ferguson, https://scryfall.com/card/leg/225/dakkon-blackblade
+Arcades Sabboth: Edward P. Beard, Jr., https://scryfall.com/card/leg/218/arcades-sabboth
+Sol'kanar the Swamp King: Richard Kane Ferguson, https://scryfall.com/card/leg/259/solkanar-the-swamp-king
+Xira Arien: Melissa A. Benson, https://scryfall.com/card/leg/270/xira-arien
+Stangg: Mark Poole, https://scryfall.com/card/leg/260/stangg
+Angus Mackenzie: Bryon Wackwitz, https://scryfall.com/card/leg/217/angus-mackenzie
+Tetsuo Umezawa: Julie Baroh, https://scryfall.com/card/leg/262/tetsuo-umezawa
+Tor Wauki: Randy Asplund-Faith, https://scryfall.com/card/leg/265/tor-wauki
+Boris Devilboon: Jesper Myrfors, https://scryfall.com/card/leg/223/boris-devilboon
+Jacques le Vert: Andi Rusu, https://scryfall.com/card/leg/232/jacques-le-vert
+Rasputin Dreamweaver: Andi Rusu, https://scryfall.com/card/leg/253/rasputin-dreamweaver
+Barktooth Warbeard: Andi Rusu, https://scryfall.com/card/leg/221/barktooth-warbeard
+Jedit Ojanen: Mark Poole, https://scryfall.com/card/leg/234/jedit-ojanen
+Johan: Mark Tedin, https://scryfall.com/card/leg/236/johan
+Ragnar: Melissa A. Benson, https://scryfall.com/card/leg/250/ragnar
+Sunastian Falconer: Christopher Rush, https://scryfall.com/card/leg/261/sunastian-falconer
+Ur-Drago: Christopher Rush, https://scryfall.com/card/leg/268/ur-drago

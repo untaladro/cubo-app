@@ -11,6 +11,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 let dibujo = null;
 export const dibujoPropio = () => dibujo?.RASGOS ? dibujo : null;
 export const colorDe = m => m && dibujo?.color?.(m); // el color de equipo, si el tema tiene
+export const estiloDe = m => (m && dibujo?.estilo?.(m)) || undefined; // variables CSS propias de cada cubero (el marco de su color, en Magic)
 export const SIN_DIBUJO = { cara: () => '', busto: () => '' }; // mientras se baja: mejor vacío que un avatar de otro tema
 export const setDibujo = d => { dibujo = d; };
 

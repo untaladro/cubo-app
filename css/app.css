@@ -6,6 +6,9 @@
 @font-face{font-family:"Bungee";font-weight:400;font-display:swap;src:url(../fuentes/bungee.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(../fuentes/barlow-condensed-500.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(../fuentes/barlow-condensed-700.woff2) format("woff2")}
+@font-face{font-family:"Goudy Medieval";font-weight:400;font-display:swap;src:url(../fuentes/goudy.woff2) format("woff2")}
+@font-face{font-family:"Newsreader";font-weight:400 700;font-display:swap;src:url(../fuentes/newsreader.woff2) format("woff2")}
+@font-face{font-family:"Newsreader";font-style:italic;font-weight:400 700;font-display:swap;src:url(../fuentes/newsreader-i.woff2) format("woff2")}
 @font-face{font-family:"Michroma";font-weight:400;font-display:swap;src:url(../fuentes/michroma.woff2) format("woff2")}
 @font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(../fuentes/rajdhani-500.woff2) format("woff2")}
 @font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(../fuentes/rajdhani-700.woff2) format("woff2")}
@@ -1314,6 +1317,7 @@ button.pl:disabled{cursor:default}
 .avsf-b{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;image-rendering:pixelated}
 .plspr:has(.avsf-b){left:0;right:0;height:100%}
 :is(.vsav,.big) .avsf{image-rendering:pixelated}
+.avmg{object-position:var(--p) 0;transform:scale(var(--k));transform-origin:var(--o)}
 
 /* ---------- Llegar tarde: sumarse con el draft empezado, y la marca de sealed ---------- */
 .sld{font-size:.72em;color:var(--a3t,var(--a3));white-space:nowrap}
@@ -1326,8 +1330,8 @@ button.pl:disabled{cursor:default}
 .pside .who .gm{cursor:pointer;min-height:26px;padding:3px 6px}
 .pside .sale{flex:none;min-height:26px;padding:3px 6px;font:400 8px "Press Start 2P",monospace;background:none;color:var(--mute);border:1px dashed currentColor;cursor:pointer}
 .pside .sale[aria-pressed=true]{background:var(--c-ok);color:var(--c-ol);border:1px solid var(--c-ol)}
-.pside .vidas{margin:0;min-height:1.2em;max-width:100%;overflow:hidden;white-space:nowrap;font-size:.9em;line-height:1.2;color:var(--mute)}
-.pside .vidas b{color:var(--ink)}
+.pside .vidas{margin:0;min-height:1.2em;display:flex;justify-content:flex-end;width:max-content;max-width:100%;overflow:hidden;white-space:pre;font-size:.9em;line-height:1.2;color:var(--mute)}
+.pside .vidas b{flex:none;color:var(--ink)}
 .pside .pips{justify-content:center}
 .medio{min-width:0}
 .extra{display:flex;align-items:center;gap:8px;padding:7px 8px;background:var(--c-live-panel);color:var(--c-cream);border-bottom:2px solid var(--c-ol);font-family:var(--body);line-height:1.15}

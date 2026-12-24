@@ -32,6 +32,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
   const vidas = async (q, l) => (await q.textContent(l + '.vidas')).trim(), extra = async () => (await p.textContent('.extra b')).trim();
   // Nada se sale de la pantalla ni se tapa: cada mitad entra en su lugar.
   const entra = async n => { const x = await p.evaluate(() => { const r = []; for (const e of document.querySelectorAll('.pside .hp')) { const h = e.getBoundingClientRect().height; if (h && h < 6) r.push('barra aplastada ' + h); } for (const s of document.querySelectorAll('.pside')) { const a = s.getBoundingClientRect(); for (const e of s.querySelectorAll('.who,.lrow,.vidas,.poi')) { const z = e.getBoundingClientRect(); if (z.top < a.top - 1 || z.bottom > a.bottom + 1 || z.left < -1 || z.right > innerWidth + 1) r.push(e.className); } }
+    for (const e of document.querySelectorAll('.pside .vidas b')) { const z = e.getBoundingClientRect(), f = e.parentElement.getBoundingClientRect(); if (z.width < 4 || z.right > f.right + 1 || z.left < f.left - 1) r.push('la vida actual del historial'); }
     for (const e of document.querySelectorAll('.tool small')) { const a = document.createRange(); a.selectNodeContents(e); const z = a.getBoundingClientRect(), f = e.parentElement.getBoundingClientRect(); if (z.left < f.left || z.right > f.right) r.push('botón ' + e.textContent); } return r; }); ok(!x.length, n + ': se sale ' + x.join(', ')); };
   try {
     await p.goto('http://localhost:8765/'); await p.click('.pl:has-text("Taladro")');

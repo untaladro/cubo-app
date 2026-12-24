@@ -15,8 +15,8 @@ export const FUENTES = {
   'Merriweather': ['serif', 'Merriweather:wght@400;700'], 'Space Grotesk': ['sans-serif', 'Space+Grotesk:wght@400;700'],
 };
 
-// Las que ya vienen con la app (carpeta fuentes, declaradas en css/app.css): no se piden a Google.
-const PROPIAS = ['Press Start 2P', 'VT323', 'Luckiest Guy', 'Bungee', 'Bangers', 'Barlow Condensed', 'Michroma', 'Rajdhani', 'Goudy Medieval', 'Newsreader', 'Pokemon Rojo', 'Pokemon Texto'];
+// Las que ya vienen con la app (carpeta fuentes, declaradas en css/app.css, o las del tema, declaradas en su estilo): no se piden a Google.
+const PROPIAS = ['Press Start 2P', 'VT323', 'Luckiest Guy', 'Bungee', 'Bangers', 'Barlow Condensed', 'Michroma', 'Rajdhani', 'Goudy Medieval', 'Newsreader', 'Pokemon Rojo', 'Pokemon Texto', 'Diablo Dos', 'Alegreya Sans'];
 
 // Claves de color de la ficha -> variable CSS. Las que falten salen del estilo base.
 export const COLORES = {
@@ -28,7 +28,7 @@ export const COLORES = {
   boton_arriba: '--c-gbtn-top', boton_abajo: '--c-gbtn-bot',
 };
 export const BASES = ['arcade', 'torneo']; // 'torneo' ya no se elige solo: es la base de StarCraft
-export const AVATARES = ['sf2', 'dbz', 'sc2', 'mtg', 'pkmn']; // dibujos propios de los avatares: js/avatares-NOMBRE.js
+export const AVATARES = ['sf2', 'dbz', 'sc2', 'mtg', 'pkmn', 'd2']; // dibujos propios de los avatares: js/avatares-NOMBRE.js
 export const SECCIONES = { iasejuega: 'organización (anotarse, fechas, sede, asado, gastos)', partida: 'el torneo y la partida en vivo', cubo: 'las cartas del cubo' };
 export const TEXTOS = { ready: 'READY!', listo: "I'M READY?", pelea: '¡FIGHT!',
   push_start: 'PUSH START', proponer: 'PROPONER CUBO', credit: 'CREDIT 01', free_play: 'FREE PLAY', hi_score: 'HI-SCORE',

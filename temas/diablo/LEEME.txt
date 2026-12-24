@@ -1,0 +1,6 @@
+Gráficos de Diablo II y Lord of Destruction (2000 y 2001). Son de Blizzard Entertainment y Blizzard North.
+De github.com/mofr/Diablerie: la barra con el ángel y el demonio, la esfera, los paneles, los botones, las pantallas del menú y la letra.
+De diablo.fandom.com (la wiki de Diablo): las siete clases, los jefes, los monstruos y la gente de los pueblos con su animación, el logo, las pociones, el tomo, la espada y el Cubo Horádrico.
+tools/diablo.py los recorta y arma todo: la esfera entre las dos estatuas, la verde del veneno y las caras son recortes de esos mismos dibujos.
+Letras: diablo.woff2 es la de los títulos del juego, calcada de sus gráficos (font42.DC6) por tools/diablo.py; el cero va sin la barra para que un 20 no parezca un 28.
+Alegreya Sans, de Juan Pablo del Peral (Huerta Tipográfica), de Google Fonts: licencia SIL Open Font License 1.1 (openfontlicense.org).

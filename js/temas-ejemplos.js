@@ -1,5 +1,6 @@
 import { MAGIC } from './tema-magic.js';
 import { POKEMON } from './tema-pokemon.js';
+import { DIABLO } from './tema-diablo.js';
 // Fichas de ejemplo: Arcade, el de siempre, escrito como ficha (sirve de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
 // Consolas de cada raza, con píxeles reales de las capturas oficiales de StarCraft: Remastered (kit de prensa
@@ -31,6 +32,7 @@ const consola = r => {
 export const EJEMPLOS = {
   magic: MAGIC,
   pokemon: POKEMON,
+  diablo: DIABLO,
   arcade: { formato: 1, nombre: 'Arcade', base: 'arcade', fuentes: { titulos: 'Press Start 2P', texto: 'VT323' },
     oscuro: { fondo: '#120d1c', panel: '#231a33', texto: '#fff6e0', apagado: '#b3a6c9', acento: '#ff3b30', destacado: '#ffd23f', info: '#41e0ff' },
     claro: { fondo: '#f7e2b5', panel: '#fff8e6', texto: '#1a1020', apagado: '#6d5a7a', acento: '#e0261b', destacado: '#ffbf00', info: '#008fc2' } },
@@ -537,4 +539,4 @@ ${consola('zerg')}
 };
 
 // Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
-export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz }, magic: { nombre: 'Magic 93/94', ficha: EJEMPLOS.magic }, pokemon: { nombre: 'Pokémon Rojo/Azul', ficha: EJEMPLOS.pokemon } };
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz }, magic: { nombre: 'Magic 93/94', ficha: EJEMPLOS.magic }, pokemon: { nombre: 'Pokémon Rojo/Azul', ficha: EJEMPLOS.pokemon }, diablo: { nombre: 'Diablo II', ficha: EJEMPLOS.diablo } };

@@ -309,7 +309,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.aliasok button:text-is("Cambiar")'); await p.fill('#al', 'otro.taladro'); await p.click('form:has(#al) button:text-is("Guardar")');
       await p.waitForSelector('.aliasok:has-text("otro.taladro")', { timeout: 3000 });
       await p.click('button:text-is("Cambiar avatar")'); await p.waitForTimeout(200);
-      for (const l of process.env.TEMA === 'starcraft' ? ['Raza', 'Unidad', 'Color de equipo'] : process.env.TEMA === 'streetfighter' ? ['Personaje', 'Color', 'Fondo'] : process.env.TEMA === 'magic' ? ['Color', 'Criatura'] : process.env.TEMA ? ['Pelo', 'Anteojos', 'Vincha'] : ['Tortuga', 'Pose', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
+      for (const l of process.env.TEMA === 'starcraft' ? ['Raza', 'Unidad', 'Color de equipo'] : process.env.TEMA === 'streetfighter' ? ['Personaje', 'Color', 'Fondo'] : process.env.TEMA === 'magic' ? ['Color', 'Criatura'] : process.env.TEMA === 'pokemon' ? ['Tipo', 'Pokémon', 'Color'] : process.env.TEMA ? ['Pelo', 'Anteojos', 'Vincha'] : ['Tortuga', 'Pose', 'Vincha']) await p.click(`button[aria-label="${l}: siguiente"]`);
       await p.locator('.avedit').screenshot({ path: path.join(OUT, '13b-editor.png') });
       await p.click('button:text-is("Guardar cubero")'); await p.waitForTimeout(300);
       await p.click('.barico a[aria-label^="Gente"]'); await p.waitForTimeout(300);

@@ -2,3 +2,4 @@ Fuentes de la app y de los temas que vienen con ella (solo letras latinas), baja
 Barlow Condensed, Bungee, Bangers, VT323, Press Start 2P, Michroma, Rajdhani y Newsreader: licencia SIL Open Font License 1.1 (openfontlicense.org).
 Luckiest Guy: licencia Apache 2.0 (apache.org/licenses/LICENSE-2.0).
 Goudy Medieval: Goudy Medieval Alternate, de Dieter Steffmann (Typographer Mediengestaltung, 2000), gratuita. Es la misma letra de los títulos de las cartas viejas, con acentos.
+Pokemon Rojo: la letra de Pokémon Rojo y Azul (Game Freak, 1996), sacada de github.com/pret/pokered. Pokemon Texto: la de Pokémon Rojo Fuego (2004), de github.com/pret/pokefirered. Las dos las arma tools/pokemon.py.

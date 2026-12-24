@@ -9,6 +9,9 @@
 @font-face{font-family:"Goudy Medieval";font-weight:400;font-display:swap;src:url(../fuentes/goudy.woff2) format("woff2")}
 @font-face{font-family:"Newsreader";font-weight:400 700;font-display:swap;src:url(../fuentes/newsreader.woff2) format("woff2")}
 @font-face{font-family:"Newsreader";font-style:italic;font-weight:400 700;font-display:swap;src:url(../fuentes/newsreader-i.woff2) format("woff2")}
+@font-face{font-family:"Pokemon Rojo";font-weight:400;font-display:swap;src:url(../fuentes/pokemon.woff2) format("woff2")}
+@font-face{font-family:"Pokemon Texto";font-weight:400;font-display:swap;src:url(../fuentes/pokemon-texto.woff2) format("woff2")}
+@font-face{font-family:"Pokemon Texto";font-weight:700;font-display:swap;src:url(../fuentes/pokemon-texto-b.woff2) format("woff2")}
 @font-face{font-family:"Michroma";font-weight:400;font-display:swap;src:url(../fuentes/michroma.woff2) format("woff2")}
 @font-face{font-family:"Rajdhani";font-weight:500;font-display:swap;src:url(../fuentes/rajdhani-500.woff2) format("woff2")}
 @font-face{font-family:"Rajdhani";font-weight:700;font-display:swap;src:url(../fuentes/rajdhani-700.woff2) format("woff2")}
@@ -1342,4 +1345,4 @@ button.pl:disabled{cursor:default}
 .tool small{font-size:7px;letter-spacing:0}
 .tool.ok small{letter-spacing:-.3px}
 /* Celus bajos: todo más junto, así entra también con la franja de turnos extra */
-@media (max-height:700px){.pside{gap:3px;padding:4px 10px}.pside .hp{height:8px}.lb{height:46px}.pside.opp .lb{height:40px}.pside .pb{min-height:36px;height:36px}.pside .vidas{line-height:1;min-height:1em}.extra{padding:4px 8px}.life2 .tool{min-height:44px}}
+@media (max-height:700px){.pside{gap:3px;padding:4px 10px}.pside .hp{height:8px}.lb{height:46px}.pside.opp .lb{height:40px}.pside .pb{min-height:36px;height:36px}.pside .vidas{line-height:1;min-height:1em}.extra{padding:4px 8px}.life2 .tool{min-height:44px}.clk{flex-direction:row;gap:8px;min-width:0;padding:1px 10px}.clk span{font-size:20px}}

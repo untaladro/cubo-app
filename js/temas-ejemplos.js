@@ -1,4 +1,5 @@
 import { MAGIC } from './tema-magic.js';
+import { POKEMON } from './tema-pokemon.js';
 // Fichas de ejemplo: Arcade, el de siempre, escrito como ficha (sirve de modelo para el
 // prompt de "Crear tema con tu IA") y una ficha de prueba con una paleta por sección.
 // Consolas de cada raza, con píxeles reales de las capturas oficiales de StarCraft: Remastered (kit de prensa
@@ -29,6 +30,7 @@ const consola = r => {
 
 export const EJEMPLOS = {
   magic: MAGIC,
+  pokemon: POKEMON,
   arcade: { formato: 1, nombre: 'Arcade', base: 'arcade', fuentes: { titulos: 'Press Start 2P', texto: 'VT323' },
     oscuro: { fondo: '#120d1c', panel: '#231a33', texto: '#fff6e0', apagado: '#b3a6c9', acento: '#ff3b30', destacado: '#ffd23f', info: '#41e0ff' },
     claro: { fondo: '#f7e2b5', panel: '#fff8e6', texto: '#1a1020', apagado: '#6d5a7a', acento: '#e0261b', destacado: '#ffbf00', info: '#008fc2' } },
@@ -144,7 +146,7 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 /* la partida y los dados: consola, sin restos del Arcade */
 .hp,.pside .hp{position:relative;width:92%;height:17px;transform:none;background:#0b0f0b;border:1px solid #6b7a88;box-shadow:0 0 0 1px #000,0 0 8px rgba(0,0,0,.8);padding:2px}
 .pside .hp{flex:none}
-@media (max-height:700px){.pside .hp{height:9px;padding:1px}.life2.celu:has(.extra){grid-template-rows:minmax(0,.9fr) auto auto minmax(0,1.1fr)}}
+@media (max-height:700px){.pside .hp{height:9px;padding:1px}.life2.celu:has(.extra){grid-template-rows:minmax(0,.9fr) auto auto minmax(0,1.1fr)}.life2.celu:has(.clk){grid-template-rows:minmax(0,1fr) auto auto minmax(0,1fr)}.pside:has(.clk) .lrow .n{font-size:44px}}
 .hp i{background:linear-gradient(180deg,#a5ff86,#35d41f 45%,#128a08);box-shadow:0 0 9px rgba(62,240,62,.55);transition:width .25s ease-out}
 .hp.media i{background:linear-gradient(180deg,#fff0a0,#f2c21c 45%,#a87408);box-shadow:0 0 9px rgba(242,194,28,.55)}
 .hp.poca i{background:linear-gradient(180deg,#ffb09a,#f0341c 45%,#8f0d04);box-shadow:0 0 11px rgba(240,52,28,.8)}
@@ -535,4 +537,4 @@ ${consola('zerg')}
 };
 
 // Temas que vienen con la app y se eligen en Ajustes → Tema (settings theme = la clave).
-export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz }, magic: { nombre: 'Magic 93/94', ficha: EJEMPLOS.magic } };
+export const LISTOS = { starcraft: { nombre: 'StarCraft', ficha: EJEMPLOS.starcraft }, streetfighter: { nombre: 'Street Fighter', ficha: EJEMPLOS.streetfighter }, dbz: { nombre: 'Dragon Ball Z', ficha: EJEMPLOS.dbz }, magic: { nombre: 'Magic 93/94', ficha: EJEMPLOS.magic }, pokemon: { nombre: 'Pokémon Rojo/Azul', ficha: EJEMPLOS.pokemon } };

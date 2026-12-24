@@ -1,0 +1,3 @@
+Gráficos de Pokémon Rojo y Azul (Game Boy, 1996). Son de Nintendo, Game Freak y Creatures.
+Sacados de github.com/pret/pokered: los 151 de frente y de espaldas, los mapas de las ciudades, el marco de los cuadros de texto, el logo, Rojo y las paletas del Super Game Boy.
+El recorte del fondo de cada Pokémon, con los de github.com/PokeAPI/sprites. Los arma tools/pokemon.py y los pinta js/avatares-pkmn.js.

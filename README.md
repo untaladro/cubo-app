@@ -39,6 +39,7 @@ node tests/e2e.cjs /tmp/capturas   # flujo completo con un Supabase falso (Playw
 node tests/dbz.cjs /tmp/dbz         # avatares del tema Dragon Ball Z
 node tests/sf.cjs /tmp/sf           # avatares del tema Street Fighter
 node tests/magic.cjs /tmp/magic     # tema Magic 93/94: criaturas y marcos
+node tests/pokemon.cjs /tmp/pokemon # tema Pokémon Rojo/Azul: los 151 y la partida como combate
 node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)

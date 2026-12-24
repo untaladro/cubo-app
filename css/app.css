@@ -740,6 +740,15 @@ button.led{cursor:pointer}
 .ph.admin{border-color:var(--a2)}
 .ph b{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);color:var(--a2);font-size:10px;padding:2px 4px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .czoom img{max-width:94vw;max-height:76vh;object-fit:contain}
+.mzs{grid-template-columns:repeat(4,1fr)}
+.mzs .ph b{font-size:12px;color:var(--c-hi)}
+.ph.falta{border-style:dashed;background:var(--panel);display:grid;place-items:center;padding-bottom:20px}
+.ph.falta .av{opacity:.55}
+.ph.falta i{position:absolute;top:2px;right:4px;font-style:normal;font-size:15px}
+.mazo{display:flex;align-items:center;justify-content:center;gap:10px;background:rgba(0,0,0,.94)}
+.mazo .form{width:min(92vw,380px)}
+.app .overlay.mazo h3.sec{color:#ffd23f!important;text-shadow:2px 2px 0 #000!important}
+.mazo img{max-height:58vh}
 .adminph{border:var(--bw) dashed var(--a2);border-radius:var(--r);padding:10px;margin:8px 0}
 .adminok{display:flex;gap:10px;align-items:center}
 .adminok img{width:72px;height:72px;object-fit:cover;border-radius:var(--r);border:2px solid var(--a2)}

@@ -12,7 +12,7 @@
       members: nicks.map(n => ({ id: uid(), user_id: null, nick: n, status: 'ghost', avatar_url: null, pay_alias: null, created_at: now() })),
       venues: [], seasons: [{ year: 2026, name: 'IRUCUP', prize: 'Llaverito' }, { year: 2025, name: 'IORIOCUP', prize: null }],
       cubos: [], cubo_dates: [], date_votes: [], cubo_venues: [], signups: [], drafts: [], matches: [],
-      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
+      shop_items: [], expenses: [], settlements: [], decks: [], cubo_photos: [], mazos: [], hist_results: [], settings: [{ key: 'theme', value: 'arcade' }, { key: 'admin_nick', value: 'Raka' }, { key: 'mods', value: ['Taladro'] }],
     },
   };
   if (!load()) {
@@ -20,7 +20,7 @@
     db.t.hist_results = [['Raka', 'ganador', 13], ['Raka', 'ganador', 10], ['Ash', 'ganador', 9], ['Chori', 'finalista', 8]].map(([n, r, p], i) => ({ id: i + 1, season: 2026, member_id: id(n), result: r, participants: p, kind: 'cubo' }));
   }
   const save = () => localStorage.setItem(K, JSON.stringify(db));
-  const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'] };
+  const keys = { aviso_prefs: ['member_id'], decks: ['member_id', 'cube'], date_votes: ['date_id', 'member_id'], signups: ['cubo_id', 'member_id'], cubo_venues: ['cubo_id', 'venue_id'], settings: ['key'], seasons: ['year'], season_name_votes: ['name_id', 'member_id'], mazos: ['cubo_id', 'n', 'member_id'] };
   // Cortes de señal que sobreviven a recargar: localStorage 'fake-corte' = 'no' (el servidor no contesta y la sesión
   // no se puede renovar) o un número (tarda esos milisegundos en contestar).
   const corte = () => localStorage.getItem('fake-corte');
@@ -47,6 +47,7 @@
     if (t === 'decks') Object.assign(d, { member_id: d.member_id || meId(), cards: d.cards || [], lands: d.lands || {}, updated_at: now() });
     if (t === 'matches') Object.assign(d, { is_free: !!d.is_free, created_by: d.created_by || meId(), live: d.live || {}, is_final: !!d.is_final, round: d.round ?? 1, p1_ok: false, p2_ok: false, updated_at: now() });
     if (t === 'cubo_photos') Object.assign(d, { kind: d.kind || 'dia', uploaded_by: d.uploaded_by || meId(), created_at: now() });
+    if (t === 'mazos') Object.assign(d, { id: d.id || uid(), uploaded_by: d.uploaded_by || meId(), created_at: now() });
     if (t === 'drafts') Object.assign(d, { status: d.status || 'playing', current_round: d.current_round ?? 0, dropped: d.dropped || [] });
     return d;
   };
@@ -159,7 +160,7 @@
     if (fn === 'delete_cubo') {
       const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c) return err('No existe ese cubo');
       if (!c.is_test && c.status !== 'cancelled') return err('Un cubo real primero se cancela; después se puede borrar');
-      for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[t] = db.t[t].filter(r => r.cubo_id !== c.id);
+      for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos', 'mazos']) db.t[t] = (db.t[t] || []).filter(r => r.cubo_id !== c.id);
       db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
     }
     if (fn === 'next_round') {

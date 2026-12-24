@@ -1,10 +1,10 @@
 {
- "version": "0.17.1",
- "trae": "los ajustes del cubo, a la vista",
+ "version": "0.18.0",
+ "trae": "foto de tu mazo en cada draft",
  "archivos": {
   "index.html": "98c7bca91f22",
-  "css/app.css": "f5ff907e8b12",
-  "js/app.js": "feb874ac2f4b",
+  "css/app.css": "bae149b906b9",
+  "js/app.js": "88fc45cd0821",
   "js/avatares-dbz.js": "45bb7bae0f25",
   "js/avatares-sf2-capas.js": "c090a929f073",
   "js/avatares-sf2.js": "3a1697c680d9",
@@ -12,7 +12,7 @@
   "js/avatares-tortugas.js": "265ed0843809",
   "js/config.js": "f4db68d6a37d",
   "js/daditos.js": "9bb15f645ebc",
-  "js/db.js": "f4d96d0cc2d1",
+  "js/db.js": "768788d23ff8",
   "js/dice3d.js": "65367b41bc3a",
   "js/fichas.js": "19c9e24c3c9f",
   "js/libre.js": "719826327f71",

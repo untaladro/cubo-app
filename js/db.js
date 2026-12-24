@@ -29,16 +29,16 @@ export async function login(nick, pin) {
 export const logout = () => sb.auth.signOut({ scope: 'local' });
 
 const TABLES = ['members', 'venues', 'seasons', 'cubos', 'cubo_dates', 'date_votes', 'cubo_venues', 'signups', 'drafts', 'matches', 'hist_results', 'settings',
-  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs'];
+  'shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos'];
 // Tablas nuevas: si todavía no existen en el servidor, la app arranca igual sin ellas.
-const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs']);
+const OPTIONAL = new Set(['shop_items', 'expenses', 'settlements', 'decks', 'cubo_photos', 'season_names', 'season_name_votes', 'aviso_prefs', 'mazos']);
 
 export async function loadAll() {
   const res = await Promise.all(TABLES.map(t => sb.from(t).select('*')));
   const out = {};
   res.forEach((r, i) => { if (r.error && !OPTIONAL.has(TABLES[i])) throw r.error; out[TABLES[i]] = r.data || []; });
-  // Sin la migración de firmas y fotos la app sigue andando como antes (null = no disponible).
-  if (res[TABLES.indexOf('cubo_photos')].error) out.cubo_photos = null;
+  // Sin las migraciones de fotos la app sigue andando como antes (null = no disponible).
+  for (const t of ['cubo_photos', 'mazos']) if (res[TABLES.indexOf(t)].error) out[t] = null;
   return out;
 }
 
@@ -69,11 +69,14 @@ export async function loadTable(t) {
 export function subscribe(onChange, onStatus = () => {}, onListo = () => {}) {
   const ch = sb.channel('db');
   ch.on('system', {}, p => { if (p?.extension === 'postgres_changes' && p.status === 'ok') onListo(); });
-  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs'].includes(t)))
+  for (const t of TABLES.filter(t => !['hist_results', 'seasons', 'venues', 'decks', 'aviso_prefs', 'mazos'].includes(t)))
     ch.on('postgres_changes', { event: '*', schema: 'public', table: t }, p => onChange(t, p));
   ch.on('postgres_changes', { event: '*', schema: 'public', table: 'venues' }, p => onChange('venues', p));
   ch.subscribe(st => onStatus(st === 'SUBSCRIBED'));
-  return () => sb.removeChannel(ch);
+  // Las fotos de mazos van en otro canal: si la tabla no está, no se cae el de las partidas.
+  const mz = sb.channel('mazos').on('postgres_changes', { event: '*', schema: 'public', table: 'mazos' }, p => onChange('mazos', p));
+  mz.subscribe();
+  return () => { sb.removeChannel(ch); sb.removeChannel(mz); };
 }
 
 // Errores de la base en castellano para la gente.
@@ -139,9 +142,9 @@ export const api = {
     if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
     await refetch('matches', m.id);
   },
-  async uploadPhoto(cuboId, file) {
+  async uploadPhoto(carpeta, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';
-    const path = `${cuboId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    const path = `${carpeta}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
     const { error } = await sb.storage.from('fotos').upload(path, file, { contentType: file.type });
     if (error) throw new Error(nice(error.message));
     return sb.storage.from('fotos').getPublicUrl(path).data.publicUrl;

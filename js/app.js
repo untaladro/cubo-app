@@ -48,7 +48,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.17.1';
+const VERSION = '0.18.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -381,7 +381,7 @@ function Pending({ me }) {
 
 // ---------- AVATAR ----------
 // Achica la imagen para que suba rápido (lado mayor 640 px), sin pixelarla ni recortarla.
-async function shrink(file, max = 640) {
+async function shrink(file, max = 640, jpg = false) {
   let img;
   try { img = await createImageBitmap(file); }
   catch { throw new Error('No pude abrir esa foto' + (/heic|heif/i.test(file.type + file.name) ? ' (formato HEIC del iPhone): en Ajustes > Cámara > Formatos elegí "Más compatible", o mandá una captura' : '')); }
@@ -389,7 +389,7 @@ async function shrink(file, max = 640) {
   if (k === 1 && file.size < 400e3 && /^image\/(jpeg|png|webp|gif)$/.test(file.type)) return file;
   const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
   const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, c.width, c.height);
-  const png = file.type === 'image/png' || file.type === 'image/gif';
+  const png = !jpg && (file.type === 'image/png' || file.type === 'image/gif');
   return new Promise(r => c.toBlob(bl => r(new File([bl], png ? 'avatar.png' : 'avatar.jpg', { type: png ? 'image/png' : 'image/jpeg' })), png ? 'image/png' : 'image/jpeg', 0.88));
 }
 
@@ -1167,6 +1167,7 @@ function HistTab({ S, arg }) {
           <div><p class="lbl">Ganó y quedó de admin</p><p class="t">♛ ${S.mem.get(c.winner_id)?.nick || '—'}</p>${c.finalist_id && c.finalist_id !== c.winner_id && html`<p>Final contra ${S.mem.get(c.finalist_id)?.nick}</p>`}<small class="mute">${c.players || players.length} jugadores${c.category && c.category !== 'cubo' ? ' · ' + (c.category === 'comillas' ? 'cucomillas' : 'cupanchito') : ''}</small></div></div>
         ${drafts.length > 0 && html`<ul class="dlines">${drafts.map(d => html`<li>Draft ${d.n}${d.collection ? ' · ' + d.collection : ''}<b>♛ ${S.name(d.winner_id) || '—'}</b></li>`)}</ul>`}
         <div class="dplayers">${players.map(i => html`<span class=${i === S.me.id ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.mem.get(i)?.nick}</b>${parte(i) && html`<small class="sld">${parte(i)}</small>`}</span>`)}</div>
+        <${Mazos} S=${S} c=${c} drafts=${drafts} />
         <${Fotos} S=${S} c=${c} title="Fotos" />
         <${Gastos} S=${S} c=${c} players=${players} />
       </div>`;
@@ -1233,7 +1234,7 @@ function TorneoTab({ S }) {
 
 function Tourney({ S, c }) {
   const drafts = S.drafts.filter(d => d.cubo_id === c.id).sort((a, b) => a.n - b.n);
-  const cur = drafts.find(d => d.status === 'playing');
+  const cur = drafts.find(d => d.status === 'playing'), ultimo = cur || drafts.at(-1);
   const done = drafts.filter(d => d.status === 'done');
   const allM = S.matches.filter(m => m.cubo_id === c.id);
   const finals = allM.filter(m => m.is_final);
@@ -1289,6 +1290,7 @@ function Tourney({ S, c }) {
   return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`, !elim && 'Suizo', c.collection].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body">
       <${MyMatch} S=${S} c=${c} />
+      <${MiMazo} S=${S} c=${c} d=${ultimo} />
       ${done.length > 0 && html`<ul class="dlines">${done.map(d => html`<li>Draft ${d.n}<b>♛ ${nick(d.winner_id)}</b></li>`)}</ul>`}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
         ${!finals.length && done.length >= 2 && (ws.length === 1 ? html`<div class="card"><p><b>${nick(ws[0])}</b> ganó todos los drafts: es ganador directo y suma una final.</p><${CloseCubo} S=${S} c=${c} label="Cerrar cubo" onClose=${() => closeCubo(ws[0], ws[0])} /></div>`
@@ -1302,6 +1304,7 @@ function Tourney({ S, c }) {
             : html`<p class="hint">Entran ${players.length}: ${players.map(nick).join(', ')}</p>${notYet || cantStart ? html`<p class="hint">${notYet || cantStart}</p>` : html`<button class="btn" onClick=${startDraft}>Sortear y arrancar</button>`}`}</div>
           ${conListos && html`<${Mesa8} S=${S} c=${c} dia />`}`}
         ${done.length === 1 && !finals.length && html`<details class="more"><summary>Cerrar el cubo con un solo draft</summary><${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(done[0].winner_id)} onClose=${() => closeCubo(done[0].winner_id, null)} /></details>`}`}
+      <${Mazos} S=${S} c=${c} drafts=${ultimo ? [ultimo] : []} />
       <${FreeMatches} S=${S} />
       <${Tools} S=${S} />
     </div>`;
@@ -1349,6 +1352,57 @@ function Fotos({ S, c, title = 'Fotos del día' }) {
     ${zoom && html`<div class="overlay czoom" onClick=${() => setZoom(null)}><img src=${zoom.url} alt="" /><p class="mute">${zoom.kind === 'admin' ? '♛ Foto del admin · ' : ''}subió ${S.name(zoom.uploaded_by) || '—'}</p>
       ${zoom.uploaded_by === me && html`<button class="link" onClick=${run(async e => { e.stopPropagation(); await api.remove('cubo_photos', { id: zoom.id }); setZoom(null); })}>Borrar foto</button>`}<p class="mute">Tocá para cerrar</p></div>`}
   </section>`;
+}
+
+// ---------- foto del mazo ----------
+// Una por persona y por draft. Se guarda grande, para que se lean los nombres de las cartas, y una chica para la grilla.
+const fotoSinSubir = new Map(); // la foto que no llegó a subir (sin señal): con la cámara del navegador puede no quedar en el celu
+const fotoMazo = (S, c, n, id) => S.mazos?.find(x => x.cubo_id === c.id && x.n === n && x.member_id === id);
+
+function Mazo({ S, c, n, id, onClose }) {
+  const me = S.me.id, m = fotoMazo(S, c, n, id), k = [c.id, n, id].join(), puede = !m || id === me || m.uploaded_by === me || bossOf(S, c);
+  const [sube, setSube] = useState(false), [falta, setFalta] = useState(fotoSinSubir.has(k));
+  const subir = run(async f => {
+    fotoSinSubir.set(k, f); setSube(true);
+    try {
+      const carpeta = `mazos/${c.id}/${n}-${id}`, mini = await api.uploadPhoto(carpeta, await shrink(f, 480, true)), url = await api.uploadPhoto(carpeta, await shrink(f, 2400, true));
+      await api.upsert('mazos', { cubo_id: c.id, n, member_id: id, url, mini, uploaded_by: me }, 'cubo_id,n,member_id');
+      fotoSinSubir.delete(k);
+    } finally { setSube(false); setFalta(fotoSinSubir.has(k)); }
+    play('coin'); toast('Mazo guardado');
+  });
+  const elegir = e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) subir(f); };
+  return html`<div class="overlay czoom mazo" role="dialog" aria-label=${'Mazo de ' + S.name(id)} onClick=${onClose}>
+    <h3 class="sec">${id === me ? 'Tu mazo' : 'Mazo de ' + S.name(id)} · Draft ${n}</h3>
+    ${m ? html`<a href=${m.url} target="_blank" rel="noopener" onClick=${e => e.stopPropagation()}><img src=${m.url} alt=${'Mazo de ' + S.name(id)} /></a><p class="mute">Tocá la foto para verla en grande</p>`
+      : html`<p>Desde arriba, en columnas, con todos los nombres a la vista y sin reflejos.</p>`}
+    ${puede && html`<div class="form" onClick=${e => e.stopPropagation()}>
+      ${falta && !sube && html`<button class="btn" onClick=${() => subir(fotoSinSubir.get(k))}>No se subió: reintentar</button>`}
+      ${sube ? html`<p class="ready">Subiendo…</p>` : html`<div class="row2">
+        <label class=${'btn aslink' + (m || falta ? ' ghost' : '')}>📷 ${m || falta ? 'Otra foto' : 'Sacar foto'}<input type="file" accept="image/*" capture="environment" hidden onChange=${elegir} /></label>
+        <label class="btn ghost aslink">Galería<input type="file" accept="image/*" hidden onChange=${elegir} /></label></div>`}</div>`}
+    <button class="link" onClick=${onClose}>Cerrar</button></div>`;
+}
+
+// En Partida, mientras falte la tuya.
+function MiMazo({ S, c, d }) {
+  const [abre, setAbre] = useState(false), me = S.me.id;
+  if (S.mazos == null || !d) return null;
+  const falta = (d.seats || []).includes(me) && !fotoMazo(S, c, d.n, me);
+  return html`${falta && html`<button class="btn ghost" onClick=${() => setAbre(true)}>📷 Foto de tu mazo</button>`}
+    ${abre && html`<${Mazo} S=${S} c=${c} n=${d.n} id=${me} onClose=${() => setAbre(false)} />`}`;
+}
+
+// Los mazos de cada draft. Al que falta, cualquiera le puede sacar la foto.
+function Mazos({ S, c, drafts }) {
+  const [ver, setVer] = useState(null);
+  if (S.mazos == null || !drafts.length) return null;
+  return html`<section class="dsec"><h3 class="sec">Mazos</h3>
+    ${drafts.map(d => html`${drafts.length > 1 && html`<p class="lbl">Draft ${d.n}</p>`}
+      <div class="pgrid mzs">${(d.seats || []).map(id => { const m = fotoMazo(S, c, d.n, id);
+        return html`<button class=${'ph' + (m ? '' : ' falta')} onClick=${() => setVer({ n: d.n, id })} aria-label=${(m ? 'Ver el mazo de ' : 'Sacarle la foto al mazo de ') + S.name(id)}>
+          ${m ? html`<img loading="lazy" src=${m.mini || m.url} alt="" />` : html`<${Av} m=${S.mem.get(id)} /><i aria-hidden="true">📷</i>`}<b>${S.name(id)}</b></button>`; })}</div>`)}
+    ${ver && html`<${Mazo} S=${S} c=${c} n=${ver.n} id=${ver.id} onClose=${() => setVer(null)} />`}</section>`;
 }
 
 // Tu partida en juego, arriba de todo en Torneo: un toque y abre el contador a pantalla completa.

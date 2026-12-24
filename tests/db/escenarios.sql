@@ -347,3 +347,15 @@ with v as (select id, seats from drafts where cubo_id = (select id from cubos wh
 with a as (update drafts set seats = '{}' where cubo_id = (select id from cubos where title = 'finde') and current_round = 1 and seats = array(select id from members where nick in ('Raka', 'Taladro') order by nick) returning 1) select count(*) as con_la_lista_vieja from a;
 with a as (update drafts set seats = '{}' where cubo_id = (select id from cubos where title = 'finde') and current_round = 0 returning 1) select count(*) as con_otra_ronda from a;
 reset role; select string_agg(m.nick, ',' order by o) as juegan from drafts d, unnest(d.seats) with ordinality u(id, o) join members m on m.id = u.id where d.cubo_id = (select id from cubos where title = 'finde');
+\echo '85) Foto del mazo: Chori se la saca a Raka; Taladro (mod) y Raka la cambian; otro no puede; nadie la borra; queda si se deshace el arranque'
+set role authenticated; select as_user(5);
+insert into mazos (cubo_id, n, member_id, url) select c.id, 1, m.id, 'u1' from cubos c, members m where c.title = 'finde' and m.nick = 'Raka';
+select m.nick as de, u.nick as la_saco, z.url from mazos z join members m on m.id = z.member_id join members u on u.id = z.uploaded_by;
+select as_user(4); insert into mazos (cubo_id, n, member_id, url, uploaded_by) select cubo_id, n, member_id, 'u2', me() from mazos on conflict (cubo_id, n, member_id) do update set url = excluded.url, uploaded_by = excluded.uploaded_by;
+select z.url, u.nick as la_saco from mazos z join members u on u.id = z.uploaded_by;
+select as_user(5); with a as (update mazos set url = 'pisada' returning 1) select count(*) as chori_ya_no_puede from a;
+insert into mazos (cubo_id, n, member_id, url, uploaded_by) select cubo_id, n, member_id, 'pisada', me() from mazos on conflict (cubo_id, n, member_id) do update set url = excluded.url;
+insert into mazos (cubo_id, n, member_id, url, uploaded_by) select cubo_id, 2, member_id, 'x', member_id from mazos;
+with b as (delete from mazos returning 1) select count(*) as borradas from b;
+select as_user(1); update mazos set url = 'u3'; select reset_cubo((select id from cubos where title = 'finde')); select count(*) as drafts from drafts where cubo_id = (select id from cubos where title = 'finde');
+select url as sigue from mazos; reset role; set role anon; select count(*) as sin_entrar from mazos; reset role;

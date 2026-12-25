@@ -64,6 +64,18 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     ok(await p.locator('button:has-text("Pasar el cubo")').count() === 1, 'solo el viernes junta 5');
     ok((await p.textContent('.quedia .vh b >> nth=0')).startsWith(corto(vie)), 'con 7 el viernes pasa arriba');
 
+    paso = 'quitar un día dice cuántas respuestas borra, sumando los que no pueden, y no toca a los anotados';
+    const lun = dia(5); await base(`T.cubo_dates.push({ id: crypto.randomUUID(), cubo_id: c.id, day: a, start_time: '14:30', proposed_by: id('Chori') });`, lun);
+    const pie = tarjeta(lun) + ' .rmq', arriba = tarjeta(lun) + ' .vh', dice = async (re, m) => { const t = await p.textContent(pie); ok(re.test(t), m + ': ' + t); };
+    await releer(); await p.click(tarjeta(lun) + ' button.rm'); await dice(/^¿Quitar el [^?]+\? *Sí *No$/, 'sin respuestas no hay nada que contar');
+    await votan(lun, [], { LR: 'no' }); await releer(); ok(/0 pueden · 1 no$/.test(await p.textContent(arriba)), 'el que no puede no se ve'); await p.click(tarjeta(lun) + ' button.rm'); await dice(/\? Se borra su respuesta/, 'con una sola');
+    await votan(lun, ['Chori', 'Raka', 'Ash', 'Bachi', 'Turro'], { Taladro: 'quizas', Manu: 'no', LR: 'no', Luggah: 'no' }); await releer();
+    ok(/5 pueden · 1 quizás · 3 no$/.test(await p.textContent(arriba)), 'arriba se tienen que ver las 9: ' + await p.textContent(arriba));
+    await p.click(tarjeta(lun) + ' button.rm'); await dice(new RegExp(`Quitar el ${corto(lun)}\\? Se borran sus 9 respuestas`), 'no cuenta las 9'); await shot('1b-quitar', tarjeta(lun));
+    await p.click(pie + ' button:text-is("No")'); ok(await p.$(tarjeta(lun)), 'decir que No no tiene que quitar el día');
+    e = await anotados(); const lista0 = JSON.stringify(e); await p.click(tarjeta(lun) + ' button.rm'); await p.click(pie + ' button:text-is("Sí")'); await p.waitForSelector(tarjeta(lun), { state: 'detached', timeout: 2000 });
+    ok(JSON.stringify(await anotados()) === lista0, 'quitar un día tocó a los anotados');
+
     paso = 'compartir';
     await p.click('.quedia > button:has-text("Compartir la encuesta")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
     ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`${corto(sab)} 13:00 h: 6 anotados (`) && t.includes('quizás Manu') && /Faltan contestar: .*LR/.test(t) && t.includes('http'), 'el mensaje no está completo: ' + t);

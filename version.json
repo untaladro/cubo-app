@@ -1,12 +1,12 @@
 {
- "version": "0.26.1",
- "trae": "globito en el ícono con los avisos sin ver",
+ "version": "0.26.2",
+ "trae": "cada día muestra también cuántos no pueden",
  "archivos": {
   "index.html": "bf94b435f7ee",
   "manifest.webmanifest": "ed18aec17a33",
-  "css/app.css": "2ba6f8618597",
+  "css/app.css": "73c3e0840e88",
   "css/arcade.css": "70b728ddc9d7",
-  "js/app.js": "a7f93350a504",
+  "js/app.js": "cc66a5ddb34d",
   "js/avatares-cz.js": "dc3ae9793804",
   "js/avatares-d2.js": "d2fbfcd89b5e",
   "js/avatares-dbz.js": "45bb7bae0f25",

@@ -60,7 +60,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.26.1';
+const VERSION = '0.26.2';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -901,16 +901,16 @@ function Mesa8({ S, c, dia, onJoin }) {
 // Una fecha propuesta: quiénes pueden y tu respuesta. children = lo que se puede hacer con ella (elegirla, pasar el cubo).
 function Fecha({ S, d, boss, children }) {
   const me = S.me.id, [rm, setRm] = useState(false);
-  const vs = votosDe(S, d), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si'), qz = vs.filter(v => v.answer === 'quizas').length;
+  const vs = votosDe(S, d), mine = vs.find(v => v.member_id === me)?.answer, si = vs.filter(v => v.answer === 'si'), qz = vs.filter(v => v.answer === 'quizas').length, no = vs.length - si.length - qz;
   const gone = d.day < today(), canRm = gone || boss || d.proposed_by === me;
   const vote = run(async answer => { await api.upsert('date_votes', { date_id: d.id, member_id: me, answer }); play('up'); });
   const del = run(async () => { await api.remove('cubo_dates', { id: d.id }); toast(`Se quitó el ${fmtDay(d.day)}`); });
-  return html`<div class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} ${si.length === 1 ? 'puede' : 'pueden'}${qz ? ` · ${qz} quizás` : ''}`}</span></div>
+  return html`<div class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} ${si.length === 1 ? 'puede' : 'pueden'}${qz ? ` · ${qz} quizás` : ''}${no ? ` · ${no} no` : ''}`}</span></div>
     ${!gone && html`<div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
     <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(k)}>${l}</button>`)}</div>`}
     <div class="vfoot">${!gone && children}
       ${canRm && (rm
-        ? html`<span class="rmq">${vs.length ? `¿Quitarla? Se pierden ${vs.length} ${vs.length === 1 ? 'voto' : 'votos'}` : '¿Quitarla?'} <button class="link" onClick=${del}>Sí</button> <button class="link" onClick=${() => setRm(false)}>No</button></span>`
+        ? html`<span class="rmq">¿Quitar el ${fmtDay(d.day)}?${vs.length ? (vs.length === 1 ? ' Se borra su respuesta' : ` Se borran sus ${vs.length} respuestas`) : ''} <span class="sino"><button class="link" onClick=${del}>Sí</button> <button class="link" onClick=${() => setRm(false)}>No</button></span></span>`
         : html`<button class="link rm" aria-label=${'Quitar la fecha ' + fmtDay(d.day)} onClick=${() => setRm(true)}>Quitar</button>`)}</div></div>`;
 }
 const votosDe = (S, d) => S.date_votes.filter(v => v.date_id === d.id && S.mem.has(v.member_id) && S.mem.get(v.member_id).status !== 'inactive');

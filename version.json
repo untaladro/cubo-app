@@ -1,12 +1,12 @@
 {
  "version": "0.26.2",
- "trae": "cada día muestra también cuántos no pueden",
+ "trae": "el mapa de la sede y cuántos no pueden cada día",
  "archivos": {
   "index.html": "bf94b435f7ee",
   "manifest.webmanifest": "ed18aec17a33",
-  "css/app.css": "73c3e0840e88",
+  "css/app.css": "956b2599428b",
   "css/arcade.css": "70b728ddc9d7",
-  "js/app.js": "cc66a5ddb34d",
+  "js/app.js": "62e6a198404c",
   "js/avatares-cz.js": "dc3ae9793804",
   "js/avatares-d2.js": "d2fbfcd89b5e",
   "js/avatares-dbz.js": "45bb7bae0f25",

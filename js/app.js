@@ -985,6 +985,9 @@ function QueDia({ S, c, dates, boss, onJoin }) {
 const estadoDe = c => ({ open: 'En armado', confirmed: 'Confirmado', playing: 'En juego' })[c.status];
 const EstadoCubo = ({ c }) => html`<a class="crown estado" href="#ajustes/cubo" aria-label=${estadoDe(c) + ': ajustes del cubo'}>${estadoDe(c)}<${Icon} k="gear" /></a>`;
 
+// El mapa se abre buscando la dirección de la sede; sin dirección cargada no hay link.
+const Mapa = ({ v, children }) => v.address ? html`<a class="mapa" href=${'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.address)} target="_blank" rel="noopener" aria-label=${`${v.name}, ${v.address}: abrir el mapa`}>${children}</a>` : children;
+
 function CuboView({ S, c }) {
   const me = S.me.id;
   const venue = S.venues.find(v => v.id === c.venue_id);
@@ -1017,7 +1020,7 @@ function CuboView({ S, c }) {
   const setDia = patch => api.update('cubos', { id: c.id }, { status: 'open', ...patch });
   const when = [c.day && fmtDay(c.day), c.start_time && c.start_time + ' h'].filter(Boolean).join(' · ');
   const share = () => {
-    const txt = `${honorDe(S, c).length ? `🎂 ${nombreCubo(S, c)}: ` : '🃏 Cubo '}${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
+    const txt = `${honorDe(S, c).length ? `🎂 ${nombreCubo(S, c)}: ` : '🃏 Cubo '}${c.day ? fmtDay(c.day) : '(votando fecha)'}${c.start_time ? ' · ' + c.start_time + ' h' : ''}${venue ? ' · ' + venue.name + (venue.address ? ` (${venue.address})` : '') : ''}\n${tot} anotados: ${ids.map(i => S.name(i)).join(', ')}\n${tot < 5 ? `Faltan ${5 - tot} para el mínimo` : tot < 8 ? `Faltan ${8 - tot} para 8` : '¡Estamos!'}\n${location.origin + location.pathname}`;
     if (navigator.share) navigator.share({ text: txt }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
   };
   const [other, setOther] = useState('');
@@ -1042,7 +1045,8 @@ function CuboView({ S, c }) {
   const otrosDias = c.day && c.status !== 'playing' && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`;
 
   // ---- Confirmado o en juego: arriba lo del día.
-  if (day) return html`<${Bar} title=${nombreCubo(S, c)} sub=${[c.is_test && '🧪 Prueba', diaCucumple(S, c), c.start_time && c.start_time + ' h', venue?.name].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
+  const cuando = [c.is_test && '🧪 Prueba', diaCucumple(S, c), c.start_time && c.start_time + ' h'].filter(Boolean).join(' · ');
+  if (day) return html`<${Bar} title=${nombreCubo(S, c)} sub=${venue ? html`${cuando && html`<span class="cuando">${cuando + ' · '}</span>`}<${Mapa} v=${venue}><span>${venue.name}</span><//>` : cuando} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body"><${PendNote} S=${S} /><${Instalar} home /><${CumpleCerca} S=${S} />
       <${Mesa8} S=${S} c=${c} dia onJoin=${toggle} />
       ${hoy && inList ? html`<details class="more"><summary>Bajarme, cambiar mi nombre o anotar a otro</summary><div class="form">${anotarse}</div></details>` : anotarse}
@@ -2256,7 +2260,7 @@ function AjustesCubo({ S, c }) {
       ${c.status !== 'open' && html`<h3 class="sec">Cuándo y dónde</h3>
       <div class="card form">
         <label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => poner({ start_time: e.target.value || null })} /></label>
-        ${venue && html`<p class="sede">📍 ${venue.name}${venue.address && html`<span class="mute"> · ${venue.address}</span>`}</p>`}
+        ${venue && html`<p class="sede">📍 ${venue.name}${venue.address && html` · <${Mapa} v=${venue}>${venue.address}<//>`}</p>`}
         ${boss && c.status === 'confirmed' && html`<${Confirm2} label="Cambiar el día" onYes=${soltarDia} /><${Confirm2} label="Cambiar la sede" onYes=${soltarSede} />`}
       </div>`}
       <h3 class="sec">La partida</h3>

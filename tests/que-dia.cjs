@@ -76,6 +76,17 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     e = await anotados(); const lista0 = JSON.stringify(e); await p.click(tarjeta(lun) + ' button.rm'); await p.click(pie + ' button:text-is("Sí")'); await p.waitForSelector(tarjeta(lun), { state: 'detached', timeout: 2000 });
     ok(JSON.stringify(await anotados()) === lista0, 'quitar un día tocó a los anotados');
 
+    paso = 'la sede: sin dirección es texto, con dirección abre el mapa y va en el mensaje';
+    const msj = async () => { await p.click('.body button:text-is("Compartir")'); return p.evaluate(() => window.__compartido); };
+    ok(/13:00 h · Casa de prueba$/.test(await p.textContent('.bar .barsub small')) && !await p.$('a.mapa'), 'sin dirección no tiene que haber link'); ok(/ h · Casa de prueba\n/.test(await msj()), 'el mensaje sin dirección');
+    await base("T.venues.find(v => v.id === c.venue_id).address = 'Calle Falsa 123 & Ñandú'"); await releer(); ok(/13:00 h · Casa de prueba$/.test(await p.textContent('.bar .barsub small')), 'el encabezado cambió');
+    const link = async sel => { const u = new URL(await p.getAttribute(sel, 'href')); return u.origin + u.pathname + '|' + u.searchParams.get('api') + '|' + u.searchParams.get('query'); }, MAPA = 'https://www.google.com/maps/search/|1|Calle Falsa 123 & Ñandú';
+    ok(await link('.bar .barsub a.mapa') === MAPA, 'el mapa no busca la dirección: ' + await link('.bar .barsub a.mapa')); ok(/ h · Casa de prueba \(Calle Falsa 123 & Ñandú\)\n/.test(await msj()), 'falta la dirección en el mensaje: ' + await msj()); await shot('1c-sede', '.bar');
+    const cabe = () => p.evaluate(() => ['.cuando', '.mapa span'].map(q => { const x = document.querySelector('.bar ' + q); return x.scrollWidth <= x.clientWidth; }).join());
+    ok(await cabe() === 'true,true', 'hay lugar y algo se corta: ' + await cabe()); await base("T.venues.find(v => v.id === c.venue_id).name = 'Una casa con un nombre larguísimo que no entra';"); await releer(); ok(await cabe() === 'true,false', 'si no entra se acorta la sede, no la hora: ' + await cabe());
+    ok(await p.evaluate(() => document.querySelector('.bar .mapa').getBoundingClientRect().right <= document.querySelector('.bar a.estado').getBoundingClientRect().left), 'la sede pisa el botón'); await base("T.venues.find(v => v.id === c.venue_id).name = 'Casa de prueba';"); await releer();
+    await p.click('.bar a.estado'); await p.waitForSelector('p.sede a.mapa'); ok(await p.textContent('p.sede') === '📍 Casa de prueba · Calle Falsa 123 & Ñandú' && await link('p.sede a.mapa') === MAPA, 'la sede en Ajustes: ' + await p.textContent('p.sede')); await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('.quedia');
+
     paso = 'compartir';
     await p.click('.quedia > button:has-text("Compartir la encuesta")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
     ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`${corto(sab)} 13:00 h: 6 anotados (`) && t.includes('quizás Manu') && /Faltan contestar: .*LR/.test(t) && t.includes('http'), 'el mensaje no está completo: ' + t);

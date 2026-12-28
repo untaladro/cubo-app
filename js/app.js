@@ -325,8 +325,8 @@ function Login() {
     const p = d === 'del' ? ya.slice(0, -1) : ya + d;
     setPin(p); play('up');
     if (p.length < 4) return;
-    const mine = pref.get('cubo-device', '');
-    if (!pick.claimed && mine && mine.toLowerCase() !== pick.nick.toLowerCase()) { setErr(`Este celu ya es de ${mine}. Cada uno se registra desde su propio celu.`); setPin(''); play('down'); return; }
+    const mine = pref.get('cubo-device', ''), sigue = nicks?.some(n => n.claimed && n.nick.toLowerCase() === mine.toLowerCase()); // si a ese apodo lo borraron, el celu queda libre
+    if (!pick.claimed && sigue && mine.toLowerCase() !== pick.nick.toLowerCase()) { setErr(`Este celu ya es de ${mine}. Cada uno se registra desde su propio celu.`); setPin(''); play('down'); return; }
     if (!pick.claimed && first === null) { setFirst(p); setPin(''); return; }
     if (!pick.claimed && first !== p) { setErr('Los PIN no coinciden. Probá de nuevo.'); setFirst(null); setPin(''); return; }
     setBusy(true);

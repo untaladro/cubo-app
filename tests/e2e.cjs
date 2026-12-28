@@ -44,6 +44,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.parece button:text-is("Sí, soy Chori")'); await p.waitForSelector('.bar h2:text-is("Chori")'); await p.click('button.crown:text-is("Volver")');
       await p.fill('#nn', 'Chory'); await p.click('button:text-is("Soy nuevo")'); await p.click('.parece button:text-is("No, soy otra persona")');
       await p.waitForSelector('.bar h2:text-is("Chory")'); await p.click('button.crown:text-is("Volver")'); await p.fill('#nn', '');
+      await p.evaluate(() => localStorage.setItem('cubo-device', 'Borrado')); // el celu se registró con un apodo que después se borró: no lo traba
       await p.click('.pl:has-text("Taladro")');
       for (const d of '1234') await p.click(`.pad button:text-is("${d}")`);
       // La segunda vez, con el teclado de la compu (y un error borrado con Retroceso).

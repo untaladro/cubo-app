@@ -46,6 +46,7 @@ node tests/cumples.cjs /tmp/cumples    # cumpleaños y cucumple (SKIN=starcraft 
 node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/globito.cjs              # el globito del ícono con los avisos sin ver (con avisos de verdad)
+NODE_OPTIONS="-r ./tests/como-iphone.cjs" node tests/e2e.cjs  # cualquier prueba, como en un iPhone con la app instalada
 node tests/ensayo5.cjs /tmp/ens 5    # un cubo entero con pocos jugadores (4 a 7)
 bash tests/db/correr.sh              # la base: permisos, reglas y dos celus haciendo lo mismo a la vez (Postgres local)
 ```

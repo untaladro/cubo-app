@@ -26,7 +26,7 @@ const consola = r => {
 .body{padding-bottom:${c.alto - PIE - c.pico + 14}px;scroll-padding-bottom:${c.alto - PIE}px}
 .app:has(.probando) .body{padding-bottom:${c.alto - PIE + 50}px}
 .life2{margin-bottom:${c.alto - PIE - c.pico}px}
-.probando,.pideav{bottom:calc(${c.alto - c.pico + 6}px + env(safe-area-inset-bottom))}
+.probando,.pideav{bottom:calc(${c.alto - c.pico + 6}px + var(--sab))}
 .bar::after{bottom:-${c.cuelga}px;${bi(c.borde[0], c.borde.slice(1))}}`;
 };
 
@@ -433,7 +433,12 @@ ${consola('zerg')}
 .app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
 .app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}
-@media (max-height:700px){
+@media (max-height:819px){
+.life2:has(.extra) .pside{padding:7px 12px;gap:3px}
+.life2:has(.extra) .pside.opp .n{font-size:46px}
+.life2:has(.extra) .pside.opp .lb{width:46px;height:46px}
+}
+@media (max-height:760px){
 .pside{padding:7px 12px;gap:3px}
 .pside .hp{height:17px}
 .pside .who .av{width:40px;height:40px}

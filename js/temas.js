@@ -222,12 +222,15 @@ export function cssDe(f, sel = 'ia') {
   return css;
 }
 
+// En el iPhone, con la app instalada, la hora y la rayita de abajo tapan unos 80 px: lo que achica las cosas en celus bajos vale desde más arriba.
+const tapado = () => CSS.supports('-webkit-touch-callout', 'none') && (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches) && screen.height > 780 ? 82 : 0;
+
 // Pone la ficha en la página (o la saca con null). Carga sus fuentes si hacen falta.
 export function aplicar(f, sel = 'ia') {
   let st = document.getElementById('tema-' + sel);
   if (!f) { st?.remove(); return; }
   if (!st) { st = document.createElement('style'); st.id = 'tema-' + sel; document.head.append(st); }
-  st.textContent = cssDe(f, sel);
+  st.textContent = cssDe(f, sel).replace(/max-height:(\d{3})px/g, (_, n) => `max-height:${+n + tapado()}px`);
   const faltan = [f.fuentes.titulos, f.fuentes.texto, ...(f.fuentes.otras || [])].filter(n => n && !document.querySelector(`link[data-fuente="${n}"]`) && !PROPIAS.includes(n));
   for (const n of faltan) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.fuente = n; l.href = `https://fonts.googleapis.com/css2?family=${FUENTES[n]?.[1] || n.replace(/ /g, '+') + ':wght@400;700'}&display=swap`; document.head.append(l); }
 }

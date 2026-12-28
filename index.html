@@ -29,7 +29,7 @@
   function crear(t, txt, css) { var x = document.createElement(t); if (txt) x.textContent = txt; x.style.cssText = css || ''; return x; }
   window.cuboEmergencia = function (a, titulo, borrar) {
     a.textContent = '';
-    var c = crear('div', '', 'padding:32px 20px;font:16px/1.4 system-ui,sans-serif;color:#fff6e0;text-align:center;overflow:auto;max-height:100%;box-sizing:border-box');
+    var c = crear('div', '', 'padding:calc(32px + env(safe-area-inset-top)) 20px 32px;font:16px/1.4 system-ui,sans-serif;color:#fff6e0;text-align:center;overflow:auto;max-height:100%;box-sizing:border-box');
     var b = crear('button', 'Reintentar', 'font:700 16px system-ui;padding:14px 20px;background:#ffd23f;color:#1a1020;border:0;border-radius:6px;cursor:pointer');
     var que = L.slice(-5).reverse().join('\n') || 'Sin errores anotados: puede ser la conexión.';
     var p = crear('pre', que, 'margin:24px 0 8px;padding:12px;background:#1b1b26;color:#fff6e0;font:13px/1.4 ui-monospace,monospace;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere');

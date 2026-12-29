@@ -426,9 +426,9 @@ ${consola('zerg')}
 .app[data-mode=light] :is(.bar,.tabs,.mymatch,.attract,.hiscore,.htab,.p9,.ctl,.syncrow){--ink:#f7f8ff;--mute:#aebbe6;--a1t:#ff8a7f;--a2t:#ffc928;--a3:#6cb0ff;--a3t:#6cb0ff;--okt:#7ee07a;color:var(--ink)}
 .app[data-mode=light] .sec :is(small,.mute,a){color:var(--mute)}
 .app[data-mode=light] .match .vs{color:var(--a1t);text-shadow:none}
-.app[data-mode=light] .plps{color:var(--a3t);text-shadow:none}
+.app[data-mode=light] .plgrid .pl .plps{color:var(--a3t);text-shadow:none}
 .app[data-mode=light] .plst{color:var(--mute)}
-.app[data-mode=light] .plup{-webkit-text-stroke:0;color:#c81616}
+.app[data-mode=light] .plup{-webkit-text-stroke:0;color:#a81010}
 .app[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
 .app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
@@ -531,7 +531,7 @@ ${consola('zerg')}
 .app[data-mode=light]::after{background:none}
 .app[data-mode=light] :is(.bar,.tabs,.mymatch,.attract,.hiscore,.htab,.p9){--ink:#fff9ec;--mute:#b4bbdf;--a1t:#ff9a6a;--a2t:#ffd21c;--a3:#6cb8ff;--a3t:#6cb8ff;--okt:#7ee07a;color:var(--ink)}
 .app[data-mode=light] .match .vs{color:var(--a1t);text-shadow:none}
-.app[data-mode=light] .plps{color:var(--a3t);text-shadow:none}
+.app[data-mode=light] .plgrid .pl .plps{color:var(--a3t);text-shadow:none}
 .app[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
 .app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}

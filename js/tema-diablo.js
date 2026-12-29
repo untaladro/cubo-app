@@ -214,6 +214,7 @@ export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_
 .match .vs{font:400 19px/1.1 var(--disp);color:var(--oro);-webkit-text-stroke:0;text-shadow:none}
 .match .vs .sc{font:700 16px/1.1 var(--body)}
 .mybal,.xa,.dcount,.timer strong,.lst b{font-family:var(--num);letter-spacing:0}
+.xa{font-size:16px}
 .timer strong{font-size:25px}
 :is(.curve small,.dli .cmc,.mana,.rbar button small,.alsor button small,.rres small,.start small){font-family:var(--body);font-weight:700;font-size:15px;letter-spacing:0}
 .p9t{text-shadow:none;font:400 18px/1.2 var(--disp);letter-spacing:0;text-transform:none;color:var(--oro)}

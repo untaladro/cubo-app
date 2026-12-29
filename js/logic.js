@@ -298,20 +298,47 @@ export function nickParecido(nick, nicks) {
 }
 
 // ---------- Gastos ----------
+// Cómo se divide: {m: modo, v: {id: valor}}. La regla es la del gasto o, si no tiene, la de la cuenta; sin ninguna, partes iguales.
+//   dias, noches: según los que va cada uno (cuenta.dias, cuenta.noches) · partes: el que no figura cuenta 1
+//   porcentaje, montos: los que no figuran se reparten el resto
+const total100 = (m, cents) => m === 'montos' ? cents / 100 : 100;
+// Cuánto le toca a cada uno que quedó en blanco, y cuánto falta (o sobra, si es negativo) cuando no quedó nadie.
+export function cierre(regla, ids, monto) {
+  const v = regla.v || {}, blancos = ids.filter(id => v[id] == null).length, resta = total100(regla.m, Math.round(monto * 100)) - ids.reduce((t, id) => t + (v[id] ?? 0), 0);
+  const ok = Math.abs(resta) < (regla.m === 'montos' ? 1 : .1); // 33,33 × 3 está bien
+  return { cada: blancos ? Math.max(0, resta) / blancos : 0, falta: ok || (blancos && resta > 0) ? 0 : resta };
+}
+function pesos(regla, ids, cents, cuenta) {
+  const v = regla.v || {}, m = regla.m;
+  if (m === 'dias' || m === 'noches') return ids.map(id => cuenta[m] ? cuenta[m](id) : 1);
+  if (m === 'partes') return ids.map(id => v[id] ?? 1);
+  if (m === 'porcentaje' || m === 'montos') { const { cada } = cierre(regla, ids, cents / 100); return ids.map(id => v[id] ?? cada); }
+  return ids.map(() => 1);
+}
+// Cuánto le toca a cada uno de un gasto, en centavos. Siempre suma justo el gasto: si los valores no cierran, se ajustan en proporción.
+export function repartir(e, players, cuenta = {}) {
+  const regla = e.reparto || cuenta.reparto || { m: 'iguales' }, v = e.reparto?.v || {};
+  const ids = (e.split?.length ? e.split : [...players, ...Object.keys(v).filter(id => v[id] > 0 && !players.includes(id))]).filter(Boolean); // con valor propio paga aunque se haya bajado
+  const cents = Math.round(Number(e.amount) * 100); let w = pesos(regla, ids, cents, cuenta), tot = w.reduce((a, b) => a + b, 0);
+  if (!(tot > 0)) { w = ids.map(() => 1); tot = ids.length; }
+  const x = w.map(p => cents * p / tot), out = x.map(Math.floor); let rest = cents - out.reduce((a, b) => a + b, 0);
+  for (const i of x.map((_, i) => i).sort((a, b) => (x[b] - out[b]) - (x[a] - out[a]) || a - b)) { if (rest <= 0) break; out[i]++; rest--; } // los centavos que sobran
+  return new Map(ids.map((id, i) => [id, out[i]]));
+}
+const enLimpio = r => { const m = r?.m || 'iguales'; return m + JSON.stringify(Object.entries(r?.v || {}).filter(([, x]) => !(m === 'partes' && x === 1)).sort(([a], [b]) => a < b ? -1 : 1)); };
+export const mismaRegla = (a, b) => enLimpio(a) === enLimpio(b);
+
 // Saldo de cada uno (positivo: le deben; negativo: debe) y las transferencias mínimas para saldar.
-// expenses: [{payer_id, amount, split|null}], settlements: [{from_id, to_id, amount}], players: ids anotados.
+// expenses: [{payer_id, amount, split|null, reparto|null}], settlements: [{from_id, to_id, amount}], players: ids anotados.
 // unit (opcional): redondea transferencias y saldos a esa cantidad de pesos (ej: 10) y descarta los restos.
-export function settle(expenses, settlements, players, unit = 0) {
+export function settle(expenses, settlements, players, unit = 0, cuenta = {}) {
   const bal = new Map();
   const add = (id, v) => bal.set(id, (bal.get(id) || 0) + v);
   for (const id of players) add(id, 0);
   for (const e of expenses) {
-    const among = (e.split && e.split.length ? e.split : players).filter(Boolean);
-    if (!among.length) continue;
-    const cents = Math.round(Number(e.amount) * 100), share = Math.floor(cents / among.length);
-    let rest = cents - share * among.length; // los centavos que sobran los absorben los primeros
-    add(e.payer_id, cents);
-    for (const id of among) { add(id, -(share + (rest > 0 ? 1 : 0))); if (rest > 0) rest--; }
+    const toca = repartir(e, players, cuenta); if (!toca.size) continue;
+    add(e.payer_id, Math.round(Number(e.amount) * 100));
+    for (const [id, c] of toca) add(id, -c);
   }
   for (const s of settlements) { const c = Math.round(Number(s.amount) * 100); add(s.from_id, c); add(s.to_id, -c); }
   const debt = [...bal].filter(([, v]) => v < 0).map(([id, v]) => ({ id, v: -v })).sort((a, b) => b.v - a.v);
@@ -379,17 +406,13 @@ export const curve = cards => { const c = [0, 0, 0, 0, 0, 0, 0]; for (const x of
 
 // Detalle de la cuenta de gastos, persona por persona (en pesos): cuánto pagó, cuánto le toca,
 // cuánto transfirió y recibió, y el saldo. "outsiders": los que pagaron algo sin estar entre los anotados.
-export function breakdown(expenses, settlements, players) {
+export function breakdown(expenses, settlements, players, cuenta = {}) {
   const rows = new Map();
   const row = id => { if (!rows.has(id)) rows.set(id, { id, paid: 0, share: 0, sent: 0, received: 0 }); return rows.get(id); };
   players.forEach(row);
   for (const e of expenses) {
-    const among = (e.split && e.split.length ? e.split : players).filter(Boolean);
-    const cents = Math.round(Number(e.amount) * 100);
-    row(e.payer_id).paid += cents;
-    if (!among.length) continue;
-    const share = Math.floor(cents / among.length); let rest = cents - share * among.length;
-    for (const id of among) { row(id).share += share + (rest > 0 ? 1 : 0); if (rest > 0) rest--; }
+    row(e.payer_id).paid += Math.round(Number(e.amount) * 100);
+    for (const [id, c] of repartir(e, players, cuenta)) row(id).share += c;
   }
   for (const s of settlements) { const c = Math.round(Number(s.amount) * 100); row(s.from_id).sent += c; row(s.to_id).received += c; }
   const out = [...rows.values()].map(r => ({ id: r.id, paid: r.paid / 100, share: r.share / 100, sent: r.sent / 100, received: r.received / 100,
@@ -474,6 +497,7 @@ export const enLista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', '
 export const masDias = (dia, n) => aDia(aMs(dia) + n * 864e5);
 export const diasCampo = c => c.day && c.hasta ? Array.from({ length: diasEntre(c.day, c.hasta) + 1 }, (_, i) => masDias(c.day, i)) : [];
 // Qué días va un anotado: los que marcó. Sin marcar (o si cambió la fecha y no le quedó ninguno), todos.
+export const nochesDe = dias => dias.filter(d => dias.includes(masDias(d, 1))).length; // duerme si también está al otro día
 export const diasQueVa = (s, c) => { const t = diasCampo(c), m = t.filter(d => (s?.dias || []).includes(d)); return m.length ? m : t; };
 // El cucampo al que le falta abrir el cubo del día, o que tiene uno viejo sin jugar. Mismo criterio que cucampo_al_dia() en la base.
 export function campoAlDia(cubos, hoy) {

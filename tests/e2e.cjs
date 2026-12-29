@@ -122,7 +122,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       const exs = await p.evaluate(() => window.__fakeDb().t.expenses.map(e => e.amount));
       if (!exs.includes(6000)) throw new Error('el precio del asado no quedó en gastos: ' + exs);
       if (!/6\.000 · pagó yo/.test(await p.textContent('.shop'))) throw new Error('el ítem no muestra su precio');
-      await p.click('summary:has-text("¿Cómo se calcula?")'); await p.waitForSelector('ul.bd'); await p.locator('details.how').screenshot({ path: path.join(OUT, '04e-calculo.png') });
+      await p.click('summary:has-text("¿Cómo se divide?")'); await p.waitForSelector('ul.bd'); await p.locator('details.how').screenshot({ path: path.join(OUT, '04e-calculo.png') });
       await shot('04c-dia');
     });
     await step('pool', async () => {

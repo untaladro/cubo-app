@@ -145,20 +145,26 @@ function derive(D, userId) {
   const cup = { year, name: season?.name || 'Cucopa', leader: cupLeader };
   // Los anotados y también quien jugó algún draft aunque después se haya bajado (en un cucampo, en el cubo de cualquier día).
   const playersOf = id => [...new Set([...anotadosDe(id).map(s => s.member_id), ...D.drafts.filter(d => d.cubo_id === id || D.cubos.find(c => c.id === d.cubo_id)?.cucampo_id === id).flatMap(d => d.seats || [])])];
+  // La cuenta de un cubo: cómo se divide y, en un cucampo, cuántos días y noches va cada uno (sin anotarse, los que jugó).
+  const cuentaDe = c => {
+    if (!c.cucampo || !c.day) return { reparto: c.reparto };
+    const van = id => { const s = D.signups.find(x => x.cubo_id === c.id && x.member_id === id); return s ? L.diasQueVa(s, c) : D.cubos.filter(x => x.cucampo_id === c.id && x.status !== 'cancelled' && playersOf(x.id).includes(id)).map(x => x.day); };
+    return { reparto: c.reparto, dias: id => van(id).length, noches: id => L.nochesDe(van(id)) };
+  };
   // Gastos que quedaron sin saldar en cubos ya cerrados.
   const owed = new Map();
   const cuando = c => c.cucampo ? L.masDias(c.hasta, 2) : c.closed_at || ''; // el cucampo, arriba de sus cubos
   const pasados = [...closed, ...campos.filter(c => c.hasta < today())].sort((a, b) => cuando(b).localeCompare(cuando(a)));
   for (const c of [...pasados, ...cancelled]) {
     const ex = (D.expenses || []).filter(x => x.cubo_id === c.id); if (!ex.length) continue;
-    const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), L.quienesPagan(playersOf(c.id), c.honor), 10);
+    const r = L.settle(ex, (D.settlements || []).filter(x => x.cubo_id === c.id), L.quienesPagan(playersOf(c.id), c.honor), 10, cuentaDe(c));
     if (r.transfers.length) owed.set(c.id, r);
   }
   // Deudas viejas en una sola lista (la más vieja primero) y cuánto arrastra cada uno.
   const oldDebts = [...owed].flatMap(([id, r]) => r.transfers.map(t => ({ ...t, cubo: [...pasados, ...cancelled].find(c => c.id === id) })))
     .sort((a, b) => (a.cubo.day || '').localeCompare(b.cubo.day || ''));
   const carry = new Map(); for (const t of oldDebts) carry.set(t.from, (carry.get(t.from) || 0) + t.amount);
-  return { ...D, mem, me, settings, cubo, campo, closed, pasados, cancelled, anotadosDe, adminId, cup, playersOf, owed, oldDebts, carry, signups, alias, name, stats, puntaje, conSealed: L.sealedDe(D.drafts, D.matches), players: signups.map(s => s.member_id) };
+  return { ...D, mem, me, settings, cubo, campo, closed, pasados, cancelled, anotadosDe, adminId, cup, playersOf, cuentaDe, owed, oldDebts, carry, signups, alias, name, stats, puntaje, conSealed: L.sealedDe(D.drafts, D.matches), players: signups.map(s => s.member_id) };
 }
 
 // Aplica un cambio (llegado en vivo o recién escrito) sobre los datos.
@@ -1221,6 +1227,36 @@ function Asado({ S, c }) {
   </section>`;
 }
 
+// Las formas de dividir. Días y noches, solo en un cucampo; montos, solo en un gasto (la cuenta entera no tiene monto).
+const REPARTOS = [['iguales', 'Partes iguales', 'en partes iguales'], ['dias', 'Por día', 'por día', 'Según los días que va cada uno'], ['noches', 'Por noche', 'por noche', 'Para la casa: el que no duerme no paga'],
+  ['partes', 'Por partes', 'por partes', 'El que cuenta doble, la mitad o nada'], ['porcentaje', 'Por porcentaje', 'por porcentaje'], ['montos', 'Montos a mano', 'con montos a mano', 'Lo que consumió cada uno']];
+const comoDivide = r => REPARTOS.find(([m]) => m === (r?.m || 'iguales'))[2];
+// Mientras se edita, los valores son lo que se escribió.
+const borrador = r => ({ m: r?.m || 'iguales', v: Object.fromEntries(Object.entries(r?.v || {}).map(([id, x]) => [id, r.m === 'partes' ? x : num(x)])) });
+const reglaDe = (d, ids) => { const v = Object.fromEntries(Object.entries(d.v).filter(([id, x]) => ids.includes(id) && (d.m === 'partes' ? x !== 1 : /\d/.test(x))).map(([id, x]) => [id, d.m === 'partes' ? x : parseMoney(x) || 0])); return Object.keys(v).length ? { m: d.m, v } : { m: d.m }; };
+const faltaDe = (r, ids, monto) => { if (r.m === 'partes' && ids.length && ids.every(id => r.v?.[id] === 0)) return 'Alguien tiene que pagar';
+  if (r.m !== 'porcentaje' && (r.m !== 'montos' || !(monto > 0))) return ''; const { falta } = L.cierre(r, ids, monto), n = Math.round(Math.abs(falta) * 100) / 100; return n ? `${falta > 0 ? 'Falta repartir' : 'Te pasaste por'} ${r.m === 'montos' ? money(n) : num(n) + '%'}` : ''; };
+const num = x => Number(x).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+function Reparto({ S, c, d, onD, ids, cuenta, monto, titulo }) {
+  const r = reglaDe(d, ids), toca = monto > 0 && L.repartir({ amount: monto, split: ids, reparto: r }, ids, cuenta), falta = faltaDe(r, ids, monto), poner = (id, x) => onD({ ...d, v: { ...d.v, [id]: x } });
+  const cada = (d.m === 'porcentaje' || (d.m === 'montos' && monto > 0)) && L.cierre(r, ids, monto || 0).cada;
+  const valor = id => { const quien = S.name(id);
+    if (d.m === 'partes') { const x = d.v[id] ?? 1; return html`<span class="pasos"><button type="button" aria-label=${'Menos para ' + quien} disabled=${x <= 0} onClick=${() => poner(id, x - .5)}>−</button><b>${num(x)}</b><button type="button" aria-label=${'Más para ' + quien} disabled=${x >= 20} onClick=${() => poner(id, x + .5)}>+</button></span>`; }
+    if (d.m === 'porcentaje' || d.m === 'montos') return html`<label class="mto">${d.m === 'montos' && '$'}<input inputmode="decimal" aria-label=${(d.m === 'montos' ? 'Monto de ' : 'Porcentaje de ') + quien} placeholder=${cada === false ? '' : num(cada)} value=${d.v[id] ?? ''} onInput=${e => poner(id, e.target.value)} />${d.m === 'porcentaje' && '%'}</label>`;
+    if (!cuenta[d.m]) return null; const n = cuenta[d.m](id), u = d.m === 'dias' ? 'día' : 'noche'; return html`<small class="mute">${n} ${n === 1 ? u : u + 's'}</small>`; };
+  return html`<p class="lbl">${titulo}</p>
+    <${Desplegable} label=${titulo} value=${d.m} onChange=${m => onD(m === cuenta.reparto?.m ? borrador(cuenta.reparto) : { m, v: {} })} options=${REPARTOS.filter(([m]) => (c.cucampo || !['dias', 'noches'].includes(m)) && (monto !== undefined || m !== 'montos')).map(([v, l, , sub]) => ({ v, l, sub }))} />
+    ${d.m !== 'iguales' && (d.m !== 'dias' && d.m !== 'noches' || cuenta[d.m]) && html`<ul class="reps">${ids.map(id => html`<li key=${id}><span>${S.name(id)}</span>${valor(id)}${toca && d.m !== 'montos' && html`<span class="xa">${money(Math.round(toca.get(id) / 100))}</span>`}</li>`)}</ul>`}
+    ${falta && html`<p class="warn">${falta}</p>`}`;
+}
+// La forma de toda la cuenta: vale para los gastos que no tengan una propia.
+function RepartoCuenta({ S, c, ids, cuenta }) {
+  const [d, setD] = useState(null), r = d && reglaDe(d, ids);
+  const guardar = run(async () => { const f = faltaDe(r, ids); if (f) throw new Error(f); await api.update('cubos', { id: c.id }, { reparto: L.mismaRegla(r, null) ? null : r }); setD(null); play('ding'); toast('Listo: la cuenta se divide ' + comoDivide(r)); });
+  return html`<div class="form"><${Reparto} S=${S} c=${c} d=${d || borrador(c.reparto)} onD=${setD} ids=${ids} cuenta=${cuenta} titulo="La cuenta se divide" />
+    ${d && !L.mismaRegla(r, c.reparto) && html`<div class="row2"><button class="btn" onClick=${guardar}>Guardar</button><button class="btn ghost" onClick=${() => setD(null)}>Cancelar</button></div>`}</div>`;
+}
+
 function Gastos({ S, c, players: pl, grupos = [] }) {
   const me = S.me.id;
   const ex = (S.expenses || []).filter(x => x.cubo_id === c.id).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
@@ -1229,25 +1265,30 @@ function Gastos({ S, c, players: pl, grupos = [] }) {
   const base = [...new Set([...(pl || S.players), ...S.drafts.filter(d => d.cubo_id === c.id).flatMap(d => d.seats || [])])];
   const players = base.length ? base : [me];
   const pagan = L.quienesPagan(players, c.honor), gratis = players.filter(id => !pagan.includes(id)); // en un cucumple, quien cumple no paga
-  const { balance, transfers } = L.settle(ex, st, pagan, 10);
+  const cuenta = S.cuentaDe(c), { balance, transfers } = L.settle(ex, st, pagan, 10, cuenta);
   const total = ex.reduce((t, e) => t + Number(e.amount), 0);
   const [concept, setConcept] = useState(''), [amount, setAmount] = useState(''), [payer, setPayer] = useState(me);
   const [pick, setPick] = useState(null); // null = todos
-  const [open, setOpen] = useState(false);
+  const [rep, setRep] = useState(null); // null = como la cuenta
+  const [open, setOpen] = useState(false), [ver, setVer] = useState(null); // open: true o el gasto que se cambia
   const people = [...new Set([...players, ...S.members.filter(m => m.status === 'active').map(m => m.id)])];
+  const d = rep || borrador(c.reparto), entre = pick || pagan;
+  const abrir = e => { setConcept(e ? e.concept : ''); setAmount(e ? num(e.amount) : ''); setPayer(e ? e.payer_id : me); setPick(e?.split?.length ? e.split : null); setRep(e?.reparto ? borrador(e.reparto) : null); setOpen(e || true); setVer(null); };
   const add = run(async e => {
     e.preventDefault();
-    const n = parseMoney(amount);
+    const n = parseMoney(amount), regla = reglaDe(d, entre), falta = faltaDe(regla, entre, n), ya = open !== true && open;
     if (!concept.trim()) throw new Error('¿En qué se gastó?');
     if (!(n > 0)) throw new Error('Poné un monto válido (ej: 12000)');
     if (pick && !pick.length) throw new Error('Elegí entre quiénes se divide');
-    await api.insert('expenses', { cubo_id: c.id, concept: concept.trim().slice(0, 60), amount: n, payer_id: payer, split: pick });
-    setConcept(''); setAmount(''); setPick(null); setOpen(false); play('coin'); toast(`${money(n)} cargados`);
+    if (falta) throw new Error(falta);
+    const x = { concept: concept.trim().slice(0, 60), amount: n, payer_id: payer, split: pick, reparto: L.mismaRegla(regla, c.reparto) ? null : regla };
+    if (ya) await api.update('expenses', { id: ya.id }, x); else await api.insert('expenses', { cubo_id: c.id, ...x });
+    abrir(); setOpen(false); play('coin'); toast(ya ? `${x.concept}: guardado` : `${money(n)} cargados`);
   });
   const [payQ, setPayQ] = useState(null);
   const pay = run(async t => { await api.insert('settlements', { cubo_id: c.id, from_id: t.from, to_id: t.to, amount: t.amount }); setPayQ(null); play('ding'); toast(`Anotado: ${S.name(t.from)} le pasó ${money(t.amount)} a ${S.name(t.to)}`); });
-  const bd = L.breakdown(ex, st, pagan), afuera = bd.outsiders.filter(id => !gratis.includes(id));
-  const allAll = ex.every(e => !e.split?.length);
+  const bd = L.breakdown(ex, st, pagan, cuenta), afuera = bd.outsiders.filter(id => !gratis.includes(id));
+  const allAll = ex.every(e => !e.split?.length && L.mismaRegla(e.reparto || c.reparto, null));
   const copy = t => navigator.clipboard?.writeText(t).then(() => toast('Alias copiado: ' + t), () => toast(t));
   const mine = balance.get(me) || 0, boss = bossOf(S, c);
   return html`<section class="dsec" aria-labelledby="gastos-h">
@@ -1258,12 +1299,13 @@ function Gastos({ S, c, players: pl, grupos = [] }) {
         <button class="xpay" onClick=${() => setPayQ(payQ === t.from + t.to ? null : t.from + t.to)} aria-label=${`Marcar pagado: ${S.name(t.from)} a ${S.name(t.to)}`}>✓</button>
         ${payQ === t.from + t.to && html`<span class="rmq payq">¿${t.from === me ? 'Ya le pasaste' : `${S.name(t.from)} ya le pasó`} ${money(t.amount)}? <button class="link" onClick=${() => pay(t)}>Sí, pagado</button> <button class="link" onClick=${() => setPayQ(null)}>No</button></span>`}
         ${to?.pay_alias && html`<button class="link xal" onClick=${() => copy(to.pay_alias)}>Copiar alias de ${S.name(t.to)}: ${to.pay_alias}</button>`}</div>`; })}</div>`}
-    ${ex.length > 0 && html`<details class="more how"><summary>¿Cómo se calcula?</summary>
-      <p>${allAll ? html`Total ${money(total)} entre ${gratis.length ? `los ${pagan.length} que pagan` : `los ${players.length} anotados`}: <b>${money(total / pagan.length)} cada uno</b>.` : html`Total ${money(total)}. Cada gasto se divide entre los que figuran en ese gasto (abajo).`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también. Los montos se redondean a $10.</p>
+    ${(ex.length > 0 || (boss && c.cucampo)) && html`<details class="more how"><summary>¿Cómo se divide?</summary>
+      ${boss && html`<${RepartoCuenta} S=${S} c=${c} ids=${pagan} cuenta=${cuenta} />`}
+      ${ex.length > 0 && html`<p>${allAll ? html`Total ${money(total)} entre ${gratis.length ? `los ${pagan.length} que pagan` : `los ${players.length} anotados`}: <b>${money(Math.round(total / pagan.length))} cada uno</b>.` : html`Total ${money(total)}. Tocá un gasto para ver cuánto le toca a cada uno.`}${' '}Lo que pagaste se te descuenta, y los pagos ya marcados con ✓ también. Los montos se redondean a $10.</p>
       ${afuera.length > 0 && html`<p class="warn">${afuera.map(id => S.name(id)).join(', ')} pagó pero no está anotado: no entra en la división y se le devuelve todo. Si viene, anotalo.</p>`}
-      <ul class="bd">${bd.rows.map(r => html`<li class=${r.id === me ? 'me' : ''}><span class="bdn"><b>${S.name(r.id)}</b><span class=${r.net > 4 ? 'pos' : r.net < -4 ? 'neg' : ''}>${Math.abs(r.net) <= 4 ? 'al día' : (r.net > 0 ? 'le deben ' : 'debe ') + money(Math.abs(r.net))}</span></span>
-        <small>pagó ${money(r.paid)} · le toca ${money(r.share)}${r.sent ? ' · ya pasó ' + money(r.sent) : ''}${r.received ? ' · ya recibió ' + money(r.received) : ''}</small></li>`)}</ul>
-      <p class="hint">"Entre todos" es entre los anotados de ahora${gratis.length > 0 && `, menos ${nicksDe(S, gratis)}`}: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>
+      <ul class="bd">${bd.rows.map(r => html`<li class=${r.id === me ? 'me' : ''}><span class="bdn"><b>${S.name(r.id)}</b><span class=${r.net > 4 ? 'pos' : r.net < -4 ? 'neg' : ''}>${Math.abs(r.net) <= 4 ? 'al día' : (r.net > 0 ? 'le deben ' : 'debe ') + money(Math.round(Math.abs(r.net)))}</span></span>
+        <small>pagó ${money(Math.round(r.paid))} · le toca ${money(Math.round(r.share))}${r.sent ? ' · ya pasó ' + money(Math.round(r.sent)) : ''}${r.received ? ' · ya recibió ' + money(Math.round(r.received)) : ''}</small></li>`)}</ul>
+      <p class="hint">"Entre todos" es entre los anotados de ahora${gratis.length > 0 && `, menos ${nicksDe(S, gratis)}`}: si alguien se anota o se baja, se recalcula. Para un gasto de algunos, elegí "Algunos" al cargarlo.</p>`}
     </details>`}
     ${ex.length > 0 && !transfers.length && html`<p class="hint">Todo saldado ✓</p>`}
     ${(() => { const who = players.filter(id => (S.carry.get(id) || 0) > 4 && c.status !== 'closed' && c.status !== 'cancelled');
@@ -1276,10 +1318,13 @@ function Gastos({ S, c, players: pl, grupos = [] }) {
         <div class="seg2"><button type="button" aria-pressed=${!pick} onClick=${() => setPick(null)}><b>Todos (${pagan.length})</b></button><button type="button" aria-pressed=${!!pick} onClick=${() => setPick(pick || [...pagan])}><b>Algunos</b></button></div>
         ${pick && grupos.length > 0 && html`<div class="chips">${grupos.map(g => html`<button type="button" aria-pressed=${g.ids.length === pick.length && g.ids.every(id => pick.includes(id))} onClick=${() => setPick(g.ids)}>${g.l}</button>`)}</div>`}
         ${pick && html`<div class="chips">${players.map(id => html`<button type="button" aria-pressed=${pick.includes(id)} onClick=${() => setPick(pick.includes(id) ? pick.filter(x => x !== id) : [...pick, id])}>${S.name(id)}</button>`)}</div>`}
-        <div class="row2"><button class="btn" type="submit">Cargar gasto</button>${ex.length > 0 && html`<button type="button" class="btn ghost" onClick=${() => setOpen(false)}>Cancelar</button>`}</div>
-      </form>` : html`<button class="btn ghost" onClick=${() => setOpen(true)}>+ Cargar gasto</button>`}
-    ${ex.length > 0 && html`<ul class="exl">${ex.map(e => html`<li key=${e.id}><span><b>${e.concept}</b><small>pagó ${S.name(e.payer_id)} · ${e.split?.length ? 'entre ' + e.split.length : 'entre todos'}</small></span><span class="xa">${money(e.amount)}</span>
-      ${(boss || e.created_by === me || e.payer_id === me) && html`<button class="del" aria-label=${'Borrar gasto ' + e.concept} onClick=${run(() => api.remove('expenses', { id: e.id }))}>✕</button>`}</li>`)}</ul>`}
+        <${Reparto} S=${S} c=${c} d=${d} onD=${setRep} ids=${entre} cuenta=${cuenta} monto=${parseMoney(amount) || 0} titulo="Cómo se divide" />
+        <div class="row2"><button class="btn" type="submit">${open && open !== true ? 'Guardar' : 'Cargar gasto'}</button>${ex.length > 0 && html`<button type="button" class="btn ghost" onClick=${() => { abrir(); setOpen(false); }}>Cancelar</button>`}</div>
+      </form>` : html`<button class="btn ghost" onClick=${() => abrir()}>+ Cargar gasto</button>`}
+    ${ex.length > 0 && html`<ul class="exl">${ex.map(e => { const mio = boss || e.created_by === me || e.payer_id === me, regla = e.reparto || c.reparto;
+      return html`<li key=${e.id}><button class="exq" aria-expanded=${ver === e.id} onClick=${() => setVer(ver === e.id ? null : e.id)}><b>${e.concept}</b><small>pagó ${S.name(e.payer_id)} · ${e.split?.length ? 'entre ' + e.split.length : 'entre todos'}${L.mismaRegla(regla, null) ? '' : ', ' + comoDivide(regla)}</small></button><span class="xa">${money(e.amount)}</span>
+      ${mio && html`<button class="del" aria-label=${'Borrar gasto ' + e.concept} onClick=${run(() => api.remove('expenses', { id: e.id }))}>✕</button>`}
+      ${ver === e.id && html`<p class="exd">${[...L.repartir(e, pagan, cuenta)].map(([id, n]) => html`<span><b>${S.name(id)}</b> ${money(Math.round(n / 100))}</span>`)}${mio && html`<button class="link" onClick=${() => abrir(e)}>Cambiar</button>`}</p>`}</li>`; })}</ul>`}
     ${st.length > 0 && html`<details class="more"><summary>Pagos hechos (${st.length})</summary><ul class="exl">${st.map(x => html`<li key=${x.id}><span>${S.name(x.from_id)} le pasó a ${S.name(x.to_id)}</span><span class="xa">${money(x.amount)}</span>${(boss || [x.from_id, x.to_id, x.created_by].includes(me)) && html`<button class="del" aria-label="Deshacer pago" onClick=${run(() => api.remove('settlements', { id: x.id }))}>✕</button>`}</li>`)}</ul></details>`}
   </section>`;
 }

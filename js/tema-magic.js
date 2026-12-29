@@ -186,6 +186,7 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .match .vs{font:400 25px/1 var(--disp);-webkit-text-stroke:0;text-shadow:none}
 .match .vs .sc{font:600 15px/1.1 var(--body)}
 .mybal,.xa,.dcount,.timer strong,.lst b{font-family:var(--num);letter-spacing:-.01em}
+.xa{font-size:16px}
 :is(.curve small,.dli .cmc,.mana,.rbar button small,.alsor button small,.rres small,.start small){font-family:var(--body);font-weight:600;font-size:13px;letter-spacing:0}
 .p9t{font:400 21px/1 var(--disp);letter-spacing:0;color:var(--a2t,#ecc860)}
 .prize{background:linear-gradient(#fff5,#fff5),var(--img-tela-m) 50%/cover;color:#17110b;border:0;border-radius:3px;box-shadow:inset 1px 1px 0 #ffffffb3,inset -1px -1px 0 #0008,0 0 0 2px #0c0906}

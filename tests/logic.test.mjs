@@ -233,3 +233,26 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   assert.equal(pide('2027-01-30', h('2027-01-30', 'closed')), 'k', 'cerró el primero: se abre el segundo'); assert.equal(pide('2027-01-31', h('2027-01-30', 'confirmed')), 'k', 'el que no se jugó'); assert.equal(pide('2027-01-31', h('2027-01-30', 'playing')), null, 'sigue en juego pasada la medianoche');
   assert.equal(pide('2027-02-02', h('2027-02-01', 'confirmed')), 'k', 'terminó y quedó uno abierto'); assert.equal(pide('2027-02-02', h('2027-02-01', 'closed')), null); assert.equal(pide('2027-02-01', h('2027-02-01', 'closed')), null); assert.equal(campoAlDia([{ ...k, status: 'cancelled' }], '2027-01-30'), null);
 }
+
+// Todas las formas de dividir un gasto
+{
+  const { repartir, cierre, mismaRegla, settle, breakdown, nochesDe } = await import('../js/logic.js');
+  const T = ['a', 'b', 'c'], van = { a: 3, b: 2, c: 1 }, duerme = { a: 2, b: 1, c: 0 }, cta = { dias: id => van[id], noches: id => duerme[id] };
+  const r = (reparto, amount = 6000, x = {}, c = cta) => [...repartir({ amount, reparto, payer_id: 'a', ...x }, T, c)].map(([id, v]) => id + v / 100).join(' ');
+  assert.equal(r(null), 'a2000 b2000 c2000'); assert.equal(r({ m: 'dias' }), 'a3000 b2000 c1000'); assert.equal(r({ m: 'noches' }), 'a4000 b2000 c0'); assert.equal(r({ m: 'dias' }, 6000, {}, {}), 'a2000 b2000 c2000', 'sin fecha todavía');
+  assert.equal(r({ m: 'dias' }, 6000, { split: ['b', 'c'] }), 'b4000 c2000'); assert.equal(r({ m: 'noches' }, 600, { split: ['c'] }), 'c600', 'nadie durmió: partes iguales');
+  assert.equal(r({ m: 'partes', v: { a: 2, c: .5 } }, 7000), 'a4000 b2000 c1000'); assert.equal(r({ m: 'partes', v: { a: 0 } }), 'a0 b3000 c3000');
+  assert.equal(r({ m: 'porcentaje', v: { a: 50 } }), 'a3000 b1500 c1500'); assert.equal(r({ m: 'porcentaje', v: { a: 33.33, b: 33.33, c: 33.33 } }), 'a2000 b2000 c2000');
+  assert.equal(r({ m: 'montos', v: { a: 1000, b: 0 } }), 'a1000 b0 c5000'); assert.equal(r({ m: 'montos', v: { a: 1000, b: 1000, c: 1000 } }), 'a2000 b2000 c2000', 'le cambiaron el precio: en proporción'); assert.equal(r({ m: 'montos', v: { a: 1234.56, b: 0.44, c: 4765 } }), 'a1234.56 b0.44 c4765');
+  assert.equal(r({ m: 'montos', v: { z: 6000 } }), 'a0 b0 c0 z6000', 'se bajó, pero lo suyo es suyo'); assert.equal(r(null, 6000, {}, { ...cta, reparto: { m: 'partes', v: { z: 5, a: 4 } } }), 'a4000 b1000 c1000', 'en la cuenta, el que se bajó no paga');
+  assert.equal(r(null, 6000, {}, { ...cta, reparto: { m: 'dias' } }), 'a3000 b2000 c1000', 'sigue a la cuenta'); assert.equal(r({ m: 'iguales' }, 6000, {}, { ...cta, reparto: { m: 'dias' } }), 'a2000 b2000 c2000', 'manda el gasto');
+  assert.deepEqual(cierre({ m: 'porcentaje', v: { a: 60 } }, T, 0), { cada: 20, falta: 0 }); assert.equal(cierre({ m: 'porcentaje', v: { a: 60, b: 20, c: 10 } }, T, 0).falta, 10); assert.equal(cierre({ m: 'montos', v: { a: 700 } }, T, 600).falta, -100); assert.equal(cierre({ m: 'montos', v: { a: 600 } }, T, 600).falta, 0);
+  assert(mismaRegla(null, { m: 'iguales', v: {} }) && mismaRegla({ m: 'partes', v: { b: 2, a: 1 } }, { m: 'partes', v: { b: 2 } }) && !mismaRegla({ m: 'partes' }, null) && !mismaRegla({ m: 'porcentaje', v: { a: 1 } }, { m: 'porcentaje' }));
+  assert.equal(nochesDe(['2027-01-31', '2027-02-01', '2027-02-02']), 2); assert.equal(nochesDe(['2027-01-29', '2027-01-31']), 0);
+  // Con montos al azar siempre cierra al centavo, y el saldo y el detalle dicen lo mismo.
+  let k = 7; const az = n => (k = k * 16807 % 2147483647) % n;
+  for (let i = 0; i < 3000; i++) { const m = ['iguales', 'dias', 'noches', 'partes', 'porcentaje', 'montos'][az(6)], v = {}; for (const id of T) if (az(3)) v[id] = az(40000) / 100;
+    const e = { amount: (az(9999999) + 1) / 100, payer_id: 'b', reparto: { m, v } }, x = [...repartir(e, T, cta).values()]; assert.equal(x.reduce((a, b) => a + b, 0), Math.round(e.amount * 100), JSON.stringify(e)); assert(x.every(c => c >= 0 && Number.isInteger(c)));
+    const s = settle([e], [], T, 0, cta).balance; for (const f of breakdown([e], [], T, cta).rows) assert(Math.abs(s.get(f.id) - f.net) < 1e-6); }
+  console.log('formas de dividir ok');
+}

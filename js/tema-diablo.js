@@ -32,6 +32,7 @@ export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_
 .barico a.on{color:#fff}
 .ticker{background:#0b0a09d9;border:1px solid #6e5c34;border-radius:0;box-shadow:inset 0 0 0 1px #000;color:var(--ink)}
 .ticker :is(b,span){color:var(--ink);text-shadow:none}
+@media (max-width:480px){.tk-ad em{display:none}}
 .ticker small{font:400 13px/1 var(--disp);letter-spacing:0;color:var(--oro);background:none}
 :is(.wcrown,.prize svg){display:none}
 

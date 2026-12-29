@@ -29,6 +29,7 @@ export const POKEMON = { formato: 1, nombre: 'Pokémon Rojo/Azul', base: 'arcade
 .ticker{background:var(--v);border:0;border-radius:0;box-shadow:0 0 0 2px var(--t);color:var(--t)}
 .ticker :is(b,span){color:var(--t);text-shadow:none}
 .ticker i{color:var(--t)}
+@media (max-width:480px){.tk-ad em{display:none}}
 .ticker small{font:400 11px/1 var(--disp);letter-spacing:0;color:var(--a2t,#ffe673);background:none}
 :is(.ticker svg,.wcrown,.prize svg){display:none}
 

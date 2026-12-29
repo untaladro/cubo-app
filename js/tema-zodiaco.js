@@ -15,6 +15,7 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 @font-face{font-family:"Santuario";font-weight:400 900;src:url(temas/zodiaco/santuario.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Santuario Texto";font-weight:400;src:url(temas/zodiaco/santuario-texto-400.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Santuario Texto";font-weight:700;src:url(temas/zodiaco/santuario-texto-700.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Santuario Texto";font-weight:400;src:url(temas/zodiaco/santuario-texto-700.woff2) format("woff2");unicode-range:U+B0;font-display:swap} /* el ° de la fina es muy ancho */
 .app{--dsz:1;--r:0;--bw:1px;--num:"Santuario",serif;--oro:#ffd23f;--noche:#0a1030;--filo:#d79a1c;--e:1.2;--a1t:#ff8f86;--a2t:#ffd23f;--a3t:#74d4ff;--okt:#5ae68e;--escena:var(--img-santuario);--lado:50%;
   --tarjeta:linear-gradient(#18235f,#0e1540);--fila:#0a1030d9;--brillo:linear-gradient(#fff2a6,#ffd62e 44%,#ffb51a 48%,#f38a12);--azul:linear-gradient(#0c3f8c,#1660b4);
   background:var(--img-noche) 0 0/256px}
@@ -33,6 +34,8 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 .barico a.on{color:#1a0d00;background:var(--brillo)}
 .ticker{background:#0a1030e0;border:1px solid var(--filo);border-radius:0;box-shadow:0 0 0 1px #04061a;color:#f6f2ff}
 .ticker :is(b,span){color:#f6f2ff;text-shadow:none}
+@media (max-width:480px){.tk-ad em{display:none}}
+.ticker b{word-spacing:-.14em}
 .ticker small{font:700 13px/1 var(--disp);letter-spacing:0;color:var(--oro);background:none}
 :is(.wcrown,.prize svg){display:none}
 

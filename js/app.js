@@ -62,7 +62,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.29.2';
+const VERSION = '0.29.3';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -328,7 +328,7 @@ const Bar = ({ title, sub, chip }) => {
     <a href="#gente" class=${b.cur === 'gente' ? 'on' : ''} aria-label=${'Gente' + (b.pend ? `, ${b.pend} para aprobar` : '')}><${Icon} k="people" />${b.pend > 0 && html`<b class="dot">${b.pend}</b>`}</a>
     <a href="#ajustes" class=${b.cur === 'ajustes' ? 'on' : ''} aria-label="Ajustes"><${Icon} k="gear" /></a></nav>`}
   ${S && html`<a class="ticker" href="#copa">
-    ${admin && html`<span class="tk-ad" title="Admin del cubo"><small>♛ ADMIN</small><${Av} m=${admin} /><b>${admin.nick}</b></span>`}
+    ${admin && html`<span class="tk-ad" title="Admin del cubo"><small>♛<em> ADMIN</em></small><${Av} m=${admin} /><b>${admin.nick}</b></span>`}
     ${S.cubo && html`<span class="tk-sup" title="Anotados al cubo"><small>SUMINISTRO</small><b class=${S.players.length >= 8 ? 'full' : ''}>${S.players.length}/8</b></span>`}
     <span class="tk-cp" title=${'Copa ' + S.cup.year}><${Raw} h=${trophySvg} cls="tk-cup" /><small>${S.cup.name}</small><b>${lead ? `1° ${S.mem.get(lead.id)?.nick} (${lead.wins})` : 'arranca'}</b></span>
     <i aria-hidden="true">›</i></a>`}

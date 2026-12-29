@@ -30,6 +30,7 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .barico a.on{background:var(--img-tela-r) 50%/160px;color:#fff}
 .ticker{background:linear-gradient(#0003,#0003),var(--img-tela-a) 50%/360px;border:0;border-radius:3px;box-shadow:inset 1px 1px 0 #ffffff59,inset -1px -1px 0 #0009,0 0 0 1px #000;color:#fff}
 .ticker :is(b,span){color:#fff;text-shadow:var(--som)}
+@media (max-width:480px){.tk-ad em{display:none}}
 .ticker small{font:600 13px/1 var(--body);letter-spacing:0;color:#ffdf85;background:none;text-shadow:var(--som)}
 
 :is(.card,.daycard,.deckbox,.match,.timer,.hero,.total,.hrow,.xf,.dlines,.mybal,.tr,.mymatch,.hiscore,.htab,.p9){background:var(--placa);border:0;border-radius:3px;box-shadow:var(--canto)}

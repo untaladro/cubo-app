@@ -600,7 +600,9 @@ button.led{cursor:pointer}
 .app[data-skin=arcade] .ticker small{color:var(--c-gold)}
 .app[data-skin=arcade] .ticker span+span{border-left-color:var(--c-live-edge)}
 .app[data-skin=arcade] .bar small.mute{display:none}
-@media (max-width:380px){.ticker span:first-child small{display:none}}
+/* Primero los nombres: si no hay lugar queda solo la corona del Admin. Los temas de letra ancha (Magic, Pokémon, Diablo, Zodíaco) lo piden en cualquier celu. */
+.ticker em{font-style:inherit}
+@media (max-width:380px){.ticker .tk-ad em{display:none}}
 
 /* ================= Cubo: día ================= */
 .dtrow{display:grid;grid-template-columns:1fr 112px auto;gap:6px;align-items:center}
@@ -690,6 +692,7 @@ button.led{cursor:pointer}
 .barsub{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:4px}
 .app[data-skin=arcade] .barsub small{margin-top:0}
 .ticker{font-size:16px;line-height:1.1;padding:3px 8px;gap:8px}
+@media (max-width:380px){.ticker{gap:5px}.ticker span+span{padding-left:6px}}
 .ticker .tk-ad{flex:0 1 auto}.ticker .tk-cp{flex:1 1 auto}
 .ticker small{font-size:6.5px}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:8px}

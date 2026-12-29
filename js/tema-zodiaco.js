@@ -58,6 +58,7 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 .seg3 button{padding-inline:2px;font-size:13px!important}
 :is(.seg2,.seg3) button small{font:400 17px/1.1 var(--body);letter-spacing:0;color:#b6c1ea}
 .app[data-mode=light] .org svg{fill:var(--a2)}
+.app[data-mode=light] .how a{color:var(--a3t)}
 [aria-pressed=true]:is(.chips button,.seg2 button,.seg3 button){background:var(--azul)!important;color:#fff!important;border:1px solid #9be4ff;box-shadow:0 0 0 1px #04061a,0 0 10px #46c8ff99}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff!important;opacity:1}
 .hud{background:#0a1030;color:var(--oro);font:700 14px/1 var(--disp);letter-spacing:0;text-transform:none}
@@ -207,7 +208,7 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 .wav .av,.wav .av:has(>.avsf){border:0;background:none;box-shadow:none}
 .wav .avsf{content:var(--cz);width:100%;height:100%;object-fit:contain;object-position:50% 100%}
 .wname,.wword{font-family:var(--disp);font-weight:900;letter-spacing:0;text-transform:none;transform:none;-webkit-text-stroke:0;text-shadow:-1px -1px 0 #1a0d00,1px -1px 0 #1a0d00,-1px 1px 0 #1a0d00,1px 1px 0 #1a0d00,0 3px 0 #1a0d00,0 0 14px #04061a}
-.wname{font-size:38px;margin-top:12px;color:#ffd23f}
+.wname{font-size:38px;margin-top:12px;color:#ffd23f;-webkit-text-stroke:4px #1a0d00;paint-order:stroke fill}
 .wword{font-size:25px;color:#fff}
 .wx .hint{color:#b6c1ea}
 .roll3d:not(.crit){background:var(--img-noche) 0 0/256px}

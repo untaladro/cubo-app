@@ -45,6 +45,7 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .chips button,:is(.seg2,.seg3) button{border-radius:3px}
 :is(.seg2,.seg3) button,.chips button{border:0;box-shadow:inset 1px 1px 0 #ffffff4d,inset -1px -1px 0 #0009,0 0 0 1.5px #0c0906}
 :is(.seg2,.seg3) button{font:400 19px/1.05 var(--disp);letter-spacing:0;text-transform:none;background:linear-gradient(#0000,#0002),var(--img-tela-b) 50%/300px;color:#fff}
+:is(.seg2,.seg3) button b,.desp-v b,.desp-v{font-weight:400}
 :is(.seg2,.seg3) button small{font:450 15px/1.1 var(--body);letter-spacing:0;color:#e6dcc4}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff!important;opacity:1}
 [aria-pressed=true]:is(.chips button,.seg2 button,.seg3 button){background:linear-gradient(#0000,#0002),var(--img-tela-r) 50%/300px!important;color:#fff!important;text-shadow:var(--som)}
@@ -204,9 +205,10 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .tabs a.on{color:#fff}
 .tabs a.on :is(svg,img){filter:none}
 
-.app[data-mode=light]{--a1t:#8d1a24;--a2t:#6b4a10;--a3t:#0c4262;--okt:#1f5c22}
+.app[data-mode=light]{--a1t:#7a131d;--a2t:#523708;--a3t:#0c4262;--okt:#1f5c22}
 .app[data-mode=light] :is(.sec,.sel-t,.dwhen,.tour-c h3,.ready){color:#17110b;text-shadow:none}
 .app[data-mode=light] .hint{color:var(--mute)}
+.app .wx .hint,.app[data-mode=light] .wx .hint{color:#fff;text-shadow:1px 1px 0 #000}
 .app[data-mode=light] .sec :is(small,.mute,a){color:#3d3323}
 .app[data-mode=light] :is(.p9t,.hiscore .hr.top,.hiscore .hr.top *){color:var(--a2t);text-shadow:none}
 .app[data-mode=light] .prize .lbl{color:#17110b}

@@ -506,3 +506,31 @@ export function campoAlDia(cubos, hoy) {
   const c = cubos.find(c => c.status === 'cucampo' && c.day && c.day <= hoy && c.hasta >= hoy);
   return c && diasCampo(c).some(d => d >= hoy && !cubos.some(x => x.cucampo_id === c.id && x.day === d)) ? c.id : null;
 }
+
+// ---------- Varios cubos a la vez: uno por día ----------
+// "propuesto" es un día que alguien tiró con otro cubo ya armado: los que pueden son sus anotados y a los 5 la base lo arma.
+export const ALCANZA = 5;
+const EN_PIE = ['propuesto', 'open', 'confirmed', 'playing'];
+// Los que están en pie, en el orden en que les toca la portada: el que se juega; el más próximo que ya tiene 5; los que están
+// juntando gente; las propuestas; y al final el que ya pasó sin jugarse. El del día de un cucampo, primero para los que van.
+// De prueba: lo ve quien lo armó o está anotado (o todos, si no hay ninguno de verdad), y a las 24 h no cuenta.
+export function cubosEnPie(cubos, { hoy, ahora = Date.now(), van = () => 0, voy = () => false, yo } = {}) {
+  let l = cubos.filter(c => EN_PIE.includes(c.status) && !(c.is_test && ahora - Date.parse(c.created_at) > 864e5) && !(c.status === 'propuesto' && c.day < hoy));
+  if (l.some(c => !c.is_test)) l = l.filter(c => !c.is_test || voy(c.id) || c.created_by === yo);
+  const ayer = masDias(hoy, -1), sale = c => c.status === 'confirmed' || van(c.id) >= ALCANZA;
+  const turno = c => c.cucampo_id ? (voy(c.cucampo_id) ? 0 : 9) : c.is_test ? 6 : c.status === 'propuesto' ? 7
+    : c.status === 'playing' ? (!c.day || c.day >= ayer ? 1 : 5) : !c.day ? (sale(c) ? 3 : 4) : c.day >= hoy ? (sale(c) ? 2 : 4) : 8;
+  return l.map(c => [turno(c), c]).sort(([a, x], [b, y]) => a - b || ([1, 5, 8].includes(a) ? -1 : 1) * (x.day || '').localeCompare(y.day || '') || (y.created_at || '').localeCompare(x.created_at || '')).map(x => x[1]);
+}
+// A dónde va una fecha que se propone: ya hay un cubo ese día; el mismo finde de uno (es otra opción para ese); a la votación
+// abierta; o es un cubo aparte.
+export function aDondeVa(enPie, day, hoy) {
+  const l = enPie.filter(c => !c.is_test && !c.cucampo_id), ya = l.find(c => c.day === day), lejos = c => Math.abs(diasEntre(c.day, day));
+  if (ya) return { que: 'ya', c: ya };
+  const cerca = l.filter(c => ['open', 'confirmed'].includes(c.status) && c.day >= hoy && lejos(c) <= 3).sort((a, b) => lejos(a) - lejos(b))[0];
+  if (cerca) return { que: 'finde', c: cerca };
+  const vota = l.find(c => c.status === 'open' && !c.day);
+  return vota ? { que: 'voto', c: vota } : { que: 'nuevo' };
+}
+// Los próximos sábados sin cubo, para proponer con un toque.
+export const sabadosLibres = (enPie, hoy, n = 4) => { const l = []; for (let d = sabadoDesde(hoy); l.length < n; d = masDias(d, 7)) if (!enPie.some(c => c.day === d)) l.push(d); return l; };

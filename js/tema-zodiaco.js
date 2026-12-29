@@ -268,6 +268,9 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 @media (max-height:655px){.pside:has(.clk){--e:.62}.pside.opp:has(.clk){--e:.46;padding-block:1px;gap:0}.pside.opp:has(.clk) .hp{margin-bottom:calc(-139*var(--k))}.pside.opp:has(.clk) .n{font-size:22px}}
 @media (max-width:380px){.ctl{gap:5px;padding-inline:7px}.led{min-width:66px}.led b{font-size:16px}}
 @media (min-width:700px){.pside,.pside.opp,.pside.top{padding-inline:calc(50% - 250px)}.vsx{padding-inline:calc(50% - 330px)}.start.attract{background-size:auto,cover}.vsd.l::before{left:-50vw}.vsd.r::before{right:-50vw}.rays{background-size:auto,auto,cover}}
+.org.panel button{font-size:12px}
+@media (max-width:640px){.mesa8 .plnm,html:not(.zoomfit) .mesa8 .plnm{font-size:13px;padding-inline:0}}
+.plq b{visibility:visible;background:none;padding:0;font:400 13px/1.05 var(--disp);color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000;animation:none}
 `,
   secciones: {
     partida: { estilo: '.app{--escena:var(--img-estatua);--lado:50%}' },

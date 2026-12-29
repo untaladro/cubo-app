@@ -62,6 +62,19 @@
   const res = data => Promise.resolve({ data, error: null });
   const err = msg => Promise.resolve({ data: null, error: { message: msg } });
 
+  // Las reglas de "varios cubos a la vez" de la base: uno por día, la propuesta trae su fecha y a quien la hizo, y a los 5 se arma.
+  const enPie = c => ['propuesto', 'open', 'confirmed', 'playing'].includes(c.status) && !c.is_test && !c.cucampo_id && !c.cucampo;
+  const choca = c => enPie(c) && db.t.cubos.some(x => x.id !== c.id && enPie(x) && (c.day ? x.day === c.day : !x.day)) && (c.day ? 'Ya hay un cubo ese día (un_cubo_por_dia)' : 'un_cubo_votando');
+  const alta = (t, r) => {
+    if (t === 'cubos' && r.status === 'propuesto') {
+      const f = defaults('cubo_dates', { cubo_id: r.id, day: r.day, start_time: r.start_time, proposed_by: r.created_by }), s = defaults('signups', { cubo_id: r.id, member_id: r.created_by });
+      db.t.cubo_dates.push(f); db.t.signups.push(s); emit('signups', 'INSERT', s, {});
+    }
+    const c = t === 'signups' && db.t.cubos.find(x => x.id === r.cubo_id); if (!c || c.status !== 'propuesto') return;
+    const f = db.t.cubo_dates.find(x => x.cubo_id === c.id && x.day === c.day); db.t.date_votes = db.t.date_votes.filter(v => !(v.date_id === f?.id && v.member_id === r.member_id));
+    if (db.t.signups.filter(x => x.cubo_id === c.id).length >= 5) { const old = { ...c }; c.status = 'open'; emit('cubos', 'UPDATE', { ...c }, old); }
+  };
+
   function from(t) {
     if (!db.t[t]) db.t[t] = [];
     return {
@@ -76,8 +89,9 @@
         const list = (Array.isArray(rows) ? rows : [rows]).map(r => defaults(t, r));
         for (const r of list) {
           if (keys[t] && db.t[t].some(x => keys[t].every(k => x[k] === r[k]))) return { select: () => err('duplicate key') };
+          if (t === 'cubos' && choca(r)) return { select: () => err(choca(r)) };
         }
-        db.t[t].push(...list); save(); list.forEach(r => emit(t, 'INSERT', r, {}));
+        db.t[t].push(...list); list.forEach(r => emit(t, 'INSERT', { ...r }, {})); list.forEach(r => alta(t, r)); save();
         return { select: () => res(list) };
       },
       upsert(row) {
@@ -86,12 +100,13 @@
         const i = db.t[t].findIndex(x => k.every(kk => x[kk] === (row[kk] ?? (kk === 'member_id' ? meId() : undefined))));
         let r;
         if (i >= 0) { r = db.t[t][i] = { ...db.t[t][i], ...row }; emit(t, 'UPDATE', r, r); }
-        else { r = defaults(t, row); db.t[t].push(r); emit(t, 'INSERT', r, {}); }
+        else { r = defaults(t, row); db.t[t].push(r); emit(t, 'INSERT', { ...r }, {}); alta(t, r); }
         save(); return { select: () => res([r]) };
       },
       update(patch) {
         return { match(m) { try { const out = []; db.t[t] = db.t[t].map(r => { if (!match(r, m)) return r; const n = { ...r, ...patch, ...(t === 'matches' ? { updated_at: now() } : {}) };
           if (t === 'matches') { if (n.g1 !== r.g1 || n.g2 !== r.g2) { const ok = p => !p || p === meId() || !db.t.members.find(x => x.id === p)?.user_id; n.p1_ok = ok(n.p1); n.p2_ok = ok(n.p2); } else { n.p1_ok = r.p1_ok; n.p2_ok = r.p2_ok; } }
+          if (t === 'cubos' && (n.day !== r.day || !enPie(r)) && choca(n)) throw new Error(choca(n));
           if (t === 'cubos' && n.status === 'closed' && r.status !== 'closed' && !db.t.cubo_photos.some(p => p.cubo_id === r.id && p.kind === 'admin')) throw new Error('Falta la foto del nuevo admin para cerrar el cubo'); out.push(n); emit(t, 'UPDATE', n, r); return n; }); save(); return { select: () => res(out) }; } catch (e) { return { select: () => err(e.message) }; } } };
       },
       delete() {
@@ -99,6 +114,7 @@
           // Igual que los triggers: si se quita la fecha o la sede elegida, el cubo en armado la suelta.
           for (const r of gone) for (const c of db.t.cubos) if (c.id === r.cubo_id && c.status === 'open' && ((t === 'cubo_dates' && c.day === r.day) || (t === 'cubo_venues' && c.venue_id === r.venue_id))) {
             const old = { ...c }; if (t === 'cubo_dates') c.day = null; else c.venue_id = null; emit('cubos', 'UPDATE', { ...c }, old); }
+          if (t === 'cubos') for (const x of ['signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos']) db.t[x] = db.t[x].filter(r => !gone.some(c => c.id === r.cubo_id));
           save(); gone.forEach(r => emit(t, 'DELETE', {}, r)); return res(null); } };
       },
     };

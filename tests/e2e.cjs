@@ -60,16 +60,16 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.waitForSelector('.tabs'); await shot('02-home');
     });
     await step('cubo', async () => {
-      await p.click('.start.attract'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
+      await p.click('.start.attract'); await p.click('.opc summary'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
-      await p.click('.org button:has-text("Mi nombre")'); await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(200);
+      await p.click('[aria-label="Cambiar mi nombre en este cubo"]'); await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(200);
       if (!/voysinbilletera/i.test(await p.textContent('.plgrid'))) throw new Error('no quedó el nombre de fantasía');
-      await p.click('.org button:has-text("Sumar gente")'); if (await p.isEnabled('.vent .btn')) throw new Error('sin elegir a nadie no hay a quién anotar');
+      await p.click('.org button:has-text("Sumar")'); if (await p.isEnabled('.vent .btn')) throw new Error('sin elegir a nadie no hay a quién anotar');
       for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu', 'Bachi']) await p.click(`.vent .chips button:text-is("${n}")`);
       await p.click('.vent .chips button:text-is("Bachi")'); await shot('03b-sumar'); await p.click('button:text-is("Anotar a 7")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(250);
       if (await p.evaluate(() => { const T = window.__fakeDb().t; return T.signups.filter(s => s.cubo_id === T.cubos.at(-1).id).length; }) !== 8) throw new Error('no quedaron los 8 anotados');
       // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
-      await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
+      await p.click('.casillas button >> nth=0'); await p.click('.vent button:has-text("Volver a votar el día")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForSelector('.card.vote');
       await p.click('button:text-is("+ Proponer fecha")');
       // Hoy (el torneo solo arranca el día del cubo), en fecha local, no UTC.
       const later = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
@@ -82,14 +82,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       const other = p.locator(`.card.vote:not(:has-text(" ${keep} "))`);
       await other.locator('button.rm').click(); await shot('04a-quitar-fecha'); await other.locator('.rmq button:text-is("Sí")').click(); await p.waitForTimeout(250);
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('no se quitó la fecha');
-      await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.dchosen');
-      if (!(await p.textContent('.dchosen b')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.dchosen b'));
-      if (!/Se confirma solo. Falta: elegir la sede/.test(await p.textContent('.body'))) throw new Error('falta decir qué hace falta para confirmar');
-      await p.click('button:has-text("+ Proponer sede")'); await p.click('button:text-is("Proponer")'); await p.waitForSelector('.toast:has-text("nombre de la sede")', { timeout: 2000 });
+      await p.click('.card.vote button:has-text("Elegir esta fecha")'); await p.waitForSelector('.casillas .ok >> nth=1');
+      if (!(await p.textContent('.casillas b >> nth=0')).endsWith(' ' + keep)) throw new Error('quedó elegida otra fecha: ' + await p.textContent('.casillas'));
+      if (!/^Sede\s*Falta$/.test(await p.textContent('.casillas .falta'))) throw new Error('falta decir qué hace falta para confirmar');
+      await p.click('.casillas .falta'); await p.click('.vent button:text-is("Proponer")'); await p.waitForSelector('.toast:has-text("nombre de la sede")', { timeout: 2000 });
       await elegir('Dueño', 'Chori'); if ((await p.inputValue('#vn')) !== 'Casa de Chori') throw new Error('elegir dueño no completó el nombre');
-      await elegir('Dueño', 'Chori'); await p.click('button:text-is("Proponer")'); await p.waitForTimeout(250);
+      await elegir('Dueño', 'Chori'); await p.click('.vent button:text-is("Proponer")'); await p.waitForTimeout(250);
       await p.click('.seg3 button:text-is("Disponible")'); await p.waitForTimeout(150);
-      await p.click('button:has-text("Elegir esta sede")'); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
+      await p.click('button:has-text("Elegir esta sede")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(250); await shot('04-cubo'); await p.locator('.plgrid').screenshot({ path: path.join(OUT, '04b-grilla.png') });
       // Con fecha, sede y 5 anotados se confirma solo: se le saca gente para mirar cómo es antes, y después vuelve.
       const guardados = await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')), c = db.t.cubos.at(-1), s = db.t.signups; c.status = 'open'; db.t.signups = s.slice(0, 4); localStorage.setItem('fake-db', JSON.stringify(db)); return s; });
       await p.reload(); await p.waitForSelector('.mesa8 .plgrid');
@@ -110,8 +110,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.locator('.mesa8').screenshot({ path: path.join(OUT, '04l-mesa-9.png') });
       await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('fake-db')); const m = db.t.members.find(x => x.nick === 'Bachi'); db.t.signups = db.t.signups.filter(x => x.member_id !== m.id); localStorage.setItem('fake-db', JSON.stringify(db)); });
       await p.reload(); await p.waitForSelector('.mesa8 .plgrid'); await p.evaluate(() => scrollTo(0, 0)); await shot('04k0-dia-arriba');
-      await p.click('button:has-text("Cargar lista típica")'); await p.waitForTimeout(200);
+      await p.click('.org button:has-text("Asado")'); await p.click('button:has-text("Cargar lista típica")'); await p.waitForTimeout(200);
       await p.click('.shop li >> nth=0 >> button:has-text("Lo llevo")');
+      await p.click('.org button:has-text("Gastos")'); if (await p.$('.shop')) throw new Error('al abrir los gastos se tiene que cerrar el asado');
       await p.fill('input[aria-label=Concepto]', 'Carne'); await p.fill('input[aria-label=Monto]', '24.000'); await p.click('button:text-is("Cargar gasto")'); await p.waitForTimeout(250);
       const bal = await p.textContent('.mybal'); if (!/Te deben \$21\.000/.test(bal)) throw new Error('saldo inesperado: ' + bal);
       await p.click('.xpay >> nth=0'); await p.waitForTimeout(150);
@@ -119,11 +120,12 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await p.click('.payq button:has-text("Sí, pagado")'); await p.waitForTimeout(200);
       if (!/Te deben \$18\.000/.test(await p.textContent('.mybal'))) throw new Error('el pago no bajó el saldo');
       // Precio en la lista del asado: queda como gasto de quien lo lleva.
-      await p.click('.shop li >> nth=0 >> button:has-text("Poner precio")'); await p.fill('.prow input', '6.000'); await p.click('.prow button[type=submit]'); await p.waitForTimeout(250);
+      if (!/Gastos\s*\+\$18\.000/.test(await p.textContent('.org button:has-text("Gastos")'))) throw new Error('el botón tiene que decir lo que me deben: ' + await p.textContent('.org.panel'));
+      await p.click('.org button:has-text("Asado")'); await p.click('.shop li >> nth=0 >> button:has-text("Poner precio")'); await p.fill('.prow input', '6.000'); await p.click('.prow button[type=submit]'); await p.waitForTimeout(250);
       const exs = await p.evaluate(() => window.__fakeDb().t.expenses.map(e => e.amount));
       if (!exs.includes(6000)) throw new Error('el precio del asado no quedó en gastos: ' + exs);
       if (!/6\.000 · pagó yo/.test(await p.textContent('.shop'))) throw new Error('el ítem no muestra su precio');
-      await p.click('summary:has-text("¿Cómo se divide?")'); await p.waitForSelector('ul.bd'); await p.locator('details.how').screenshot({ path: path.join(OUT, '04e-calculo.png') });
+      await p.click('.org button:has-text("Gastos")'); await p.click('summary:has-text("¿Cómo se divide?")'); await p.waitForSelector('ul.bd'); await p.locator('details.how').screenshot({ path: path.join(OUT, '04e-calculo.png') });
       await shot('04c-dia');
     });
     await step('pool', async () => {
@@ -324,9 +326,9 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       if (after.user_id || after.status !== 'ghost') throw new Error('kick no liberó el apodo');
       await p.click('.tabs a[href="#cubo"]'); await p.waitForTimeout(300); await shot('14-sin-cubo');
       // Cubo de prueba: arranca con 2, se deshace el arranque y se borra entero.
-      await p.click('.start.attract'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
+      await p.click('.start.attract'); await p.click('.opc summary'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
       if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
-      await p.click('.org button:has-text("Sumar gente")'); await p.click('.vent .chips button:text-is("Manu")'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
+      await p.click('.org button:has-text("Sumar")'); await p.click('.vent .chips button:text-is("Manu")'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
       await p.click('.tabs a[href="#torneo"]'); await todosListos(); await p.waitForTimeout(700); await closeOverlay();
       await p.click('.bar a.estado:has-text("En juego")'); await p.waitForSelector('h3:text-is("La partida")'); await shot('14a-ajustes');
       await p.click('button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);

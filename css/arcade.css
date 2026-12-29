@@ -150,6 +150,7 @@
 .app.a89 .attract .ready{color:#78e01e;-webkit-text-stroke:7px #06240a;text-shadow:0 4px 0 #06240a}
 .app.a89 .attract .cta{font:400 24px/1 var(--hud);background:#000;color:#fff;border:0;box-shadow:none}
 .app.a89 .attract .credit{font:400 16px/1 var(--hud);color:#fff}
+.app.a89 .sello b{font:400 32px/1.1 "Luckiest Guy",cursive}
 .app.a89 .ready{font-size:30px;color:#78e01e;-webkit-text-stroke:6px #06240a;text-shadow:0 3px 0 #06240a}
 .app.a89 .hiscore{background:#000 padding-box}
 .app.a89 .hiscore p{font:400 16px/1.2 var(--hud);color:#a9b4ee}

@@ -1381,6 +1381,75 @@ button.pl:disabled{cursor:default}
 .org svg{width:24px;height:24px;fill:var(--a2);flex:none}
 .app[data-mode=light] .org svg{fill:var(--a2t)}
 .org b{overflow-wrap:anywhere}
+.org button[aria-pressed=true] svg{fill:currentColor}
+/* El panel del cubo: cuatro por fila, como los retratos de arriba */
+.org.panel{scroll-margin-top:10px;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.org.panel button{min-height:62px;padding:7px 2px 5px;gap:3px;font-size:.88em}
+.org.panel button:last-child:nth-child(4n+3){grid-column:span 2}
+.org.panel b{white-space:nowrap;overflow-wrap:normal}
+.org.panel small{white-space:nowrap;margin-top:0}
+.org small.pos{color:var(--okt,var(--a3))}.org small.neg{color:color-mix(in srgb,var(--a1t,var(--a1)) 65%,var(--ink))}
+.org button[aria-pressed=true] small{color:inherit}
+.abierto{animation:baja .2s ease-out}
+@keyframes baja{from{opacity:0;transform:translateY(-10px)}}
+/* Las tres casillas para que salga: apagada con borde punteado, prendida cuando está */
+.org.casillas{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.org.casillas button{flex-direction:row;justify-content:flex-start;align-items:center;gap:6px;min-height:50px;padding:5px 7px;text-align:left;font-size:.88em}
+.org.casillas svg{width:22px;height:22px}
+.casillas span{display:flex;flex-direction:column;min-width:0;flex:1}
+.casillas b,.casillas small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.org.casillas small{margin-top:1px}
+.org.casillas .ok svg{fill:var(--okt,var(--c-ok))}
+.org.casillas .ok svg{animation:prende .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes prende{from{transform:scale(2.4) rotate(-25deg);opacity:0}}
+.org.casillas .falta small{color:color-mix(in srgb,var(--a1t,var(--a1)) 65%,var(--ink));font-weight:700}
+/* Los boletos: un talón con el día y, después del troquel, quién va */
+.app .tira.tira.tira.tira{flex:none;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin:0 -14px;padding:2px 14px 6px;scrollbar-width:none;scroll-padding:14px;scroll-snap-type:x proximity}
+.tira::-webkit-scrollbar{display:none}
+.org.tira .boleto{position:relative;flex:1 0 calc(50% - 5px);max-width:none;min-height:54px;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:0;padding:4px 6px;text-align:left;scroll-snap-align:center}
+.boleto .bdia{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 8px 0 2px;border-right:2px dashed currentColor;min-width:2.9em}
+.boleto .bdia small{margin:0;color:inherit;text-transform:uppercase;line-height:1}
+.boleto .bque{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:3px;padding-left:8px}
+.boleto .bque b{padding-right:2px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.boleto .bque small{margin:0}
+.boleto[aria-pressed=true] small{color:inherit}
+.boleto.debe::after{content:"";position:absolute;top:-1px;right:-1px;width:12px;height:12px;border-radius:50%;background:var(--a1);border:2px solid var(--bg);animation:debe 1.2s ease-in-out infinite}
+@keyframes debe{50%{transform:scale(1.35)}}
+/* Con tres o más, parados: el día arriba y abajo quién va */
+.org.tira.varias .boleto{flex:1 0 30%;flex-direction:column;align-items:center;padding:4px 3px}
+.org.tira.varias:has(.boleto:nth-child(4)) .boleto{flex-basis:28%}
+.varias .bdia{flex-direction:row;gap:6px;align-self:stretch;border-right:0;border-bottom:2px dashed currentColor;padding:0 0 3px;margin-bottom:3px}
+.varias .bque{align-self:stretch;align-items:center;padding:0}
+.varias .bque b{max-width:100%}
+.fichas{display:flex;gap:3px}
+.fichas i{width:11px;height:11px;border-radius:50%;border:2px solid currentColor;opacity:.55}
+.fichas i.on{background:currentColor;opacity:1}
+/* Una propuesta: los 5 lugares en una fila */
+.app .mesa8.mesa8.mesa8 .plgrid.cinco{grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 5px;width:100%;max-width:600px;margin-inline:auto}
+/* La mesa entra entera en todos los temas: cuatro por fila en el celu, los ocho juntos en la compu */
+.app .mesa8.mesa8.mesa8 .plgrid:not(.cinco){grid-template-columns:repeat(4,minmax(0,1fr));column-gap:7px}
+@media (min-width:760px){.app .mesa8.mesa8.mesa8 .plgrid:not(.cinco){grid-template-columns:repeat(8,minmax(0,1fr))}}
+.puedo button{min-height:52px}
+.faltan{margin:0;text-align:center}
+.resp{display:flex;flex-direction:column;gap:8px;padding:10px 12px}
+.resp p{margin:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px}
+.resp small{grid-column:1/-1;color:var(--mute)}
+.resp .avrow{margin:0;justify-content:flex-end}
+.rapidas{grid-template-columns:repeat(4,1fr);gap:6px}
+.seg2.rapidas button{padding:4px 2px;font-size:.88em}
+.pllap{position:absolute;z-index:3;right:3px;bottom:3px;width:20px;height:20px;padding:3px;border-radius:50%;background:var(--c-ol);fill:var(--c-gold)}
+.plq{flex-direction:column}
+.plq b{font:400 8px/1.3 "Press Start 2P",monospace;color:var(--c-gold);background:var(--c-ol);padding:3px 4px 2px;text-align:center;text-shadow:none;animation:pscol 1.1s steps(1) infinite}
+.plgrid:not(:has(.plps:not(:empty))) .plps{display:none}
+.opc>summary{padding:8px 0}
+/* Al cambiar de boleto, la pantalla entra de ese lado */
+.body.va-der>*:not(.tira){animation:vader .22s ease-out}.body.va-izq>*:not(.tira){animation:vaizq .22s ease-out}
+@keyframes vader{from{transform:translateX(36px);opacity:0}}@keyframes vaizq{from{transform:translateX(-36px);opacity:0}}
+/* El sello cuando algo sale o se confirma */
+.sello{position:absolute;z-index:50;inset:0;display:grid;place-items:center;pointer-events:none}
+.sello b{font:400 30px/1.1 var(--disp);color:var(--c-ol);background:var(--c-ok);border:4px solid var(--c-ol);box-shadow:0 0 0 4px var(--c-ok),8px 8px 0 4px #0008;padding:12px 18px;text-align:center;transform:rotate(-9deg);animation:sello .4s cubic-bezier(.3,1.6,.5,1),sellochau .3s 2.3s forwards}
+@keyframes sello{from{transform:rotate(-9deg) scale(3);opacity:0}}@keyframes sellochau{to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.abierto,.org.casillas .ok svg,.boleto.debe::after,.plq b,.body.va-der>*,.body.va-izq>*,.sello b{animation:none!important}}
 .org .vivo{outline:2px solid var(--a2);outline-offset:-2px}
 .tour.vent{z-index:60}
 .vent .tour-c{max-height:100%;overflow-y:auto;padding:14px;gap:12px;outline:0}

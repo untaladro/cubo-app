@@ -256,3 +256,25 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
     const s = settle([e], [], T, 0, cta).balance; for (const f of breakdown([e], [], T, cta).rows) assert(Math.abs(s.get(f.id) - f.net) < 1e-6); }
   console.log('formas de dividir ok');
 }
+
+// Varios cubos a la vez: cuál va en la portada y a dónde va una fecha nueva
+{
+  const { cubosEnPie, aDondeVa, sabadosLibres } = await import('../js/logic.js');
+  const hoy = '2026-12-29', gente = { a: 7, b: 2, v: 6 }, C = (id, status, day, x = {}) => ({ id, status, day, created_at: '2026-12-28T10:00:00Z', ...x }), ahora = Date.parse('2026-12-29T12:00:00Z');
+  const orden = (l, x = {}) => cubosEnPie(l, { hoy, ahora, van: id => gente[id] || 0, yo: 'yo', ...x }).map(c => c.id).join(' ');
+  const manu = C('a', 'open', '2027-01-09'), chori = st => C('b', st, '2027-01-02');
+  assert.equal(orden([chori('propuesto'), manu]), 'a b', 'la propuesta no pisa al armado');
+  gente.b = 5; assert.equal(orden([manu, chori('open')]), 'b a', 'con 5, el de antes pasa adelante'); assert.equal(orden([manu, chori('confirmed')]), 'b a');
+  gente.b = 4; assert.equal(orden([manu, chori('open')]), 'a b', 'se bajó uno: vuelve el que tiene gente'); assert.equal(orden([manu, chori('confirmed')]), 'b a', 'confirmado, sale igual');
+  assert.equal(orden([manu, C('b', 'closed', '2027-01-02')]), 'a', 'se cerró: queda el otro'); assert.equal(orden([manu, chori('open')], { hoy: '2027-01-03' }), 'a b', 'pasó sin jugarse'); assert.equal(orden([manu, chori('propuesto')], { hoy: '2027-01-03' }), 'a', 'la propuesta vencida no molesta');
+  assert.equal(orden([manu, chori('playing')], { hoy: '2027-01-02' }), 'b a'); assert.equal(orden([manu, chori('playing')], { hoy: '2027-01-03' }), 'b a', 'siguió de madrugada'); assert.equal(orden([manu, chori('playing')], { hoy: '2027-01-08' }), 'a b', 'quedó sin cerrar');
+  assert.equal(orden([C('v', 'open', null), chori('propuesto')]), 'v b', 'votando el día'); assert.equal(orden([chori('propuesto')]), 'b', 'si solo hay una propuesta, va esa'); assert.equal(orden([C('x', 'cancelled', '2027-01-02'), C('k', 'cucampo', '2027-01-15')]), '');
+  const prueba = C('t', 'open', null, { is_test: true, created_by: 'otro', created_at: '2026-12-29T08:00:00Z' }); assert.equal(orden([prueba, manu]), 'a', 'la prueba de otro no se ve'); assert.equal(orden([prueba]), 't'); assert.equal(orden([{ ...prueba, created_by: 'yo' }, manu]), 'a t'); assert.equal(orden([prueba, manu], { voy: id => id === 't' }), 'a t'); assert.equal(orden([{ ...prueba, created_at: '2026-12-27T10:00:00Z' }]), '');
+  const dia = C('d', 'confirmed', hoy, { cucampo_id: 'k' }); assert.equal(orden([dia, manu], { voy: id => id === 'k' }), 'd a'); assert.equal(orden([dia, manu]), 'a d');
+  const va = (day, l) => { const r = aDondeVa(l, day, hoy); return r.que + (r.c ? ' ' + r.c.id : ''); };
+  assert.equal(va('2027-01-02', [manu]), 'nuevo'); assert.equal(va('2027-01-10', [manu]), 'finde a'); assert.equal(va('2027-01-08', [manu]), 'finde a'); assert.equal(va('2027-01-09', [manu]), 'ya a'); assert.equal(va('2027-01-13', [manu]), 'nuevo');
+  assert.equal(va('2027-01-03', [chori('propuesto'), manu]), 'nuevo', 'dos propuestas pueden caer el mismo finde'); assert.equal(va('2027-01-02', [chori('propuesto')]), 'ya b'); assert.equal(va('2027-01-16', [C('v', 'open', null)]), 'voto v'); assert.equal(va('2027-01-10', [C('v', 'open', null), manu]), 'finde a');
+  assert.equal(va('2027-01-02', [C('d', 'confirmed', '2027-01-02', { cucampo_id: 'k' }), C('t', 'open', '2027-01-02', { is_test: true })]), 'nuevo');
+  assert.deepEqual(sabadosLibres([manu], hoy), ['2027-01-02', '2027-01-16', '2027-01-23', '2027-01-30']); assert.equal(sabadosLibres([], '2027-01-02', 1)[0], '2027-01-02', 'hoy es sábado');
+  console.log('varios cubos ok');
+}

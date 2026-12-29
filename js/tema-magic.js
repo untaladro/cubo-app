@@ -239,6 +239,8 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .pside.opp .pb{height:30px;min-height:30px}
 .pside.opp .pips{display:none}
 }
+@media (max-width:640px){.mesa8 .pl{padding:0 4px 4px;border-width:3px}.mesa8 .pl::after{display:none}.mesa8 .plhud{height:18px}.mesa8 .plnm,html:not(.zoomfit) .mesa8 .plnm{font-size:15px;text-align:center;width:100%}.mesa8 .plup{display:none}.mesa8 .pl[style*=tela-m] .plnm,html:not(.zoomfit) .mesa8 .pl[style*=tela-m] .plnm{color:#17110b;text-shadow:none}.mesa8 .plps{border-width:3px;font-size:13px}.mesa8 .pl.invita .plps{font-size:17px}.mesa8 .plok{font-size:14px;padding:2px 6px}}
+.plq b{visibility:visible;font:400 15px/1.05 var(--disp);color:#fff;text-shadow:var(--som);animation:none}.pl.empty .plq{font-size:0}.pl.empty .plq b{padding:3px 6px;border-radius:3px;background:var(--img-tela-r) 50%/300px;box-shadow:inset 1px 1px 0 #ffffff80,inset -1px -1px 0 #000a,0 0 0 1.5px #0c0906}
 `,
   secciones: {
     partida: { oscuro: {}, estilo: '.app{--escena:var(--img-montana);--lado:80% 20%}' },

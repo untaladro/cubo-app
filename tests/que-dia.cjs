@@ -45,17 +45,16 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
       localStorage.setItem('fake-db', JSON.stringify(db)); }, { sab, skin: process.env.SKIN });
     await releer();
 
-    paso = 'sin otros días: desde el botón "Otra fecha", en una ventana que se cierra de las cuatro formas';
-    ok(!await p.$('.quedia'), 'sin otros días no tiene que estar la encuesta'); const abreFecha = async () => { await p.click('.org button:has-text("Otra fecha")'); await p.waitForSelector('.vent input[aria-label="Nueva fecha"]'); }, cerrada = async m => { await p.waitForSelector('.vent', { state: 'detached', timeout: 2000 }).catch(() => { throw new Error('no se cerró con ' + m); }); await p.waitForTimeout(80); ok(await p.isVisible('.mesa8') && await p.evaluate(() => !history.state?.ventana), 'se fue de la pantalla con ' + m); };
+    paso = 'sin otros días: desde el botón "Proponer", en una ventana que se cierra de las cuatro formas';
+    ok(!await p.$('.quedia'), 'sin otros días no tiene que estar la encuesta'); const abreFecha = async () => { await p.click('.org button:has-text("Proponer")'); await p.waitForSelector('.vent input[aria-label="Nueva fecha"]'); }, cerrada = async m => { await p.waitForSelector('.vent', { state: 'detached', timeout: 2000 }).catch(() => { throw new Error('no se cerró con ' + m); }); await p.waitForTimeout(80); ok(await p.isVisible('.mesa8') && await p.evaluate(() => !history.state?.ventana), 'se fue de la pantalla con ' + m); };
     await abreFecha(); await p.click('.vent .cerrar'); await cerrada('la ✕'); await abreFecha(); await p.keyboard.press('Escape'); await cerrada('Escape'); await abreFecha(); await p.mouse.click(195, 12); await cerrada('un toque afuera'); await abreFecha(); await p.goBack(); await cerrada('el atrás');
-    ok(await p.evaluate(() => document.activeElement?.textContent.includes('Otra fecha')), 'el foco no volvió al botón'); await abreFecha(); ok((await p.textContent('.vent')).includes('sigue el ' + corto(sab)), 'no dice que el cubo sigue el sábado');
-    await p.fill('input[aria-label="Nueva fecha"]', sab); await p.click('.vent button[type=submit]'); await p.waitForSelector('.toast:has-text("ya está propuesto")', { timeout: 2000 });
+    ok(await p.evaluate(() => document.activeElement?.textContent.includes('Proponer')), 'el foco no volvió al botón'); await abreFecha(); await p.fill('input[aria-label="Nueva fecha"]', vie); await p.waitForSelector(`.vent .hint:has-text("mismo finde que el cubo del ${corto(sab)}")`, { timeout: 2000 });
+    await p.fill('input[aria-label="Nueva fecha"]', sab); await p.waitForSelector(`.vent .hint:has-text("Ya hay un cubo el ${corto(sab)}")`, { timeout: 2000 }); await p.click('.vent button[type=submit]:has-text("Verlo")'); await cerrada('Verlo');
     for (const d of [vie, dom]) { if (!await p.isVisible('.vent')) await abreFecha(); await p.fill('input[aria-label="Nueva fecha"]', d); await p.click('.vent button[type=submit]'); await p.waitForSelector(tarjeta(d), { timeout: 3000 }); await cerrada('proponer'); }
     let e = await anotados(); ok(e.st === 'confirmed' && e.day === sab && e.n.length === 6, 'proponer otro día tocó el cubo: ' + JSON.stringify(e));
 
     paso = 'contestar';
-    const orden = await p.$$eval('.quedia .vh b', x => x.map(y => y.textContent.trim().split(' ').slice(0, 2).join(' '))); ok(orden.join() === [sab, vie, dom].map(corto).join(), 'el que más junta va arriba: ' + orden);
-    ok((await p.textContent(tarjeta(sab))).includes('6 anotados'), 'el día del cubo muestra los anotados'); ok(!await p.$(tarjeta(sab) + ' button'), 'ya anotado: nada para tocar en el día del cubo');
+    const orden = await p.$$eval('.quedia .vh b', x => x.map(y => y.textContent.trim().split(' ').slice(0, 2).join(' '))); ok(orden.join() === [vie, dom].map(corto).join() || orden.join() === [dom, vie].map(corto).join(), 'solo los otros días, sin repetir el del cubo: ' + orden);
     await p.click(tarjeta(vie) + ' button:text-is("Puedo")'); await p.waitForSelector(tarjeta(vie) + ' .vh:has-text("1 puede")', { timeout: 2000 });
     ok(!/Taladro/.test(await p.textContent('.quedia .hint')), 'ya contesté: no me falta contestar'); ok(/Chori/.test(await p.textContent('.quedia .hint')), 'Chori falta contestar');
 
@@ -89,8 +88,8 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     await p.click('.bar a.estado'); await p.waitForSelector('p.sede a.mapa'); ok(await p.textContent('p.sede') === '📍 Casa de prueba · Calle Falsa 123 & Ñandú' && await link('p.sede a.mapa') === MAPA, 'la sede en Ajustes: ' + await p.textContent('p.sede')); await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('.quedia');
 
     paso = 'compartir';
-    await p.click('.quedia > button:has-text("Compartir la encuesta")'); const t = await p.evaluate(() => window.__compartido); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
-    ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`${corto(sab)} 13:00 h: 6 anotados (`) && t.includes('quizás Manu') && /Faltan contestar: .*LR/.test(t) && t.includes('http'), 'el mensaje no está completo: ' + t);
+    const t = await msj(); if (OUT) fs.writeFileSync(path.join(OUT, 'compartir.txt'), t);
+    ok(t.includes(`${corto(vie)} 13:00 h: 7 pueden (`) && t.includes(`Cubo ${corto(sab)} · 13:00 h`) && t.includes('6 anotados: ') && t.includes('¿Mejor otro día?') && t.includes('quizás Manu') && t.includes('http'), 'el mensaje no está completo: ' + t);
 
     paso = 'avisa quién queda afuera; No no toca nada';
     await p.click('button:has-text("Pasar el cubo")'); const av = await p.textContent('.pasar'); await shot('2-pasar', '.quedia');
@@ -110,18 +109,18 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
 
     paso = 'quien no maneja el cubo no lo puede pasar, y se puede sumar';
     await base("T.settings.find(x => x.key === 'mods').value = []; T.signups = T.signups.filter(s => s.member_id !== id('Taladro'));"); await releer();
-    ok(!await p.$('button:has-text("Pasar el cubo")'), 'no es jefe: no tiene que ver el botón'); ok(await p.locator('.quedia button.rm').count() === 2, 'puede quitar los días que propuso él, no más');
-    await p.click(tarjeta(sab) + ' button:has-text("Me sumo")'); await p.waitForSelector(tarjeta(sab) + ' .vh:has-text("6 anotados")', { timeout: 2000 });
+    ok(!await p.$('button:has-text("Pasar el cubo")'), 'no es jefe: no tiene que ver el botón'); ok(await p.locator('.quedia button.rm').count() === 2, 'puede quitar los días que propuso él');
+    await p.click('.row2 button:has-text("Me sumo")'); await p.waitForSelector('.row2 button:has-text("Me bajo")', { timeout: 2000 }); ok((await anotados()).n.length === 6, 'no se sumó');
 
     ok(!await p.$('button:has-text("Confirmar cubo")') && await p.isVisible('.row2 button:has-text("Me bajo")'), 'confirmado, anotarse o bajarse sigue a la vista');
     paso = 'cambiar el día vuelve a votar, conserva la lista y al elegir otra vez se confirma solo';
     await base("T.settings.find(x => x.key === 'mods').value = ['Taladro']; for (const n of ['Chori', 'LR', 'Manu', 'Raka', 'Turro', 'Taladro']) if (!T.signups.some(s => s.member_id === id(n))) T.signups.push({ cubo_id: c.id, member_id: id(n), created_at: new Date().toISOString() });"); await releer();
     await p.click('.bar a.estado:has-text("Confirmado")'); await p.click('button:has-text("Cambiar el día")'); await p.click('button:has-text("Sí, cambiar el día")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")', { timeout: 3000 });
-    e = await anotados(); ok(e.st === 'open' && !e.day && e.n.length === 6, 'cambiar el día tocó a los anotados: ' + JSON.stringify(e)); ok(/Falta: elegir la fecha/.test(await p.textContent('.body')), 'falta decir qué falta');
+    e = await anotados(); ok(e.st === 'open' && !e.day && e.n.length === 6, 'cambiar el día tocó a los anotados: ' + JSON.stringify(e)); ok(/^Día\s*Votando$/.test(await p.textContent('.casillas button >> nth=0')), 'falta decir qué falta: ' + await p.textContent('.casillas'));
     await p.click('.card.vote >> nth=0 >> button:has-text("Elegir esta fecha")'); await confirmado(vie); e = await anotados(); ok(['Ash', 'Bachi', 'Luggah'].every(n => e.n.includes(n)), 'los que podían ese día quedan anotados: ' + e.n);
 
     paso = 'en armado, la fecha elegida también se puede cambiar'; await base("c.status = 'open'; c.venue_id = null;"); await releer();
-    await p.click('.dchosen button:has-text("Cambiar")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")'); ok(!(await anotados()).day, 'no soltó la fecha');
+    await p.click('.casillas button >> nth=0'); await p.click('.vent button:has-text("Volver a votar el día")'); await p.waitForSelector('.card.vote button:has-text("Elegir esta fecha")'); ok(!(await anotados()).day, 'no soltó la fecha');
     paso = 'Ajustes: lo del cubo está aparte, se guarda y sin ser jefe no se cancela'; await base("c.status = 'confirmed'; c.day = a; T.settings.find(x => x.key === 'mods').value = [];", sab); await releer();
     await p.click('.barico a[aria-label="Ajustes"]'); await p.waitForSelector('h3:text-is("Mi cubero")'); await p.click('.seg2 button:has-text("Este cubo")'); await p.waitForSelector('h3:text-is("Cuándo y dónde")');
     ok(!await p.$('button:has-text("Cancelar cubo")') && !await p.$('button:has-text("Cambiar el día")'), 'no es jefe: no puede cancelar ni cambiar el día'); await p.fill('#pz2', 'Un Fernet'); await p.press('#pz2', 'Tab'); await p.click('.seg2 button:has-text("Ajedrez")'); await p.waitForTimeout(250);
@@ -129,7 +128,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
     await p.click('.tabs a[href="#cubo"]'); await p.waitForSelector('a.estado');
 
     paso = 'el día del cubo la encuesta va abajo de todo lo del día';
-    await base("c.day = a", dia(0)); await releer(); ok(await p.evaluate(() => { const q = document.querySelector('.quedia'), g = [...document.querySelectorAll('h3')].find(x => /Gastos/.test(x.textContent)); return !!(q && g && (g.compareDocumentPosition(q) & 4)); }), 'el día del cubo la encuesta va abajo');
+    await base("c.day = a", dia(1)); await base("c.day = a", dia(0)); await releer(); ok(await p.evaluate(() => { const q = document.querySelector('.quedia'), g = document.querySelector('.org.panel'); return !!(q && g && (g.compareDocumentPosition(q) & 4)); }), 'el día del cubo la encuesta va abajo');
     ok(!errs.length, 'errores en la página: ' + errs.join(' | ')); console.log('ok · ¿qué día podés?');
   } catch (e) { console.log(`FALLA · ${paso}: ${e.message.split('\n')[0]}${errs.length ? ' | ' + errs.join(' | ') : ''}`); if (OUT) await p.screenshot({ path: path.join(OUT, 'falla.png') }); process.exitCode = 1; }
   await b.close();

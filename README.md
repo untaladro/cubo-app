@@ -8,7 +8,8 @@ Sitio: https://untaladro.github.io/cubo-app/ · Mockups originales: `/mockups/`
 
 - **Ingreso con apodo + PIN.** El primero en entrar queda activo; los demás esperan que cualquier activo los apruebe (pestaña Gente).
 - **Cubo.** Proponer fechas y votarlas, grilla de 8 + "También vienen", anotar a alguien sin app, sedes (cualquiera propone la casa de otro, el dueño la marca disponible), confirmar con día + sede + 5 anotados. Reloj por ronda o de ajedrez.
-- **Organizar.** Debajo de los anotados, una fila de botones reúne todo lo de armar y manejar cubos: otra fecha, sumar gente, mi nombre, ajustes, cucampo y registro. Lo que pide datos se abre en una ventana.
+- **Varios cubos a la vez.** Uno por día. Con un cubo ya armado, proponer otra fecha crea un cubo "propuesto": los que tocan "Puedo" ocupan un lugar y, con 5, sale. En la portada va el más próximo que ya tiene gente; los demás quedan arriba, como boletos, y toman su lugar cuando ese se juega. Un día del mismo finde es otra opción para el mismo cubo.
+- **El panel del cubo.** Debajo de los anotados, tres casillas (día, sede y gente) se prenden cuando están, y con las tres el cubo se confirma. Más abajo, un botón para cada cosa: asado, gastos, fotos, sumar, proponer, cucampo, ajustes y registro. Tu nombre en ese cubo se cambia tocando tu panel.
 - **Cucampo.** Un campamento de varios días: se vota la fecha, cada uno marca qué días va, el cubo de cada día se abre solo y los gastos van en una sola cuenta. No frena al cubo que se esté armando.
 - **Gastos.** Cada gasto se divide en partes iguales, por partes, por porcentaje o con montos a mano (y en un cucampo, también por día o por noche). Quien armó el cubo elige la forma de toda la cuenta, y cada gasto puede tener la suya.
 - **Torneo.** Drafts con primera ronda al azar o por asiento, suizo sin revanchas, bye rotativo, posiciones (puntos, OMW%, GW%), final entre ganadores de draft, cierre con categoría (cubo, con comillas, cupanchito).
@@ -46,6 +47,7 @@ node tests/pokemon.cjs /tmp/pokemon # tema Pokémon Rojo/Azul: los 151 y la part
 node tests/diablo.cjs /tmp/diablo  # tema Diablo II: los 83 personajes animados y la vida en la esfera
 node tests/zodiaco.cjs /tmp/zodiaco  # tema Caballeros del Zodíaco: los 123 personajes, sus casas y la vida en el reloj de fuego
 node tests/cumples.cjs /tmp/cumples    # cumpleaños y cucumple (SKIN=starcraft MODO=light)
+node tests/varios.cjs /tmp/varios      # varios cubos a la vez: proponer, juntar 5, sale y vuelve el otro
 node tests/cucampo.cjs /tmp/cucampo    # el cucampo, de la propuesta al registro (SKIN=dbz MODO=light)
 node tests/gastos.cjs /tmp/gastos      # todas las formas de dividir los gastos
 node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light)

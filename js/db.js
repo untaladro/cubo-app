@@ -82,6 +82,7 @@ export function subscribe(onChange, onStatus = () => {}, onListo = () => {}) {
 
 // Errores de la base en castellano para la gente.
 const nice = m => /un_cubo_activo/.test(m) ? 'Ya hay otro cubo armándose: recargá la página para verlo'
+  : /un_cubo_votando/.test(m) ? 'Ya hay otro cubo votando el día' : /un_cubo_por_dia/.test(m) ? 'Ya hay un cubo ese día'
   : /cubo_dates_cubo_id_day_key/.test(m) ? 'Esa fecha ya está propuesta'
   : /Failed to fetch|NetworkError|Load failed|fetch/i.test(m) ? 'Sin conexión: probá de nuevo en un rato'
   : /mime type|not supported/i.test(m) ? 'Ese tipo de archivo no va: subí una foto (JPG o PNG)'

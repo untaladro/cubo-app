@@ -139,6 +139,7 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .plbig .plps{display:none}
 .plgrid .pl.listo .plp{border-color:#3ef03e;box-shadow:0 0 14px #3ef03e}
 .pl.listo .plps{color:#3ef03e!important}
+.plq b{font:700 10px/1.1 var(--body);color:var(--a2)}
 .plok{top:auto;bottom:6px;transform:translateX(-50%);font:400 9px var(--disp);letter-spacing:1px;padding:4px 7px;background:#0c2a0c;color:#5dff5d;border:1px solid #3ef03e;box-shadow:0 0 10px rgba(62,240,62,.6)}
 .trait button{background:linear-gradient(180deg,#24405c,#0b141f);color:var(--a2);border:1px solid var(--line);border-radius:2px}
 .trait .tv i{width:44px;border:1px solid #000;box-shadow:0 0 8px rgba(255,255,255,.25)}

@@ -42,4 +42,10 @@ q "begin; set local session_replication_role = replica; delete from signups; del
 abre() { q "begin; $como; select 'abrio=' || (cucampo_al_dia('$(U 7)') is not null); select pg_sleep(1); commit" | grep abrio=; }
 r=$( (abre & sleep .3; abre; wait) | sort | tr '\n' ' '); dice "el cubo del día se abre una sola vez" "$r" "abrio=false abrio=true "
 dice "con los anotados del cucampo" "$(q "select count(*) || ' ' || count(distinct cubo_id) from signups where cubo_id <> '$(U 7)'")" "2 1"
+
+# Propuesta: el cuarto y el quinto dicen "Puedo" en el mismo instante. Se arma igual.
+q "begin; set local session_replication_role = replica; delete from signups; delete from cubos; insert into members (id, nick, status) values ('$(U 5)', 'Carrera 5', 'active');
+  insert into cubos (id, status, day, created_by) values ('$(U 6)', 'propuesto', (now() at time zone 'America/Argentina/Buenos_Aires')::date + 4, '$(U 1)'); insert into signups (cubo_id, member_id) values ('$(U 6)', '$(U 1)'), ('$(U 6)', '$(U 2)'), ('$(U 6)', '$(U 3)'); commit"
+puedo() { q "begin; $como; insert into signups (cubo_id, member_id) values ('$(U 6)', '$(U $1)'); select pg_sleep(1); commit"; }
+(puedo 4 & sleep .3; puedo 5; wait) >/dev/null; dice "el cuarto y el quinto a la vez: se arma" "$(q "select status || ' ' || (select count(*) from signups) from cubos")" "open 5"
 exit $mal

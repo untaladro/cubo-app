@@ -262,6 +262,9 @@ export const POKEMON = { formato: 1, nombre: 'Pokémon Rojo/Azul', base: 'arcade
 @media (max-height:700px){.start.attract::before{height:84px}.start.attract::after{height:84px}}
 @media (max-width:380px){.ctl{gap:5px;padding-inline:7px}.led{min-width:66px}.led small{font-size:10px}.led b{font-size:15px}}
 @media (min-width:700px){.pside,.pside.opp,.pside.top,.vsx{padding-inline:calc(50% - 250px)}}
+.org.panel button{font-size:11px;letter-spacing:-.3px}.org.casillas button{font-size:11px;letter-spacing:-.3px}.org.tira .boleto{font-size:12px;letter-spacing:-.3px}.org.panel button small{font-size:15px}
+@media (max-width:640px){.mesa8 .plnm,html:not(.zoomfit) .mesa8 .plnm{font-size:11.5px;padding-inline:1px}}
+.plq b{visibility:visible;background:none;padding:0;font:400 12px/1.05 var(--disp);color:var(--t);text-shadow:none;animation:none}.pl.empty .plq{justify-content:flex-end;font-size:0}.pl.empty .plq b::before{content:"▶"}
 `,
   secciones: {
     partida: { oscuro: {}, estilo: '.app{--escena:var(--img-carmin);--lado:41% 0}' },

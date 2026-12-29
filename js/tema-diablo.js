@@ -258,6 +258,8 @@ export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_
 @media (max-height:655px){.pside:has(.clk){--e:.56}.pside.opp:has(.clk){--e:.44;padding-block:1px;gap:0}.pside.opp:has(.clk) .hp{margin-bottom:calc(-139*var(--k))}.pside.opp:has(.clk) .n{font-size:30px}}
 @media (max-width:380px){.ctl{gap:5px;padding-inline:7px}.led{min-width:66px}.led b{font-size:17px}}
 @media (min-width:700px){.pside,.pside.opp,.pside.top{padding-inline:calc(50% - 250px)}.vsx{padding-inline:calc(50% - 330px)}}
+@media (max-width:640px){.mesa8 .plnm,html:not(.zoomfit) .mesa8 .plnm{font-size:15.5px;padding-inline:0}}
+.plq b{visibility:visible;background:none;padding:0;font:400 15px/1.05 var(--disp);color:var(--oro);text-shadow:0 0 3px #000,0 0 3px #000,0 0 6px #000;animation:none}
 `,
   secciones: {
     partida: { oscuro: {}, estilo: '.app{--escena:var(--img-puerta);--lado:26%}' },

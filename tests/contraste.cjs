@@ -1,8 +1,8 @@
 // Que todo se lea: mide cada letra contra el fondo real de la pantalla (la foto, con imágenes y degradados incluidos).
-// Mínimo 4,5 a 1, o 3 a 1 si la letra es grande (24 px, o 19 en negrita). Uso: node tests/contraste.cjs   (TEMA=dbz MODO=light VER=cubo,copa)
+// Mínimo 4,5 a 1, o 3 a 1 si la letra es grande (24 px, o 19 en negrita). Uso: node tests/contraste.cjs   (TEMA=dbz MODO=light VER=cubo,copa; PARTE=2: VS, victoria, Liga, Histórico y daditos; FOTOS=carpeta)
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
-const ROOT = path.join(__dirname, '..'), TEMA = process.env.TEMA || 'arcade', MODO = process.env.MODO || 'dark';
+const ROOT = path.join(__dirname, '..'), TEMA = process.env.TEMA || 'arcade', MODO = process.env.MODO || 'dark', PARTE = process.env.PARTE || '1';
 const js = body => ({ body, contentType: 'application/javascript' });
 const QUIETO = '*,*::before,*::after{animation:none!important;transition:none!important}';
 const SIN_LETRAS = '*,*::before,*::after{color:transparent!important;-webkit-text-fill-color:transparent!important;-webkit-text-stroke:0!important;text-shadow:none!important;text-decoration-color:transparent!important}';
@@ -14,6 +14,7 @@ const SIN_LETRAS = '*,*::before,*::after{color:transparent!important;-webkit-tex
   await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
   await ctx.addInitScript(m => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); localStorage.setItem('cubo-mode', m); }, MODO);
   const medir = async donde => {
+    if (process.env.FOTOS) { await p.waitForTimeout(900); await p.screenshot({ path: path.join(process.env.FOTOS, donde.replace(/[^\p{L}\d]+/gu, '-') + '.png') }); }
     await p.waitForTimeout(350); const e1 = await p.addStyleTag({ content: QUIETO });
     const L = await p.evaluate(() => { const r = [], c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
       const rgba = v => { c.clearRect(0, 0, 1, 1); c.fillStyle = v; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data]; };
@@ -40,6 +41,20 @@ const SIN_LETRAS = '*,*::before,*::after{color:transparent!important;-webkit-tex
     for (let i = 0; i < 2; i++) { for (const d of '1234') await p.click(`.pad button:text-is("${d}")`); await p.waitForTimeout(150); } await p.waitForSelector('.tabs');
     const base = async (f, a) => { await p.evaluate(([f, a]) => { const d = JSON.parse(localStorage.getItem('fake-db') || JSON.stringify(window.__fakeDb())); new Function('d', 'a', f)(d, a); localStorage.setItem('fake-db', JSON.stringify(d)); }, [f, a]); await p.reload(); await p.waitForSelector('.tabs'); };
     await base("d.t.settings.find(x => x.key === 'theme').value = a; d.t.cubos = d.t.cubos.filter(c => c.status === 'closed'); const h = new Date(); d.t.members.slice(0, 5).forEach((m, i) => { const f = new Date(+h + i * 2 * 864e5); d.t.cumples.push({ member_id: m.id, dia: f.getDate(), mes: f.getMonth() + 1 }); });", TEMA);
+    if (PARTE === '2') { // lo que aparece una vez cada tanto: el VS y la victoria desde cada pestaña, la Liga, el Histórico, los daditos
+      await base(`const M = d.t.members, id = n => M.find(m => m.nick === n).id, ya = new Date().toISOString(), viejo = '2027-01-02T20:00:00Z', c = (id, day, x) => ({ id, status: 'closed', honor: [], day, start_time: '13:00', collection: 'Cuoriginal', clock_mode: 'round', clock_minutes: 40, is_test: false, created_at: viejo, closed_at: '2026-06-01T00:00:00Z', players: 6, ...x });
+        for (const k of ['cubo', 'comillas', 'cupanchito']) for (const [i, g, f] of [[1, 'Raka', 'Chori'], [2, 'Ash', 'Raka']]) d.t.cubos.push(c('h' + k + i, '2026-03-0' + i, { category: k, winner_id: id(g), finalist_id: id(f) }));
+        d.t.cubos.push(c('L1', '2027-01-02', { category: 'cubo', winner_id: id('Raka'), finalist_id: id('Ash') })); d.t.drafts.push({ id: 'dL', cubo_id: 'L1', n: 1, status: 'closed', current_round: 3, rounds: 3, created_at: viejo });
+        [['Taladro', 'Raka', 2, 1], ['Taladro', 'Ash', 1, 2], ['Raka', 'Ash', 2, 0], ['Chori', 'Taladro', 2, 0], ['Chori', 'Raka', 0, 2]].forEach(([x, y, g1, g2], i) => d.t.matches.push({ id: 'mL' + i, cubo_id: 'L1', draft_id: 'dL', round: 1, table_no: i, p1: id(x), p2: id(y), g1, g2, p1_ok: true, p2_ok: true, is_free: false, created_at: viejo, live: {} }));`);
+      for (const [h, t] of [['copa', 'Copa'], ['copa', 'Histórico'], ['copa', 'Liga']]) { await ir(h); await p.click(`.cuptabs button:has-text("${t}")`); await medir(t); if (t === 'Liga') { await p.click('.how summary'); await medir('Liga: cómo'); } }
+      await ir('daditos'); await medir('daditos'); await ir('historial'); await medir('registro'); await ir('historial/L1'); await medir('un cubo');
+      for (const h of ['cubo', 'torneo', 'pool']) {
+        await base(`const id = n => d.t.members.find(m => m.nick === n).id, ya = new Date().toISOString(); d.t.matches = d.t.matches.filter(m => !/^v/.test(m.id)); d.t.matches.push({ id: 'v' + a, cubo_id: 'L1', draft_id: 'dL', round: 3, table_no: 9, p1: id('Taladro'), p2: id('Raka'), is_free: false, created_at: ya, live: {} });`, h);
+        await ir(h); await p.waitForSelector('.vsx'); await medir('VS ' + h); await p.click('.vsx');
+        await base("const c = d.t.cubos.find(c => c.id === 'L1'); d.t.cubos = d.t.cubos.filter(c => !/^w/.test(c.id)); d.t.cubos.push({ ...c, id: 'w' + a, closed_at: new Date().toISOString(), prize: 'Un llavero' });", h);
+        await ir(h); await p.waitForSelector('.wx'); await medir('victoria ' + h); await p.click('.wx');
+      }
+    } else {
     for (const h of (process.env.VER || 'cubo,torneo,pool,gente,copa,ajustes').split(',')) { await ir(h); await medir(h === 'cubo' ? 'portada' : h); }
     await ir('cubo'); await p.click('.start.attract'); await medir('proponer');
     await base(`const M = d.t.members, me = M.find(m => m.nick === 'Taladro').id, ya = new Date().toISOString(), dia = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10); d.t.cubos.push({ id: 'k9', cucampo: true, status: 'cucampo', honor: [], created_by: me, created_at: ya });
@@ -57,6 +72,7 @@ const SIN_LETRAS = '*,*::before,*::after{color:transparent!important;-webkit-tex
       for (const m of M.slice(0, 8)) d.t.signups.push({ id: 's' + m.id, cubo_id: 'c9', member_id: m.id, state: 'in', created_at: ya }); d.t.anuncios.push({ id: 'a9', texto: 'Mañana arrancamos 13 en punto.', member_id: o, created_at: ya });
       d.t.drafts.push({ id: 'd9', cubo_id: 'c9', n: 1, status: 'live', current_round: 1, rounds: 3, round_started_at: ya, created_at: ya }); d.t.matches.push({ id: 'm9', cubo_id: 'c9', draft_id: 'd9', round: 1, table_no: 1, p1: me, p2: o, is_free: false, created_at: ya, live: { la: 4 } });`);
     await ir('cubo'); await medir('el día'); await ir('torneo'); await medir('ronda'); await ir('partida/m9'); await p.click('text=Tocá para seguir'); await medir('partida');
+    }
     for (const m of malas.values()) console.log(m); console.log(malas.size ? `FALLA · contraste ${TEMA} ${MODO}: ${malas.size} de ${total}` : `ok · contraste ${TEMA} ${MODO}: ${total} textos`); process.exitCode = malas.size ? 1 : 0;
   } catch (e) { console.log('FALLA · contraste: ' + e.message.split('\n')[0]); process.exitCode = 1; }
   await b.close();

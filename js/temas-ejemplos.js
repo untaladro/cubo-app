@@ -71,10 +71,10 @@ export const EJEMPLOS = {
     estilo: `
 @font-face{font-family:"StarCraft";src:url(temas/starcraft/starcraft.ttf) format("truetype");font-display:swap}
 .app{isolation:isolate;background:#000;--retrato:var(--img-adjunta);--nave:var(--img-nave-adjunta);--fondo:var(--img-nave-adjunta)}
-.app::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.56) 40%,rgba(0,0,0,.74)),var(--fondo,none) center top/cover no-repeat}
+.app::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.52),rgba(0,0,0,.64) 40%,rgba(0,0,0,.76)),var(--fondo,none) center top/cover no-repeat}
 .app::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:40;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 3px)}
 .bar h2{font-family:"StarCraft",var(--disp);font-size:20px;line-height:1.15;letter-spacing:1px;color:var(--a2);text-shadow:0 0 12px color-mix(in srgb,var(--a2) 60%,transparent),0 2px 0 #000}
-.app .bart h2{position:relative;font-size:16px;line-height:1.1;padding-left:64px;min-height:54px;max-height:none;display:flex;align-items:center;overflow:visible}
+.app .bart h2{position:relative;font-size:16px;line-height:1.1;padding-left:64px;min-height:54px;max-height:none;display:flex;align-items:center;overflow:visible;background:linear-gradient(90deg,rgba(0,0,0,.7) 70%,transparent);text-shadow:0 0 3px #000,0 2px 0 #000,0 0 14px color-mix(in srgb,var(--a1) 70%,transparent)}
 .app .bart h2::before{content:"";position:absolute;left:0;top:50%;margin-top:-27px;width:52px;height:52px;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px),var(--retrato,none) center/cover;border:1px solid var(--a2);box-shadow:0 0 0 2px #000,0 0 12px color-mix(in srgb,var(--a2) 45%,transparent),inset 0 0 14px rgba(0,0,0,.7);animation:transmision 6s infinite}
 @keyframes transmision{0%,90%,100%{filter:none}91%{filter:brightness(1.7) contrast(1.5)}93%{filter:hue-rotate(50deg) brightness(.6)}95%{filter:brightness(1.3) saturate(.3)}}
 @media (prefers-reduced-motion:reduce){.app .bart h2::before{animation:none}}
@@ -102,8 +102,20 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .tabs a.on{color:var(--a2);text-shadow:0 0 8px var(--a2);background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--a2) 28%,transparent),transparent 70%)}
 .tabs a.on svg{opacity:1;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 7px var(--a2))}
 .plup{display:none}
+.rk .bars i:not(.f){color:#05080d}
 .vsn,.vsf,.wname,.wword,.vsmark span,.rres b,.sel-t{-webkit-text-stroke:0}
 .vsmark span,.wword{font-family:"StarCraft",var(--disp)}
+/* el VS se abre desde cualquier pestaña: el campo de batalla de esa raza */
+.vsbg{background:linear-gradient(180deg,rgba(0,0,0,.5),rgba(0,0,0,.8)),var(--fondo) center/cover;opacity:1}
+.vsmark span{color:var(--a2);text-shadow:0 0 18px var(--a2),0 0 44px var(--a1),0 4px 0 #000}
+.vsav{border:1px solid #000;border-radius:0;box-shadow:0 0 22px color-mix(in srgb,var(--a2) 50%,transparent)}
+.vsn{color:#fff;text-shadow:0 2px 0 #000,0 0 14px var(--a1)}
+.vsf{color:#fff;text-shadow:0 0 18px var(--a2),0 0 6px var(--a1)}
+.rays{opacity:.2}
+.wword{color:var(--a2);transform:none;text-shadow:0 0 18px var(--a1),0 3px 0 #000}
+.wname{color:#fff;text-shadow:0 0 12px var(--a1),0 3px 0 #000}
+.wx .hint{color:var(--ink);text-shadow:0 1px 2px #000}
+.vst,.vsseed{background:rgba(0,0,0,.85);color:var(--ink);border:1px solid var(--line);border-radius:0}
 .vsn,.vsf,.wname{font-family:var(--disp)}
 .vs{font-family:"StarCraft",var(--disp);color:var(--a2);-webkit-text-stroke:0;text-shadow:0 0 10px color-mix(in srgb,var(--a2) 60%,transparent)}
 .vs .sc{font-family:var(--disp);font-size:11px;letter-spacing:1px;color:var(--a3);text-shadow:none}
@@ -123,6 +135,7 @@ input,textarea,.desp-b{border-radius:2px;background:rgba(0,0,0,.6);border:1px so
 .tabs a{pointer-events:auto;padding:3px 0 15px;height:61px;box-sizing:border-box}
 .bar{background:linear-gradient(90deg,rgba(0,0,0,.62),rgba(0,0,0,.12) 55%,rgba(0,0,0,.3)),linear-gradient(180deg,rgba(0,0,0,.1) 35%,rgba(0,0,0,.72)),var(--nave) var(--lado,center)/cover}
 .barsub,.bar small{color:#d5e2ee;text-shadow:0 1px 2px #000,0 0 6px #000}
+.barsub>a,.barsub>button,.barsub>.chip{text-shadow:none}
 .start.attract::before{content:"";display:block;width:min(78%,290px);aspect-ratio:584/242;margin:2px auto -6px;background:var(--img-logo) center/contain no-repeat}
 .sel-t{font-family:"StarCraft",var(--disp);font-size:25px;color:var(--a2);-webkit-text-stroke:0;text-shadow:0 0 14px var(--a1),0 2px 0 #000}
 .plgrid:not(:has(.plps:not(:empty))) .plps{display:none}
@@ -226,10 +239,8 @@ ${consola('protoss')}
 .mymatch{border-radius:0;border:1px solid var(--line);background:linear-gradient(120deg,rgba(31,45,92,.9),rgba(6,10,24,.9) 60%);box-shadow:0 0 16px rgba(98,240,255,.2)}
 .vsbg{background:linear-gradient(180deg,rgba(6,10,24,.35),rgba(6,10,24,.8)),var(--img-fondo-protoss) center/cover;opacity:1}
 .vsmark span{color:#62f0ff;text-shadow:0 0 18px #62f0ff,0 0 44px #1e9fd6,0 4px 0 #05081a}
-.vsav{border:1px solid #000;border-radius:0;box-shadow:0 0 22px rgba(98,240,255,.5)}
 .vsn{color:var(--a2);text-shadow:0 2px 0 #000,0 0 14px rgba(243,192,74,.5)}
 .vsf{color:#fff;text-shadow:0 0 18px #62f0ff,0 0 6px #1e9fd6}
-.vst,.vsseed{background:rgba(6,10,24,.85);color:var(--ink);border:1px solid var(--line);border-radius:0}
 .roll3d{background:radial-gradient(ellipse at 50% 60%,rgba(29,45,102,.7) 0%,rgba(5,8,26,.95) 70%),var(--img-fondo-protoss) center/cover}
 .rays{background:repeating-conic-gradient(#f3c04a 0 5deg,transparent 5deg 18deg);opacity:.2}
 .wword{color:var(--a2);transform:none;text-shadow:0 0 18px #62f0ff,0 3px 0 #000}
@@ -502,7 +513,10 @@ ${consola('zerg')}
 .app .crown{padding-top:calc(4px + .29em)}
 .lbl{font-size:15px;letter-spacing:.03em}
 .pb{font-size:26px;line-height:1;padding:7px 0 0}
-.app .attract .cta{font-size:12px;background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border-radius:10px;text-shadow:1px 1px 0 #000}
+.app .attract .cta{font:400 17px/1.2 var(--disp);letter-spacing:.05em;padding:12px 18px 7px;background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border-radius:10px;-webkit-text-stroke:3px #1b1740;paint-order:stroke fill;text-shadow:none}
+.rk .bars i:not(.f){color:#0a0d24}
+.wx .hint{color:var(--ink)}
+.led small{color:#b4bbdf}
 .btn:active{transform:translateY(3px);box-shadow:inset 0 2px 0 rgba(255,255,255,.35),0 1px 0 #1f3f9e}
 .btn.ghost{background:linear-gradient(180deg,#3d59c4,#24347f);color:var(--claro);box-shadow:inset 0 2px 0 rgba(255,255,255,.25),0 4px 0 #0f1740,0 6px 0 #000}
 .plp{border:3px solid var(--gi);border-radius:8px;outline:2px solid #000;background:linear-gradient(180deg,#ff9a2e,#ffd21c);overflow:hidden}
@@ -532,6 +546,7 @@ ${consola('zerg')}
 .tabs a.on{color:var(--oro);text-shadow:0 0 10px rgba(255,150,30,.8)}
 .app[data-mode=light]{--a1t:#b53c00;--a2t:#6b4300;--a3t:#1d4fb8;--okt:#1b661a}
 .app[data-mode=light]::after{background:none}
+.app[data-mode=light] .rk .bars i.comillas:not(.f){color:#fff}
 .app[data-mode=light] :is(.bar,.tabs,.mymatch,.attract,.hiscore,.htab,.p9){--ink:#fff9ec;--mute:#b4bbdf;--a1t:#ff9a6a;--a2t:#ffd21c;--a3:#6cb8ff;--a3t:#6cb8ff;--okt:#7ee07a;color:var(--ink)}
 .app[data-mode=light] .match .vs{color:var(--a1t);text-shadow:none}
 .app[data-mode=light] .plgrid .pl .plps{color:var(--a3t);text-shadow:none}
@@ -541,7 +556,7 @@ ${consola('zerg')}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
 .app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}
 .app[data-mode=light] :is(.pz .pl,.sec :is(small,.mute)){color:var(--ink);-webkit-text-stroke:0;text-shadow:none}
-.app[data-mode=light] :is(.sec,.sel-t,.ready:not(.attract *)){color:#d94a00;-webkit-text-stroke:0;text-shadow:1px 2px 0 #ffd76a}
+.app[data-mode=light] :is(.sec,.sel-t,.ready:not(.attract *)){color:var(--a1t);-webkit-text-stroke:0;text-shadow:1px 2px 0 #ffd76a}
 `,
     secciones: {
       partida: { oscuro: {}, estilo: '.app{--escena:var(--img-torneo);--lado:center 34%}\n.bar .sky.city{image-rendering:pixelated}' },

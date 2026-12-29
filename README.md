@@ -50,7 +50,7 @@ node tests/cumples.cjs /tmp/cumples    # cumpleaños y cucumple (SKIN=starcraft 
 node tests/varios.cjs /tmp/varios      # varios cubos a la vez: proponer, juntar 5, sale y vuelve el otro
 node tests/cucampo.cjs /tmp/cucampo    # el cucampo, de la propuesta al registro (SKIN=dbz MODO=light)
 node tests/gastos.cjs /tmp/gastos      # todas las formas de dividir los gastos
-node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light)
+node tests/contraste.cjs            # que todo se lea en un tema (TEMA=dbz MODO=light; PARTE=2 para VS, victoria, Liga e Histórico)
 node tests/sin-senal.cjs            # abrir sin señal, con señal lenta y con la sesión vencida
 node tests/globito.cjs              # el globito del ícono con los avisos sin ver (con avisos de verdad)
 NODE_OPTIONS="-r ./tests/como-iphone.cjs" node tests/e2e.cjs  # cualquier prueba, como en un iPhone con la app instalada

@@ -51,6 +51,7 @@
 .app.a89 .p9t{font:400 32px/1 var(--hud);letter-spacing:0;color:#fff;text-shadow:2px 2px 0 var(--verde2)}
 .app.a89 .lbl{font:400 16px/1.2 var(--hud)}
 .app.a89 :is(.seg2,.seg3) button{font:400 24px/1 var(--hud);font-synthesis:none}
+.app.a89 .org button{border:solid;border-width:6px 6px 5px;border-image:var(--caja);border-radius:0;box-shadow:none;background:var(--panel) padding-box;padding:5px 0 3px;font-size:23px}
 .app.a89 .seg3 button{font-size:20px;padding:4px}
 .app.a89 :is(.seg2,.seg3) button small{font:400 17px/1.1 var(--body);margin-top:3px}
 .app.a89 .chips button{font:400 16px/1.1 var(--hud);font-synthesis:none}

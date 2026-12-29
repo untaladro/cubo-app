@@ -62,20 +62,21 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
     await step('cubo', async () => {
       await p.click('.start.attract'); await p.fill('#pz', 'Muñequito'); await shot('03-new');
       await p.click('button[type=submit]'); await p.waitForTimeout(400);
-      await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForTimeout(300);
-      for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu']) {
-        if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
-        await elegir('Jugador', n); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(120);
-      }
+      await p.click('.org button:has-text("Mi nombre")'); await p.fill('#fan', 'voysinbilletera'); await p.click('button:text-is("Usar")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(200);
+      if (!/voysinbilletera/i.test(await p.textContent('.plgrid'))) throw new Error('no quedó el nombre de fantasía');
+      await p.click('.org button:has-text("Sumar gente")'); if (await p.isEnabled('.vent .btn')) throw new Error('sin elegir a nadie no hay a quién anotar');
+      for (const n of ['Raka', 'Ash', 'Chori', 'LR', 'Turro', 'Luggah', 'Manu', 'Bachi']) await p.click(`.vent .chips button:text-is("${n}")`);
+      await p.click('.vent .chips button:text-is("Bachi")'); await shot('03b-sumar'); await p.click('button:text-is("Anotar a 7")'); await p.waitForSelector('.vent', { state: 'detached' }); await p.waitForTimeout(250);
+      if (await p.evaluate(() => { const T = window.__fakeDb().t; return T.signups.filter(s => s.cubo_id === T.cubos.at(-1).id).length; }) !== 8) throw new Error('no quedaron los 8 anotados');
       // Fechas: proponer otra, quitar la elegida (vuelve a votación) y elegir la nueva.
       await p.click('.dchosen button:text-is("Cambiar")'); await p.waitForSelector('.card.vote');
-      await p.click('summary:has-text("Proponer otra fecha")');
+      await p.click('button:text-is("+ Proponer fecha")');
       // Hoy (el torneo solo arranca el día del cubo), en fecha local, no UTC.
       const later = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
       const past = await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 2); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
-      await p.fill('input[aria-label="Nueva fecha"]', past); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(200);
+      await p.fill('input[aria-label="Nueva fecha"]', past); await p.click('.vent button[type=submit]'); await p.waitForTimeout(200);
       if ((await p.locator('.card.vote').count()) !== 1) throw new Error('dejó proponer una fecha pasada');
-      await p.fill('input[aria-label="Nueva fecha"]', later); await p.click('form.dtrow button[type=submit]'); await p.waitForTimeout(250);
+      await p.fill('input[aria-label="Nueva fecha"]', later); await p.click('.vent button[type=submit]'); await p.waitForTimeout(250);
       if ((await p.locator('.card.vote').count()) !== 2) throw new Error('no apareció la fecha nueva');
       const keep = later.slice(8).replace(/^0/, '') + '/' + later.slice(5, 7).replace(/^0/, '');
       const other = p.locator(`.card.vote:not(:has-text(" ${keep} "))`);
@@ -325,8 +326,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       // Cubo de prueba: arranca con 2, se deshace el arranque y se borra entero.
       await p.click('.start.attract'); await p.check('.chk input'); await p.click('button:has-text("Crear cubo de prueba")'); await p.waitForTimeout(400);
       if (!(await p.textContent('.bar')).includes('Prueba')) throw new Error('el cubo de prueba no se distingue');
-      if (!(await p.isVisible('button[aria-label=Jugador]'))) await p.click('summary:has-text("Anotar a alguien")');
-      await elegir('Jugador', 'Manu'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
+      await p.click('.org button:has-text("Sumar gente")'); await p.click('.vent .chips button:text-is("Manu")'); await p.click('button:text-is("Anotar")'); await p.waitForTimeout(200);
       await p.click('.tabs a[href="#torneo"]'); await todosListos(); await p.waitForTimeout(700); await closeOverlay();
       await p.click('.bar a.estado:has-text("En juego")'); await p.waitForSelector('h3:text-is("La partida")'); await shot('14a-ajustes');
       await p.click('button:text-is("Deshacer el arranque")'); await p.click('button:has-text("Sí, deshacer el arranque")'); await p.waitForTimeout(500);

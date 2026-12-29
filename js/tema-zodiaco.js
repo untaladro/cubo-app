@@ -57,6 +57,7 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 :is(.seg2,.seg3) button{font:700 15px/1.15 var(--disp);letter-spacing:0;text-transform:none}
 .seg3 button{padding-inline:2px;font-size:13px!important}
 :is(.seg2,.seg3) button small{font:400 17px/1.1 var(--body);letter-spacing:0;color:#b6c1ea}
+.app[data-mode=light] .org svg{fill:var(--a2)}
 [aria-pressed=true]:is(.chips button,.seg2 button,.seg3 button){background:var(--azul)!important;color:#fff!important;border:1px solid #9be4ff;box-shadow:0 0 0 1px #04061a,0 0 10px #46c8ff99}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff!important;opacity:1}
 .hud{background:#0a1030;color:var(--oro);font:700 14px/1 var(--disp);letter-spacing:0;text-transform:none}

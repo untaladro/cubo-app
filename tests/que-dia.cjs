@@ -45,11 +45,12 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
       localStorage.setItem('fake-db', JSON.stringify(db)); }, { sab, skin: process.env.SKIN });
     await releer();
 
-    paso = 'sin otros días: solo un renglón plegado';
-    ok(!await p.$('.quedia'), 'sin otros días no tiene que estar la encuesta'); ok(await p.$('summary:has-text("Tantear")'), 'falta por dónde empezar');
-    await p.click('summary:has-text("Tantear")');
-    await p.fill('input[aria-label="Nueva fecha"]', sab); await p.click('form.dtrow button[type=submit]'); await p.waitForSelector('.toast:has-text("ya está propuesto")', { timeout: 2000 });
-    for (const d of [vie, dom]) { if (!await p.isVisible('form.dtrow')) await p.click('.quedia summary:has-text("Proponer otro día")'); await p.fill('input[aria-label="Nueva fecha"]', d); await p.click('form.dtrow button[type=submit]'); await p.waitForSelector(tarjeta(d), { timeout: 3000 }); }
+    paso = 'sin otros días: desde el botón "Otra fecha", en una ventana que se cierra de las cuatro formas';
+    ok(!await p.$('.quedia'), 'sin otros días no tiene que estar la encuesta'); const abreFecha = async () => { await p.click('.org button:has-text("Otra fecha")'); await p.waitForSelector('.vent input[aria-label="Nueva fecha"]'); }, cerrada = async m => { await p.waitForSelector('.vent', { state: 'detached', timeout: 2000 }).catch(() => { throw new Error('no se cerró con ' + m); }); await p.waitForTimeout(80); ok(await p.isVisible('.mesa8') && await p.evaluate(() => !history.state?.ventana), 'se fue de la pantalla con ' + m); };
+    await abreFecha(); await p.click('.vent .cerrar'); await cerrada('la ✕'); await abreFecha(); await p.keyboard.press('Escape'); await cerrada('Escape'); await abreFecha(); await p.mouse.click(195, 12); await cerrada('un toque afuera'); await abreFecha(); await p.goBack(); await cerrada('el atrás');
+    ok(await p.evaluate(() => document.activeElement?.textContent.includes('Otra fecha')), 'el foco no volvió al botón'); await abreFecha(); ok((await p.textContent('.vent')).includes('sigue el ' + corto(sab)), 'no dice que el cubo sigue el sábado');
+    await p.fill('input[aria-label="Nueva fecha"]', sab); await p.click('.vent button[type=submit]'); await p.waitForSelector('.toast:has-text("ya está propuesto")', { timeout: 2000 });
+    for (const d of [vie, dom]) { if (!await p.isVisible('.vent')) await abreFecha(); await p.fill('input[aria-label="Nueva fecha"]', d); await p.click('.vent button[type=submit]'); await p.waitForSelector(tarjeta(d), { timeout: 3000 }); await cerrada('proponer'); }
     let e = await anotados(); ok(e.st === 'confirmed' && e.day === sab && e.n.length === 6, 'proponer otro día tocó el cubo: ' + JSON.stringify(e));
 
     paso = 'contestar';

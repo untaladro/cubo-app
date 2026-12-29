@@ -405,7 +405,6 @@ code{font-size:.9em}
 .gh .av{width:52px;height:52px;border:2px solid var(--c-ol)}
 .gh.on{border-color:var(--a2)}
 .slot small.real{display:block;font-size:10px;opacity:.75;margin-top:-2px}
-.fan{margin:8px 0}
 .av img{image-rendering:auto}
 .match .p{min-width:0}
 .match .p span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
@@ -606,7 +605,7 @@ button.led{cursor:pointer}
 .dtrow{display:grid;grid-template-columns:1fr 112px auto;gap:6px;align-items:center}
 .tinline{display:flex;align-items:center;gap:6px;margin:0}
 .tinline input{width:112px;min-height:40px}
-.dchosen{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dchosen{flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
 .vh .hr{color:var(--a2);font-weight:400}
 .daycard{display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r)}
 .app[data-skin=arcade] .daycard{border:3px solid var(--c-ol);box-shadow:4px 4px 0 var(--c-ol);background:linear-gradient(160deg,var(--c-live-card2),var(--c-live-card))}
@@ -1234,10 +1233,10 @@ a.mybal::after{margin-left:0}
 .app[data-skin=arcade] .girar{border:2px solid var(--c-ol);box-shadow:2px 2px 0 var(--c-ol)}
 
 /* Ficha: cerrar igual que los íconos de la barra; idioma como el selector Ver el cubo / Mi mazo. */
-.ficha-h .cerrar{flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;color:var(--ink);background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer}
-.ficha-h .cerrar svg{width:18px;height:18px}
-.app[data-skin=arcade] .ficha-h .cerrar{background:var(--c-ol);color:var(--c-cream);border:2px solid var(--c-ol);box-shadow:2px 2px 0 var(--c-ol),inset 0 0 0 2px var(--c-live-edge)}
-.ficha-h .cerrar:focus-visible{outline:3px solid var(--a3);outline-offset:2px}
+:is(.ficha-h,.vent-h) .cerrar{flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;color:var(--ink);background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);cursor:pointer}
+:is(.ficha-h,.vent-h) .cerrar svg{width:18px;height:18px}
+.app[data-skin=arcade] :is(.ficha-h,.vent-h) .cerrar{background:var(--c-ol);color:var(--c-cream);border:2px solid var(--c-ol);box-shadow:2px 2px 0 var(--c-ol),inset 0 0 0 2px var(--c-live-edge)}
+:is(.ficha-h,.vent-h) .cerrar:focus-visible{outline:3px solid var(--a3);outline-offset:2px}
 .idioma button{min-height:48px;line-height:1.15}
 .mazm .link{align-self:flex-start}
 
@@ -1374,6 +1373,22 @@ button.pl:disabled{cursor:default}
 .cu-av{display:flex;flex:none}.cu-av .av+.av{margin-left:-22px}
 .wavs{display:flex;justify-content:center;flex:none}.wavs.varios{zoom:.62;gap:18px}
 .cufecha{grid-template-columns:1fr 1.6fr}
+
+/* Organizar: los botones para armar y manejar cubos (el estilo de cada tema viene de .seg2), y la ventana donde se completan */
+.org{display:flex;flex-wrap:wrap}
+.org button{flex:1 1 28%;min-width:0;min-height:64px;padding:8px 4px;gap:4px;justify-content:flex-start;line-height:1.1;text-align:center}
+.org.par button{flex-basis:40%}
+.org svg{width:24px;height:24px;fill:var(--a2);flex:none}
+.app[data-mode=light] .org svg{fill:var(--a2t)}
+.org b{overflow-wrap:anywhere}
+.org .vivo{outline:2px solid var(--a2);outline-offset:-2px}
+.tour.vent{z-index:60}
+.vent .tour-c{max-height:100%;overflow-y:auto;padding:14px;gap:12px;outline:0}
+.vent-h{display:flex;align-items:center;gap:8px}.vent-h h3{flex:1;min-width:0}
+.vent .chips{overflow:visible;margin:0;padding:0}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dos label{min-width:0;display:flex;flex-direction:column;gap:4px}
+.dchosen .cual{flex:1;min-width:0;display:flex;flex-direction:column}
+.dchosen .btn.small{margin-left:auto}
 
 /* iPhone. La app instalada se dibuja también detrás de la hora: lo de arriba de todo baja ese alto.
    Además iOS la abre más corta que la pantalla, justo por ese alto, salvo que la página pida la pantalla entera:

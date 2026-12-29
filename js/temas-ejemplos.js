@@ -295,6 +295,7 @@ ${consola('zerg')}
 .btn.ghost{background:linear-gradient(180deg,#2b4494,#14235a);color:#fff}
 .chips button,:is(.seg2,.seg3) button{border-radius:0}
 :is(.seg2,.seg3) button{font:italic 400 19px/1.05 var(--disp);letter-spacing:.03em}
+.org button{border:2px solid;border-image:var(--plata);box-shadow:0 0 0 2px #000}
 :is(.seg2,.seg3) button small{font:500 15px/1.1 var(--body);letter-spacing:0}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff!important;opacity:1}
 .crown{font:italic 400 16px/1 var(--disp);letter-spacing:.03em}
@@ -492,6 +493,7 @@ ${consola('zerg')}
 .ticker :is(b,span){color:var(--claro)}
 .ticker small{color:var(--oro)}
 :is(.card,.deckbox,.match,.timer,.hero,.total,.hrow,.xf,.dlines){background:var(--panel);border:2px solid var(--line);box-shadow:0 3px 0 rgba(0,0,0,.55)}
+.org button{border:2px solid var(--line);box-shadow:0 3px 0 rgba(0,0,0,.55)}
 .sec,.sel-t{color:var(--oro);-webkit-text-stroke:4px #000;paint-order:stroke fill;text-shadow:0 2px 0 #d3200f,0 4px 0 #000;letter-spacing:.03em}
 .sec :is(small,.mute){color:#cdd3f2}
 .btn{background:linear-gradient(180deg,#ff9a2e,#ff6a0c 45%,#e04a00);color:#fff;border:2px solid #000;border-radius:10px;box-shadow:inset 0 2px 0 rgba(255,255,255,.45),0 4px 0 #1f3f9e,0 6px 0 #000;font-size:17px;padding-top:calc(8px + .29em);-webkit-text-stroke:3px #1b1740;paint-order:stroke fill;text-shadow:none;letter-spacing:.05em}
@@ -534,6 +536,7 @@ ${consola('zerg')}
 .app[data-mode=light] .plgrid .pl .plps{color:var(--a3t);text-shadow:none}
 .app[data-mode=light] :is(.pl.listo,.pl.invita) .plps{color:var(--okt)!important}
 .app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a){color:var(--a3t)}
+.app[data-mode=light] .tour-c h3{color:var(--a2t)}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
 .app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}
 .app[data-mode=light] :is(.pz .pl,.sec :is(small,.mute)){color:var(--ink);-webkit-text-stroke:0;text-shadow:none}

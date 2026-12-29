@@ -211,6 +211,7 @@ export const MAGIC = { formato: 1, nombre: 'Magic 93/94', base: 'arcade', tamano
 .app[data-mode=light] :is(.p9t,.hiscore .hr.top,.hiscore .hr.top *){color:var(--a2t);text-shadow:none}
 .app[data-mode=light] .prize .lbl{color:#17110b}
 .app[data-mode=light] .match .vs{color:var(--a1t)}
+.app[data-mode=light] .org svg{fill:var(--a2)}
 .app[data-mode=light] :is(.lbl,.link,.mtag,.more>summary,.how a,.mute a,.mmt){color:var(--a3t)}
 .app[data-mode=light] :is(.timer strong,.win,.neg,.mybal.neg,.err,.mid2 .clock,.rk .w){color:var(--a1t)}
 .app[data-mode=light] :is(.st-available,.mybal.pos,.imready){color:var(--okt);text-shadow:none}

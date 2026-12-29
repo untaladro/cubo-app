@@ -8,6 +8,7 @@ Sitio: https://untaladro.github.io/cubo-app/ · Mockups originales: `/mockups/`
 
 - **Ingreso con apodo + PIN.** El primero en entrar queda activo; los demás esperan que cualquier activo los apruebe (pestaña Gente).
 - **Cubo.** Proponer fechas y votarlas, grilla de 8 + "También vienen", anotar a alguien sin app, sedes (cualquiera propone la casa de otro, el dueño la marca disponible), confirmar con día + sede + 5 anotados. Reloj por ronda o de ajedrez.
+- **Organizar.** Debajo de los anotados, una fila de botones reúne todo lo de armar y manejar cubos: otra fecha, sumar gente, mi nombre, ajustes, cucampo y registro. Lo que pide datos se abre en una ventana.
 - **Cucampo.** Un campamento de varios días: se vota la fecha, cada uno marca qué días va, el cubo de cada día se abre solo y los gastos van en una sola cuenta. No frena al cubo que se esté armando.
 - **Gastos.** Cada gasto se divide en partes iguales, por partes, por porcentaje o con montos a mano (y en un cucampo, también por día o por noche). Quien armó el cubo elige la forma de toda la cuenta, y cada gasto puede tener la suya.
 - **Torneo.** Drafts con primera ronda al azar o por asiento, suizo sin revanchas, bye rotativo, posiciones (puntos, OMW%, GW%), final entre ganadores de draft, cierre con categoría (cubo, con comillas, cupanchito).

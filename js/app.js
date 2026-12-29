@@ -1,4 +1,4 @@
-import { html, render, useState, useEffect, useMemo, useRef, useErrorBoundary } from '../vendor/preact-htm.js';
+import { html, render, useState, useEffect, useLayoutEffect, useMemo, useRef, useErrorBoundary } from '../vendor/preact-htm.js';
 import { configured, sb, publicNicks, login, logout, loadAll, loadTable, subscribe, onEcho, api, copia, sesionGuardada, haySesion } from './db.js';
 import * as L from './logic.js';
 import { libre } from './libre.js';
@@ -62,7 +62,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.27.0';
+const VERSION = '0.28.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -489,9 +489,9 @@ const deshacerPaso = k => { if (history.state?.[k]) { tragar++; history.back(); 
 // Capa: dibuja algo fuera de su contenedor (dentro de .app, para que tome los colores del tema),
 // así ninguna barra o tarjeta con su propia capa lo tapa ni lo recorta.
 function Capa({ children }) {
-  const el = useRef(null);
-  useEffect(() => { const d = document.createElement('div'); (document.querySelector('.app') || document.body).appendChild(d); el.current = d; return () => { render(null, d); d.remove(); }; }, []);
-  useEffect(() => { if (el.current) render(children, el.current); });
+  const el = useRef(null); // de una (layout): lo que se escribe adentro se ve en el momento
+  useLayoutEffect(() => { const d = document.createElement('div'); (document.querySelector('.app') || document.body).appendChild(d); el.current = d; return () => { render(null, d); d.remove(); }; }, []);
+  useLayoutEffect(() => { if (el.current) render(children, el.current); });
   return null;
 }
 
@@ -534,6 +534,7 @@ function Desplegable({ id, label, value, options, onChange, placeholder = 'Eleg�
 }
 
 // ---------- ficha de carta: todo oficial (Scryfall), nada escrito a mano ----------
+const CRUZ = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="square" /></svg>`;
 const GIRAR = html`<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 4V1L8 5l4 4V6a6 6 0 0 1 6 6c0 1-.25 1.97-.7 2.8l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-6-6c0-1 .25-1.97.7-2.8L5.24 7.74A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg>`;
 const imgCara = (id, atras, size = 'normal') => `https://cards.scryfall.io/${size}/${atras ? 'back' : 'front'}/${id[0]}/${id[1]}/${id}.jpg`;
 const Oracle = ({ caras, nombre }) => html`${caras.map(f => html`<div class="fo-cara">${(nombre || caras.length > 1) && html`<b>${f.n}</b>`}<small class="mute">${f.t}${f.m ? ' · ' + f.m : ''}</small>
@@ -590,7 +591,7 @@ function Ficha({ id, nombre, ficha, ayudas, onClose }) {
   const mazs = FI.mazmorrasDe(ficha, ayudas);
   if (sub) return html`<${Ficha} id=${sub} nombre=${ayudas[sub].n} ficha=${{ ...ayudas[sub], k: [], r: [] }} ayudas=${ayudas} onClose=${() => setSub(null)} />`;
   return html`<div class="ficha" role="dialog" aria-label=${'Carta ' + nombre}>
-    <div class="ficha-h"><b>${nombre}</b><button class="cerrar" onClick=${onClose} aria-label="Cerrar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3" stroke-linecap="square" /></svg></button></div>
+    <div class="ficha-h"><b>${nombre}</b><button class="cerrar" onClick=${onClose} aria-label="Cerrar">${CRUZ}</button></div>
     <div class="ficha-c">
       <div class="ficha-cara">
         <img class=${'ficha-img' + (atras ? ' atras' : '')} src=${imgCara(id, atras)} alt=${nombre + (atras ? ' (dorso)' : '')} onClick=${ficha?.d ? girar : undefined} />
@@ -727,6 +728,7 @@ function NoCubo({ S }) {
         <span class="cta">▶ ${txt('proponer')}</span>
         <span class="credit" aria-hidden="true"><span>${txt('credit')}</span><span>${txt('free_play')}</span></span>
       </button>
+      <${Botonera} items=${[botonCampo(S), botonPasados(S)]} />
       <div class="hiscore" aria-label=${'Copa ' + y}>
         <p class="hh"><span>${txt('hi_score')}</span><a href="#copa">COPA ${y} ›</a></p>
         ${top.length ? top.map((r, i) => html`<p class=${'hr' + (i === 0 ? ' top' : '')}><span>${['1ST', '2ND', '3RD', '4TH', '5TH'][i]}</span><b>${S.mem.get(r.id)?.nick || '?'}</b><span>${String(r.wins).padStart(2, '0')}W ${String(r.finals).padStart(2, '0')}F</span></p>`)
@@ -790,8 +792,11 @@ function Cumples({ S, boss }) {
       ${quien && html`<${CargarCumple} S=${S} id=${quien} />`}</div></details>`}`;
 }
 
-function NewCubo({ S, para, dia, campo, onDone }) {
-  const [dates, setDates] = useState([campo ? { day: nextSat(), hasta: L.masDias(nextSat(), 1) } : { day: dia || nextSat(), time: '16:00' }]);
+function NewCubo({ S, para, dia, campo: arranca, onDone }) {
+  const [campo, setCampo] = useState(!!arranca), elige = !para && !S.cubo && !S.campo;
+  const primera = (campo, day) => campo ? { day, hasta: L.masDias(day, 1) } : { day, time: '16:00' };
+  const [dates, setDates] = useState([primera(campo, dia || nextSat())]);
+  const tipo = v => { if (v === campo) return; setCampo(v); setDates([primera(v, dates[0]?.day || nextSat())]); play('tick'); };
   const [elegidos, setElegidos] = useState(para || null); // sin tocar nada: los que cumplen cerca de la fecha
   const dias = dates.map(d => d.day).filter(Boolean), honor = campo ? [] : elegidos || L.paraFestejar(cumplesDe(S), S.cubos, dias);
   const [col, setCol] = useState(COLLECTIONS[0]);
@@ -815,17 +820,17 @@ function NewCubo({ S, para, dia, campo, onDone }) {
       if (one) await api.update('cubos', { id: cubo.id }, { day: one.day, ...(campo ? { hasta: one.hasta } : {}) });
       await api.insert('signups', { cubo_id: cubo.id });
     } catch (e) { await api.remove('cubos', { id: cubo.id }).catch(() => {}); throw e; }
-    play('full'); toast(`${campo ? 'Cucampo' : honor.length ? 'Cucumple' : 'Cubo'} propuesto. ¡A compartirlo en el grupo!`); onDone();
+    play('full'); toast(`${campo ? 'Cucampo' : honor.length ? 'Cucumple' : 'Cubo'} propuesto. ¡A compartirlo en el grupo!`); onDone(); location.hash = campo ? 'cucampo' : 'cubo';
   });
   return html`<${Bar} title=${campo ? 'Nuevo cucampo' : honor.length ? 'Nuevo cucumple' : 'Nuevo cubo'} sub=${campo ? 'Varios días, un cubo por día' : 'Proponé una o varias fechas con su horario'} chip=${html`<button class="crown" onClick=${onDone}>Cancelar</button>`} />
     <form class="body form" onSubmit=${save}>
+      ${elige && html`<div class="seg2" role="group" aria-label="Qué se arma">${[[false, 'Cubo', 'Un día'], [true, 'Cucampo', 'Varios días']].map(([v, l, d]) => html`<button type="button" aria-pressed=${campo === v} onClick=${() => tipo(v)}><b>${l}</b><small>${d}</small></button>`)}</div>`}
       <p class="lbl">${campo ? 'Fechas posibles: llegada y salida' : 'Fechas posibles y hora de arranque'}</p>
       ${dates.map((d, i) => html`<div class=${'dtrow' + (campo ? ' campo' : '')}><${Fh} t="date" corto=${campo} min=${today()} aria-label=${(campo ? 'Llegada ' : 'Fecha ') + (i + 1)} value=${d.day} onInput=${e => setRow(i, 'day', e.target.value)} />
         ${campo ? html`<${Fh} t="date" corto min=${d.day || today()} aria-label=${'Salida ' + (i + 1)} value=${d.hasta} onInput=${e => setRow(i, 'hasta', e.target.value)} />`
           : html`<${Fh} t="time" aria-label=${'Hora ' + (i + 1)} value=${d.time} onInput=${e => setRow(i, 'time', e.target.value)} />`}
         ${dates.length > 1 ? html`<button type="button" class="btn ghost small" aria-label=${'Quitar fecha ' + (i + 1)} onClick=${() => setDates(dates.filter((_, j) => j !== i))}>✕</button>` : html`<span></span>`}</div>`)}
       <button type="button" class="btn ghost" onClick=${() => setDates([...dates, campo ? { day: '', hasta: '' } : { day: '', time: dates[dates.length - 1]?.time || '16:00' }])}>+ Otra fecha</button>
-      ${!campo && !S.campo && html`<a class="link" href="#cucampo">⛺ ¿Son varios días? Armá un cucampo</a>`}
       ${!campo && html`<${Honor} S=${S} value=${honor} onChange=${setElegidos} dias=${dias} />`}
       <label class="lbl" for="co">Colección</label><${Desplegable} id="co" label="Colección" value=${col} onChange=${setCol} options=${COLLECTIONS.map(x => ({ v: x, l: x }))} />
       <p class="lbl">Formato de cada draft</p>
@@ -933,7 +938,7 @@ function Fecha({ S, d, boss, children }) {
   const gone = d.day < today(), canRm = gone || boss || d.proposed_by === me;
   const vote = run(async answer => { await api.upsert('date_votes', { date_id: d.id, member_id: me, answer }); play('up'); });
   const del = run(async () => { await api.remove('cubo_dates', { id: d.id }); toast(`Se quitó el ${cuando}`); });
-  return html`<div class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${cuando}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} ${si.length === 1 ? 'puede' : 'pueden'}${qz ? ` · ${qz} quizás` : ''}${no ? ` · ${no} no` : ''}`}</span></div>
+  return html`<div id=${'f-' + d.day} class=${'card vote ' + (gone ? 'gone' : '')}><div class="vh"><b>${cuando}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${gone ? 'ya pasó' : `${si.length} ${si.length === 1 ? 'puede' : 'pueden'}${qz ? ` · ${qz} quizás` : ''}${no ? ` · ${no} no` : ''}`}</span></div>
     ${!gone && html`<div class="avrow">${si.map(v => html`<${Av} m=${S.mem.get(v.member_id)} />`)}</div>
     <div class="seg3">${[['si', 'Puedo'], ['quizas', 'Quizás'], ['no', 'No puedo']].map(([k, l]) => html`<button aria-pressed=${mine === k} onClick=${() => vote(k)}>${l}</button>`)}</div>`}
     <div class="vfoot">${!gone && children}
@@ -947,17 +952,26 @@ const votosDe = (S, d) => S.date_votes.filter(v => v.date_id === d.id && S.mem.h
 const salidaPara = (day, x) => x.hasta > day ? x.hasta : L.masDias(day, 1);
 const malCampo = d => !(d.hasta > d.day) ? 'La salida tiene que ser después de la llegada' : L.diasEntre(d.day, d.hasta) > 13 ? 'Un cucampo dura como mucho dos semanas' : '';
 
-function OtraFecha({ c, dates, label, abierto }) {
+// Proponer una fecha más. Con el día ya elegido no lo toca: es para ver quiénes pueden otro.
+function VentanaFecha({ c, dates, onClose }) {
   const campo = c.cucampo, [nd, setNd] = useState({ day: '', time: c.start_time || '16:00', hasta: '' });
-  const add = run(async e => { e.preventDefault(); if (!nd.day) throw new Error('Elegí el día');
+  const add = run(async e => { e.preventDefault(); if (!nd.day) throw new Error(campo ? 'Elegí la llegada' : 'Elegí el día');
     if (nd.day < today()) throw new Error('Esa fecha ya pasó');
     if (campo && malCampo(nd)) throw new Error(malCampo(nd));
     if (nd.day === c.day || dates.some(d => d.day === nd.day)) throw new Error(campo ? `Ya hay una fecha propuesta que empieza el ${fmtDay(nd.day)}` : `El ${fmtDay(nd.day)} ya está propuesto`);
-    await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, ...(campo ? { hasta: nd.hasta } : { start_time: nd.time || null }) }); setNd({ ...nd, day: '', hasta: '' }); play('up'); });
-  return html`<details class="more" open=${abierto}><summary>${label}</summary>
-    <form class=${'dtrow' + (campo ? ' campo' : '')} onSubmit=${add}><${Fh} t="date" corto=${campo} min=${today()} aria-label=${campo ? 'Llegada' : 'Nueva fecha'} value=${nd.day} onInput=${e => { const day = e.target.value; setNd({ ...nd, day, ...(campo && day ? { hasta: salidaPara(day, nd) } : {}) }); }} />
-      ${campo ? html`<${Fh} t="date" corto min=${nd.day || today()} aria-label="Salida" value=${nd.hasta} onInput=${e => setNd({ ...nd, hasta: e.target.value })} />`
-        : html`<${Fh} t="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} />`}<button class="btn ghost small" type="submit" aria-label="Agregar la fecha">+</button></form></details>`;
+    await api.insert('cubo_dates', { cubo_id: c.id, day: nd.day, ...(campo ? { hasta: nd.hasta } : { start_time: nd.time || null }) }); play('up'); onClose();
+    setTimeout(() => document.getElementById('f-' + nd.day)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 350); }); // a la vista, para marcar si puede
+  return html`<${Ventana} titulo="Otra fecha" onClose=${onClose}>
+    ${!campo && c.day && html`<p>El cubo sigue el <b>${fmtDay(c.day)}</b>. Cada uno marca si puede el otro día y, si juntan 5, se pasa.</p>`}
+    <form class="form" onSubmit=${add}><div class="dos">
+      <label><span class="lbl">${campo ? 'Llegada' : 'Día'}</span><${Fh} t="date" corto=${campo} min=${today()} aria-label=${campo ? 'Llegada' : 'Nueva fecha'} value=${nd.day} onInput=${e => { const day = e.target.value; setNd({ ...nd, day, ...(campo && day ? { hasta: salidaPara(day, nd) } : {}) }); }} /></label>
+      <label><span class="lbl">${campo ? 'Salida' : 'Hora'}</span>${campo ? html`<${Fh} t="date" corto min=${nd.day || today()} aria-label="Salida" value=${nd.hasta} onInput=${e => setNd({ ...nd, hasta: e.target.value })} />`
+        : html`<${Fh} t="time" aria-label="Hora de la nueva fecha" value=${nd.time} onInput=${e => setNd({ ...nd, time: e.target.value })} />`}</label></div>
+      <button class="btn" type="submit">Proponer</button></form><//>`;
+}
+function ProponerFecha({ c, dates }) {
+  const [ver, setVer] = useState(false);
+  return html`<button class="btn ghost" onClick=${() => setVer(true)}>+ Proponer fecha</button>${ver && html`<${VentanaFecha} c=${c} dates=${dates} onClose=${() => setVer(false)} />`}`;
 }
 
 // Antes de soltar o cambiar el día elegido, los anotados quedan como votos de ese día, por si hay que volver.
@@ -972,7 +986,7 @@ function QueDia({ S, c, dates, boss, onJoin }) {
   const me = S.me.id, nick = id => S.mem.get(id)?.nick || '?', lista = ids => ids.map(nick).join(', ');
   const [ask, setAsk] = useState(null), [busy, setBusy] = useState(false);
   const otras = dates.filter(d => d.day !== c.day && d.day >= today());
-  if (!otras.length) return html`<${OtraFecha} c=${c} dates=${dates} label="¿Y otro día? Tantear quiénes pueden" />`;
+  if (!otras.length) return null; // se propone desde "Otra fecha"
   const ids = S.players, con = (d, a) => votosDe(S, d).filter(v => v.answer === a).map(v => v.member_id), sede = S.venues.find(v => v.id === c.venue_id);
   const contestaron = new Set(otras.flatMap(d => votosDe(S, d).map(v => v.member_id)));
   const faltan = S.members.filter(m => m.status === 'active' && !contestaron.has(m.id)).map(m => m.id);
@@ -1005,14 +1019,13 @@ function QueDia({ S, c, dates, boss, onJoin }) {
     ${dias.map(d => { if (d.este) return html`<div class="card vote este"><div class="vh"><b>${fmtDay(d.day)}${d.start_time && html` <span class="hr">${d.start_time} h</span>`}</b><span class="mute">${ids.length} anotados</span></div>
         ${!ids.includes(me) && html`<button class="btn ghost small" onClick=${onJoin}>Me sumo</button>`}</div>`;
       const van = con(d, 'si'), salen = ids.filter(id => !van.includes(id));
-      return html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}>${boss && van.length >= 5 && ask !== d.id && html`<button class="link" onClick=${() => setAsk(d.id)}>Pasar el cubo a este día</button>`}<//>
+      return html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}>${boss && van.length >= 5 && ask !== d.id && html`<button class="btn ghost small" onClick=${() => setAsk(d.id)}>Pasar el cubo a este día</button>`}<//>
         ${ask === d.id && van.length >= 5 && html`<div class="card pasar"><p>El cubo pasa al <b>${fmtDay(d.day)}</b> con los ${van.length} que pueden.</p>
           ${sede && html`<p>La sede sigue siendo <b>${sede.name}</b>.</p>`}
           ${salen.length > 0 && html`<p>De los anotados del ${fmtDay(c.day)} quedan afuera: <b>${salen.map(id => `${nick(id)} (${porque(d, id)})`).join(', ')}</b>.</p>`}
           <div class="row2"><button class="btn" disabled=${busy} onClick=${() => pasar(d)}>Sí, pasarlo</button><button class="btn ghost" onClick=${() => setAsk(null)}>No</button></div></div>`}`; })}
     ${faltan.length > 0 && html`<p class="hint">Faltan contestar: ${lista(faltan)}</p>`}
     <button class="btn ghost" onClick=${compartir}>Compartir la encuesta</button>
-    <${OtraFecha} c=${c} dates=${dates} label="Proponer otro día" />
   </section>`;
 }
 
@@ -1023,12 +1036,64 @@ const EstadoCubo = ({ c }) => html`<a class="crown estado" href="#ajustes/cubo" 
 // El mapa se abre buscando la dirección de la sede; sin dirección cargada no hay link.
 const Mapa = ({ v, children }) => v.address ? html`<a class="mapa" href=${'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(v.address)} target="_blank" rel="noopener" aria-label=${`${v.name}, ${v.address}: abrir el mapa`}>${children}</a>` : children;
 
-function AnotarOtro({ S, c }) {
-  const [other, setOther] = useState('');
-  const notIn = S.members.filter(m => m.status !== 'inactive' && !S.players.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick));
-  return html`<details class="more"><summary>Anotar a alguien que no tiene la app</summary>
-    <div class="row2"><${Desplegable} label="Jugador" value=${other} onChange=${setOther} options=${notIn.map(m => ({ v: m.id, l: m.nick, av: m }))} />
-    <button class="btn ghost" disabled=${!other} onClick=${run(async () => { await api.insert('signups', { cubo_id: c.id, member_id: other }); setOther(''); })}>Anotar</button></div></details>`;
+// ---------- organizar ----------
+// Todo lo de armar y manejar cubos, en un solo lugar: cada cosa es un botón y lo que pide datos se abre en una ventana.
+function Botonera({ items }) {
+  const l = items.filter(Boolean);
+  return html`<div class=${'seg2 org' + (l.length % 3 === 1 || l.length === 2 ? ' par' : '')} role="group" aria-label="Organizar">${l.map(x => html`<button key=${x.i} class=${x.vivo ? 'vivo' : ''} onClick=${x.f}>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${icons[x.i]} fill-rule="evenodd" /></svg><b>${x.l}</b>${x.s && html`<small>${x.s}</small>`}</button>`)}</div>`;
+}
+const botonCampo = S => {
+  const k = S.campo, f = () => { location.hash = 'cucampo'; }; if (!k) return { i: 'carpa', l: 'Cucampo', f };
+  const fechas = new Set(S.cubo_dates.filter(d => d.cubo_id === k.id).map(d => d.id)), vote = S.date_votes.some(v => v.member_id === S.me.id && fechas.has(v.date_id));
+  return { i: 'carpa', l: 'Cucampo', s: k.day ? fmtRango(k.day, k.hasta) : vote || !fechas.size ? 'Votando fecha' : 'Falta tu voto', vivo: true, f };
+};
+const botonPasados = S => (S.pasados.length > 0 || S.cancelled.length > 0) && { i: 'registro', l: 'Registro', s: S.owed.size > 0 && '$ pendiente', f: () => { location.hash = 'historial'; } };
+
+// Ventana chica sobre la pantalla. Se cierra con la ✕, tocando afuera, con Escape o con el "atrás" del celu.
+function Ventana({ titulo, onClose, children }) {
+  const caja = useRef(null), conLista = useRef(false);
+  useLayoutEffect(() => {
+    const antes = document.activeElement, tecla = e => { if (e.key === 'Escape' && !document.querySelector('.desp-l')) onClose(); }, atras = e => { if (!e.state?.ventana) onClose(); }; // con una lista abierta, el "atrás" cierra solo la lista
+    history.pushState({ ventana: 1 }, ''); addEventListener('popstate', atras); document.addEventListener('keydown', tecla); setTimeout(() => caja.current?.focus({ preventScroll: true }));
+    return () => { removeEventListener('popstate', atras); document.removeEventListener('keydown', tecla); deshacerPaso('ventana'); antes?.focus?.({ preventScroll: true }); };
+  }, []);
+  return html`<${Capa}><div class="tour vent" role="dialog" aria-modal="true" aria-label=${titulo} onPointerDown=${() => { conLista.current = !!document.querySelector('.desp-l'); }} onClick=${e => { if (e.target === e.currentTarget && !conLista.current) onClose(); }}>
+    <div class="tour-c card" ref=${caja} tabindex="-1"><div class="vent-h"><h3>${titulo}</h3><button class="cerrar" onClick=${onClose} aria-label="Cerrar">${CRUZ}</button></div>${children}</div></div><//>`;
+}
+
+// Anotar a uno o a varios de una: para los que no entran a la app.
+function VentanaSumar({ S, c, compartir, onClose }) {
+  const [van, setVan] = useState([]), faltan = S.members.filter(m => m.status !== 'inactive' && !S.players.includes(m.id)).sort((a, b) => a.nick.localeCompare(b.nick)), l = van.filter(id => faltan.some(m => m.id === id));
+  const anotar = run(async () => { await api.upsert('signups', l.map(member_id => ({ cubo_id: c.id, member_id })), 'cubo_id,member_id'); play('coin'); toast(`${L.enLista(l.map(id => S.mem.get(id).nick))} ${l.length > 1 ? 'quedaron anotados' : 'quedó anotado'}`); onClose(); });
+  return html`<${Ventana} titulo="Sumar gente" onClose=${onClose}>
+    <div class="chips">${faltan.map(m => html`<button key=${m.id} aria-pressed=${van.includes(m.id)} onClick=${() => { setVan(van.includes(m.id) ? van.filter(x => x !== m.id) : [...van, m.id]); play('tick'); }}>${m.nick}</button>`)}</div>
+    <button class="btn" disabled=${!l.length} onClick=${anotar}>${l.length > 1 ? `Anotar a ${l.length}` : 'Anotar'}</button>
+    ${compartir && html`<button class="btn ghost" onClick=${compartir}>Mandarles el link</button>`}<//>`;
+}
+
+// El nombre de fantasía de este cubo y, el día del cubo, también bajarse (lejos del READY).
+function VentanaNombre({ S, c, bajar, onClose }) {
+  const mio = S.alias.get(S.me.id) || '', [fan, setFan] = useState(mio), f = fan.trim();
+  const usar = run(async e => { e.preventDefault(); const sim = f && L.nickClash(f, S.members.map(m => m.nick), S.me.nick); if (sim) throw new Error(`"${f}" es el apodo de ${sim}: inventá otro nombre.`);
+    await api.update('signups', { cubo_id: c.id, member_id: S.me.id }, { alias: f || null }); toast(f ? 'Hoy jugás como ' + f : 'Volviste a tu apodo'); play('up'); onClose(); });
+  return html`<${Ventana} titulo=${bajar ? 'Mi lugar' : 'Mi nombre'} onClose=${onClose}>
+    <form class="form" onSubmit=${usar}><label class="lbl" for="fan">Nombre de fantasía, solo para este cubo</label><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />
+      <button class="btn" type="submit" disabled=${mio === f}>${mio && !f ? 'Volver a mi apodo' : 'Usar'}</button></form>
+    ${bajar && html`<${Confirm2} label="Bajarme del cubo" onYes=${() => { onClose(); bajar(); }} />`}<//>`;
+}
+
+function Organizar({ S, c, dates, hoy, bajar, compartir }) {
+  const [ver, setVer] = useState(''), cerrar = () => setVer(''), inList = S.players.includes(S.me.id), delCampo = !!c.cucampo_id;
+  return html`<${Botonera} items=${[
+      c.day && !delCampo && c.status !== 'playing' && { i: 'fecha', l: 'Otra fecha', f: () => setVer('fecha') },
+      { i: 'sumar', l: 'Sumar gente', f: () => setVer('sumar') },
+      inList && { i: 'nombre', l: hoy ? 'Mi lugar' : 'Mi nombre', f: () => setVer('nombre') },
+      { i: 'gear', l: 'Ajustes', f: () => { location.hash = 'ajustes/cubo'; } },
+      !delCampo && botonCampo(S), botonPasados(S)]} />
+    ${ver === 'fecha' && html`<${VentanaFecha} c=${c} dates=${dates} onClose=${cerrar} />`}
+    ${ver === 'sumar' && html`<${VentanaSumar} S=${S} c=${c} compartir=${hoy && inList && compartir} onClose=${cerrar} />`}
+    ${ver === 'nombre' && inList && html`<${VentanaNombre} S=${S} c=${c} bajar=${hoy && bajar} onClose=${cerrar} />`}`;
 }
 
 function CuboView({ S, c }) {
@@ -1040,12 +1105,9 @@ function CuboView({ S, c }) {
   const lastNew = useRef(tot);
   const [banner, setBanner] = useState('');
   useEffect(() => { if (tot > lastNew.current) { const n = S.name(ids[tot - 1]); setBanner(tot === 8 ? `¡${n} se suma! ${txt('lleno')}` : `¡${n} se suma!`); play(tot === 8 ? 'full' : 'coin'); } lastNew.current = tot; }, [tot]);
-  const [fan, setFan] = useState(S.alias.get(me) || '');
-  const checkFan = () => { const f = fan.trim(); if (!f) return; const sim = L.nickClash(f, S.members.map(m => m.nick), S.me.nick); if (sim) throw new Error(`"${f}" es el apodo de ${sim}: inventá otro nombre.`); };
   const toggle = run(async () => { if (inList) return void await api.remove('signups', { cubo_id: c.id, member_id: me });
-    checkFan(); await api.insert('signups', { cubo_id: c.id, alias: fan.trim() || null });
+    await api.insert('signups', { cubo_id: c.id });
     if (c.status === 'playing') location.hash = 'torneo'; }); // llegó tarde: en Partida elige si entra ya o espera el próximo draft
-  const saveFan = run(async () => { checkFan(); await api.update('signups', { cubo_id: c.id, member_id: me }, { alias: fan.trim() || null }); toast(fan.trim() ? 'Hoy jugás como ' + fan.trim() : 'Volviste a tu apodo'); play('up'); });
   const setCubo = run(async patch => { await api.update('cubos', { id: c.id }, patch); });
   // Con fecha, sede y 5 anotados se confirma solo: avisa al grupo y habilita el READY. No cierra la inscripción.
   const sale = c.status === 'open' && !c.is_test && c.day >= today() && !!c.venue_id && tot >= 5;
@@ -1071,15 +1133,11 @@ function CuboView({ S, c }) {
   const pastDay = c.day && c.day < today();
   const day = c.status !== 'open';
 
-  const fanBox = html`<div class="fan"><label class="lbl" for="fan">Fantasy / vanity name para este cubo (opcional)</label>
-    <div class="row2"><input id="fan" maxlength="24" placeholder="ej: voysinbilletera" value=${fan} onInput=${e => setFan(e.target.value)} />${inList && html`<button class="btn ghost small" disabled=${(S.alias.get(me) || '') === fan.trim()} onClick=${saveFan}>Usar</button>`}</div></div>`;
-  const timeEdit = html`<label class="tinline"><span class="lbl">Arranca</span><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /></label>`;
 
-  // Anotarse está siempre a la vista. A quien ya está, el día del cubo se le pliega para dejar lugar a lo del día.
+  // Anotarse o bajarse está a la vista. Al que ya está, el día del cubo le queda en "Mi lugar", lejos del READY.
   const hoy = c.status === 'playing' || (day && c.day === today());
-  const anotarse = html`${fanBox}
-      <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : day ? 'Me sumo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
-      <${AnotarOtro} S=${S} c=${c} />`;
+  const anotarse = html`${!(hoy && inList) && html`<div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : day ? 'Me sumo' : 'Insert coin'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>`}
+      <${Organizar} S=${S} c=${c} dates=${dates} hoy=${hoy} bajar=${toggle} compartir=${share} />`;
   const delCampo = !!c.cucampo_id, otrosDias = !delCampo && c.day && c.status !== 'playing' && html`<${QueDia} S=${S} c=${c} dates=${dates} boss=${boss} onJoin=${toggle} />`;
 
   // ---- Confirmado o en juego: arriba lo del día.
@@ -1087,7 +1145,7 @@ function CuboView({ S, c }) {
   if (day) return html`<${Bar} title=${nombreCubo(S, c)} sub=${venue ? html`${cuando && html`<span class="cuando">${cuando + ' · '}</span>`}<${Mapa} v=${venue}><span>${venue.name}</span><//>` : cuando} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body"><${PendNote} S=${S} /><${Instalar} home /><${CumpleCerca} S=${S} />
       <${Mesa8} S=${S} c=${c} dia onJoin=${toggle} />
-      ${hoy && inList ? html`<details class="more"><summary>Bajarme, cambiar mi nombre o anotar a otro</summary><div class="form">${anotarse}</div></details>` : anotarse}
+      ${anotarse}
       ${!hoy && otrosDias}
       <${Fotos} S=${S} c=${c} />
       ${delCampo ? html`<a class="btn ghost aslink" href="#cucampo">⛺ Días, compras y gastos del cucampo</a>` : html`<${Asado} S=${S} c=${c} />
@@ -1106,9 +1164,9 @@ function CuboView({ S, c }) {
 
       <h3 class="sec">Fecha y hora</h3>
       ${pastDay && html`<p class="warn">La fecha elegida (${fmtDay(c.day)}) ya pasó. Tocá Cambiar para votar otra, o cancelá el cubo en <a href="#ajustes/cubo">Ajustes</a>.</p>`}
-      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b>${timeEdit}<button class="link" onClick=${soltarDia}>Cambiar</button></div>${otrosDias}`
-        : html`${[...dates].sort((a, b) => votan(b) - votan(a)).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="link" onClick=${() => elegirDia(d)}>Elegir esta fecha</button><//>`)}
-          <${OtraFecha} c=${c} dates=${dates} label="Proponer otra fecha" abierto=${dates.length === 0} />`}
+      ${c.day ? html`<div class="card dchosen"><b>${fmtDay(c.day)}</b><${Fh} t="time" aria-label="Hora de inicio" value=${c.start_time || ''} onChange=${e => setCubo({ start_time: e.target.value || null })} /><button class="btn ghost small" onClick=${soltarDia}>Cambiar</button></div>${otrosDias}`
+        : html`${[...dates].sort((a, b) => votan(b) - votan(a)).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="btn ghost small" onClick=${() => elegirDia(d)}>Elegir esta fecha</button><//>`)}
+          <${ProponerFecha} c=${c} dates=${dates} />`}
 
       <h3 class="sec">Sede</h3>
       <${Venues} S=${S} c=${c} cv=${cv} venue=${venue} setCubo=${setCubo} boss=${boss} />
@@ -1127,15 +1185,8 @@ function CuboView({ S, c }) {
 // la sede, las compras y los gastos. El cubo de cada día se abre solo (campoAlDia) y es un cubo como cualquiera.
 const conCubo = (S, c) => { const signups = S.anotadosDe(c.id); return { ...S, cubo: c, signups, players: signups.map(s => s.member_id), alias: new Map(), name: id => S.mem.get(id)?.nick }; };
 const CampoTab = ({ S }) => S.campo ? html`<${CampoView} S=${S} c=${S.campo} />` : html`<${NewCubo} S=${S} campo onDone=${cancelo => { if (cancelo) location.hash = 'cubo'; }} />`; // al proponerlo, esta misma pantalla pasa a mostrarlo
-// Como es una vez cada tanto, no va en la portada: se propone y se sigue desde el Registro (y desde el aviso o el link compartido).
-function CampoRegistro({ S }) {
-  const c = S.campo; if (!c) return html`<a class="btn ghost aslink" href="#cucampo">⛺ Proponer un cucampo</a>`;
-  const n = S.anotadosDe(c.id).length, sede = S.venues.find(v => v.id === c.venue_id);
-  return html`<a class="hrow" href="#cucampo"><span class="tienda" aria-hidden="true">⛺</span><span class="hx"><b>${nombreCubo(S, c)}</b><small>${[!c.day && 'Votando la fecha', `${n} ${n === 1 ? 'anotado' : 'anotados'}`, sede?.name].filter(Boolean).join(' · ')}</small></span></a>`;
-}
-
 function CampoView({ S: todo, c }) {
-  const S = conCubo(todo, c), me = S.me.id, ids = S.players, inList = ids.includes(me), boss = bossOf(S, c), venue = S.venues.find(v => v.id === c.venue_id);
+  const [sumar, setSumar] = useState(false), S = conCubo(todo, c), me = S.me.id, ids = S.players, inList = ids.includes(me), boss = bossOf(S, c), venue = S.venues.find(v => v.id === c.venue_id);
   const dates = S.cubo_dates.filter(d => d.cubo_id === c.id).sort((a, b) => a.day.localeCompare(b.day)), si = d => votosDe(S, d).filter(v => v.answer === 'si').map(v => v.member_id);
   const dias = L.diasCampo(c), va = id => L.diasQueVa(S.signups.find(s => s.member_id === id), c), van = d => ids.filter(id => va(id).includes(d)), paso = !!c.hasta && c.hasta < today();
   const cubos = S.cubos.filter(x => x.cucampo_id === c.id && x.status !== 'cancelled'), cerrados = cubos.filter(x => x.status === 'closed' && x.winner_id), arranco = cubos.length > 0;
@@ -1167,12 +1218,13 @@ function CampoView({ S: todo, c }) {
   const gente = html`${paso ? html`<div class="dplayers">${ids.map(i => html`<span class=${i === me ? 'me' : ''}><${Av} m=${S.mem.get(i)} /><b>${S.name(i)}</b>${pie(i) && html`<small class="sld">${pie(i)}</small>`}</span>`)}</div>`
         : html`<${Mesa8} S=${S} c=${c} onJoin=${toggle} pie=${pie} />
           <div class="row2"><button class="btn" onClick=${toggle}>${inList ? 'Me bajo' : 'Me sumo'}</button><button class="btn ghost" onClick=${share}>Compartir</button></div>
-          <${AnotarOtro} S=${S} c=${c} />`}`;
+          <${Botonera} items=${[c.day && !arranco && { i: 'fecha', l: 'Cambiar la fecha', f: soltar }, { i: 'sumar', l: 'Sumar gente', f: () => setSumar(true) }]} />
+          ${sumar && html`<${VentanaSumar} S=${S} c=${c} onClose=${() => setSumar(false)} />`}`}`;
   const fecha = html`<h3 class="sec">${c.day ? 'Días' : 'Fecha'}</h3>
-      ${c.day ? html`<ul class="dlines dias">${dias.map(filaDia)}</ul>${!arranco && !paso && html`<button class="link" onClick=${soltar}>Cambiar la fecha</button>`}`
-        : html`${[...dates].sort((a, b) => si(b).length - si(a).length).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="link" onClick=${() => elegir(d)}>Elegir esta fecha</button><//>`)}
-          <${OtraFecha} c=${c} dates=${dates} label="Proponer otra fecha" abierto=${dates.length === 0} />`}`;
-  return html`<${Bar} title="Cucampo" sub=${html`<span class="cuando">${c.day ? fmtRango(c.day, c.hasta) : 'Votando la fecha'}${venue ? ' · ' : ''}</span>${venue && html`<${Mapa} v=${venue}><span>${venue.name}</span><//>`}`} chip=${html`<a class="crown" href=${todo.cubo?.cucampo_id === c.id ? '#cubo' : '#historial'}>◀ Volver</a>`} />
+      ${c.day ? html`<ul class="dlines dias">${dias.map(filaDia)}</ul>`
+        : html`${[...dates].sort((a, b) => si(b).length - si(a).length).map(d => html`<${Fecha} key=${d.id} S=${S} d=${d} boss=${boss}><button class="btn ghost small" onClick=${() => elegir(d)}>Elegir esta fecha</button><//>`)}
+          <${ProponerFecha} c=${c} dates=${dates} />`}`;
+  return html`<${Bar} title="Cucampo" sub=${html`<span class="cuando">${c.day ? fmtRango(c.day, c.hasta) : 'Votando la fecha'}${venue ? ' · ' : ''}</span>${venue && html`<${Mapa} v=${venue}><span>${venue.name}</span><//>`}`} chip=${html`<a class="crown" href="#cubo">◀ Volver</a>`} />
     <div class="body">
       ${campeon && html`<div class="hero champ"><${Av} m=${campeon} cls="av56" /><div><p class="lbl">Campeón del cucampo</p><p class="t">🏆 ${campeon.nick}</p></div>${c.winner_id && html`<button class="link" onClick=${() => setCubo({ winner_id: null })}>Cambiar</button>`}</div>`}
       ${fin && !campeon && html`<div class="card form"><p class="lbl">¿Jugaron una final entre los ganadores? Ganó…</p><div class="chips">${ganaron.map(id => html`<button onClick=${() => { setCubo({ winner_id: id }); play('full'); }}>${S.name(id)}</button>`)}</div></div>`}
@@ -1336,17 +1388,13 @@ const feliz = S => cumplenHoy(S).includes(S.me.id) ? 'Feliz cumple ' + S.me.nick
 function Pasados({ S }) {
   const me = S.me.id;
   let mine = 0; for (const r of S.owed.values()) mine += r.balance.get(me) || 0;
-  const pend = S.owed.size;
-  if (!S.pasados.length && !S.cancelled.length && !S.campo) return null;
+  const yo = Math.abs(mine) > 4; if (!yo && !S.oldDebts.length) return null;
   return html`<section class="dsec">
     <h3 class="sec">Cubos pasados</h3>
-    ${Math.abs(mine) > 4 && html`<a class=${'mybal aslink ' + (mine > 0 ? 'pos' : 'neg')} href="#historial">${mine > 0 ? `De cubos pasados te deben ${money(mine)}` : `De cubos pasados debés ${money(-mine)}`}</a>`}
+    ${yo && html`<a class=${'mybal aslink ' + (mine > 0 ? 'pos' : 'neg')} href="#historial">${mine > 0 ? `De cubos pasados te deben ${money(mine)}` : `De cubos pasados debés ${money(-mine)}`}</a>`}
     <${OldDebts} S=${S} />
-    <a class="btn ghost aslink" href="#historial">Registro de cubos${S.closed.length ? ' (' + S.closed.length + ')' : ''}${pend ? ` · ${pend} con gastos pendientes` : ''}${S.campo ? ' · ⛺ Cucampo' : ''}</a>
   </section>`;
 }
-
-// Deudas que quedaron de cubos anteriores: no se pierden ni se mezclan con el cubo nuevo; se saldan acá.
 function OldDebts({ S }) {
   const me = S.me.id, list = S.oldDebts;
   const [q, setQ] = useState(null);
@@ -1399,7 +1447,6 @@ function HistTab({ S, arg }) {
   }
   return html`<${Bar} title="Registro de cubos" sub=${S.closed.length === 1 ? "1 cubo jugado en la app" : S.closed.length + " cubos jugados en la app"} chip=${html`<a class="crown" href="#cubo">◀ Volver</a>`} />
     <div class="body">
-      <${CampoRegistro} S=${S} />
       ${S.closed.length === 0 && html`<p class="hint">Todavía no se cerró ningún cubo en la app. El historial anterior está en la Copa.</p>`}
       <div class="hlist">${S.cancelled.map(c => { const o = S.owed.get(c.id);
         return html`<a class="hrow cx" href=${'#historial/' + c.id}><span class="hx"><b>${c.cucampo && '⛺ '}${c.day ? fmtRango(c.day, c.hasta) : 'Sin fecha'} · cancelado</b><small>Propuesto el ${fmtDay((c.created_at || '').slice(0, 10))}</small></span>${o ? html`<span class="hpend">$ pendiente</span>` : html`<span class="mute">↺</span>`}</a>`; })}
@@ -1422,7 +1469,7 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
   const [name, setName] = useState('');
   const [owner, setOwner] = useState('');
   const me = S.me.id;
-  if (venue) return html`<div class="card"><b>${venue.name}</b>${venue.address && html`<span class="mute"> · ${venue.address}</span>`} <button class="link" onClick=${() => setCubo({ venue_id: null })}>Cambiar</button></div>`;
+  if (venue) return html`<div class="card dchosen"><span class="cual"><b>${venue.name}</b>${venue.address && html`<small class="mute">${venue.address}</small>`}</span><button class="btn ghost small" onClick=${() => setCubo({ venue_id: null })}>Cambiar</button></div>`;
   const propose = run(async vid => { await api.upsert('cubo_venues', { cubo_id: c.id, venue_id: vid, state: S.venues.find(v => v.id === vid)?.owner_id === me ? 'available' : 'proposed' }); setAdd(false); });
   const [rmV, setRmV] = useState(null);
   const delV = run(async v => { await api.remove('cubo_venues', { cubo_id: c.id, venue_id: v.id }); setRmV(null); toast(`Se quitó ${v.name}`); });
@@ -1435,17 +1482,16 @@ function Venues({ S, c, cv, venue, setCubo, boss }) {
     ${cv.map(x => { const v = S.venues.find(v => v.id === x.venue_id); if (!v) return null; const own = S.mem.get(v.owner_id); const mine = v.owner_id === me || !own?.user_id || S.adminId === me;
       return html`<div class="card vote"><div class="vh"><b>${v.name}</b>${!mine && html`<span class=${'mute st-' + x.state}>${st[x.state]}</span>`}</div>
         ${mine && html`<div class="seg3">${[['available', 'Disponible'], ['unavailable', 'No disponible']].map(([k, l]) => html`<button aria-pressed=${x.state === k} onClick=${run(() => api.update('cubo_venues', { cubo_id: c.id, venue_id: v.id }, { state: k }))}>${l}</button>`)}</div>`}
-        <div class="vfoot">${x.state === 'available' && html`<button class="link" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}
+        <div class="vfoot">${x.state === 'available' && html`<button class="btn ghost small" onClick=${() => { setCubo({ venue_id: v.id }); play('ding'); }}>Elegir esta sede</button>`}
           ${(boss || x.proposed_by === me || mine) && (rmV === v.id
             ? html`<span class="rmq">¿Quitarla? <button class="link" onClick=${() => delV(v)}>Sí</button> <button class="link" onClick=${() => setRmV(null)}>No</button></span>`
             : html`<button class="link rm" aria-label=${'Quitar la sede ' + v.name} onClick=${() => setRmV(v.id)}>Quitar</button>`)}</div></div>`; })}
-    ${add ? html`<div class="card form">
-        <p class="lbl">Sedes guardadas</p>
-        <div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>
-        <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Nueva sede</label><input id="vn" placeholder="Casa de…" maxlength="60" value=${name} onInput=${e => setName(e.target.value)} />
+    <button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>
+    ${add && html`<${Ventana} titulo="Proponer sede" onClose=${() => setAdd(false)}>
+        ${S.venues.some(v => !cv.some(x => x.venue_id === v.id)) && html`<div class="chips">${S.venues.filter(v => !cv.some(x => x.venue_id === v.id)).map(v => html`<button onClick=${() => propose(v.id)}>${v.name}</button>`)}</div>`}
+        <form class="form" onSubmit=${newVenue}><label class="lbl" for="vn">Una nueva</label><input id="vn" placeholder="Casa de…" maxlength="60" value=${name} onInput=${e => setName(e.target.value)} />
           <${Desplegable} label="Dueño" placeholder="Dueño (opcional)" value=${owner} onChange=${o => { const prev = S.mem.get(owner)?.nick; if (o && (!name.trim() || name === 'Casa de ' + prev)) setName('Casa de ' + S.mem.get(o).nick); setOwner(o); }} options=${[{ v: '', l: 'Sin dueño' }, ...S.members.filter(m => m.status !== 'inactive').map(m => ({ v: m.id, l: m.nick, av: m }))]} />
-          <button class="btn" type="submit">Proponer</button></form></div>`
-      : html`<button class="btn ghost" onClick=${() => setAdd(true)}>+ Proponer sede</button>`}`;
+          <button class="btn" type="submit">Proponer</button></form><//>`}`;
 }
 
 // ---------- TORNEO ----------

@@ -171,6 +171,18 @@
       for (const t of ['matches', 'drafts', 'signups', 'cubo_dates', 'cubo_venues', 'shop_items', 'expenses', 'settlements', 'cubo_photos', 'mazos']) db.t[t] = (db.t[t] || []).filter(r => r.cubo_id !== c.id);
       db.t.cubos = db.t.cubos.filter(x => x !== c); save(); emit('cubos', 'DELETE', {}, c); return res(null);
     }
+    // El cubo del día de un cucampo: misma regla que cucampo_al_dia() en la base.
+    if (fn === 'cucampo_al_dia') {
+      const f = new Date(), hoy = `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`, activo = c => ['open', 'confirmed', 'playing'].includes(c.status);
+      const k = db.t.cubos.find(c => c.id === a.p_cucampo && c.cucampo); if (!k) return res(null);
+      for (const c of db.t.cubos) if (c.cucampo_id && activo(c) && c.status !== 'playing' && c.day < hoy) { const old = { ...c }; c.status = 'cancelled'; emit('cubos', 'UPDATE', { ...c }, old); }
+      let d = null; if (k.status === 'cucampo' && k.day <= hoy && !db.t.cubos.some(c => c.cucampo_id && activo(c)))
+        for (let x = hoy; x <= k.hasta && !d; x = new Date(Date.parse(x) + 864e5).toISOString().slice(0, 10)) if (!db.t.cubos.some(c => c.cucampo_id === k.id && c.day === x)) d = x;
+      if (!d) { save(); return res(null); }
+      const n = defaults('cubos', { status: 'confirmed', cucampo_id: k.id, day: d, venue_id: k.venue_id, collection: k.collection, format: k.format, created_by: k.created_by }); db.t.cubos.push(n); emit('cubos', 'INSERT', n, {});
+      for (const s of db.t.signups.filter(s => s.cubo_id === k.id && (!s.dias || s.dias.includes(d) || !s.dias.some(x => x >= k.day && x <= k.hasta)))) { const r = { cubo_id: n.id, member_id: s.member_id, created_at: s.created_at }; db.t.signups.push(r); emit('signups', 'INSERT', r, {}); }
+      save(); return res(n.id);
+    }
     if (fn === 'next_round') {
       const d = db.t.drafts.find(x => x.id === a.p_draft); if (!d) return err('No existe ese draft');
       if (d.status !== 'playing' || d.current_round !== a.p_expected) return res(false);

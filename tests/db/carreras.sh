@@ -36,4 +36,10 @@ r=$(q "begin; $como; select 'firma=' || p1_ok from sign_match('$M'); commit" | g
 
 # Deshacer el arranque borra los READY.
 q "begin; $como; select reset_cubo('$(U 9)'); commit" >/dev/null; dice "deshacer el arranque borra los READY" "$(q 'select count(*) from signups where ready_at is not null')" 0
+
+# Cucampo: dos celus abren el cubo del día a la vez.
+q "begin; set local session_replication_role = replica; delete from signups; delete from cubos; insert into cubos (id, cucampo, status, day, hasta, created_by) select '$(U 7)', true, 'cucampo', d, d + 1, '$(U 1)' from (select (now() at time zone 'America/Argentina/Buenos_Aires')::date as d) x; insert into signups (cubo_id, member_id) values ('$(U 7)', '$(U 1)'), ('$(U 7)', '$(U 2)'); commit"
+abre() { q "begin; $como; select 'abrio=' || (cucampo_al_dia('$(U 7)') is not null); select pg_sleep(1); commit" | grep abrio=; }
+r=$( (abre & sleep .3; abre; wait) | sort | tr '\n' ' '); dice "el cubo del día se abre una sola vez" "$r" "abrio=false abrio=true "
+dice "con los anotados del cucampo" "$(q "select count(*) || ' ' || count(distinct cubo_id) from signups where cubo_id <> '$(U 7)'")" "2 1"
 exit $mal

@@ -1357,6 +1357,10 @@ button.pl:disabled{cursor:default}
 /* Cumpleaños y cucumple */
 .pltorta{position:absolute;z-index:3;right:4px;bottom:5px;font:22px/1 sans-serif;filter:drop-shadow(0 1px 1px #000);pointer-events:none}
 .hero.cumple>div:last-child{min-width:0;flex:1}.hero.cumple .btn{margin-top:8px}
+.tienda{font-size:24px;line-height:1;width:28px;text-align:center;flex:none}
+.dtrow.campo{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+.dias li{align-items:center;min-height:48px}.dias li>span{flex:1}
+.dias .seg3{display:block}.dias .seg3 button{width:96px}
 .cu-av{display:flex;flex:none}.cu-av .av+.av{margin-left:-22px}
 .wavs{display:flex;justify-content:center;flex:none}.wavs.varios{zoom:.62;gap:18px}
 .cufecha{grid-template-columns:1fr 1.6fr}

@@ -221,3 +221,15 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   assert.equal(L.settle([{ payer_id: 'b', amount: 600, split: ['a', 'b'] }], [], p, 10).balance.get('a'), -300);
   console.log('cumpleaños ok');
 }
+
+// Cucampo: los días, quién va cuál y cuándo hay que abrir el cubo del día
+{
+  const { diasCampo, diasQueVa, campoAlDia, masDias } = await import('../js/logic.js');
+  const k = { id: 'k', cucampo: true, status: 'cucampo', day: '2027-01-30', hasta: '2027-02-01' };
+  assert.deepEqual(diasCampo(k), ['2027-01-30', '2027-01-31', '2027-02-01']); assert.deepEqual(diasCampo({ day: null }), []); assert.equal(masDias('2027-12-31', 1), '2028-01-01');
+  assert.deepEqual(diasQueVa({ dias: null }, k), diasCampo(k)); assert.deepEqual(diasQueVa({ dias: ['2027-01-31'] }, k), ['2027-01-31']); assert.deepEqual(diasQueVa({ dias: ['2027-01-23'] }, k), diasCampo(k), 'cambió la fecha: todos');
+  const h = (day, status) => ({ id: day, cucampo_id: 'k', day, status }), otro = { id: 'o', status: 'open', day: '2027-02-06' }, pide = (hoy, ...c) => campoAlDia([otro, k, ...c], hoy);
+  assert.equal(pide('2027-01-29'), null, 'antes no'); assert.equal(pide('2027-01-30'), 'k'); assert.equal(pide('2027-01-30', h('2027-01-30', 'confirmed')), null);
+  assert.equal(pide('2027-01-30', h('2027-01-30', 'closed')), 'k', 'cerró el primero: se abre el segundo'); assert.equal(pide('2027-01-31', h('2027-01-30', 'confirmed')), 'k', 'el que no se jugó'); assert.equal(pide('2027-01-31', h('2027-01-30', 'playing')), null, 'sigue en juego pasada la medianoche');
+  assert.equal(pide('2027-02-02', h('2027-02-01', 'confirmed')), 'k', 'terminó y quedó uno abierto'); assert.equal(pide('2027-02-02', h('2027-02-01', 'closed')), null); assert.equal(pide('2027-02-01', h('2027-02-01', 'closed')), null); assert.equal(campoAlDia([{ ...k, status: 'cancelled' }], '2027-01-30'), null);
+}

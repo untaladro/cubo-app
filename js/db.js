@@ -120,6 +120,7 @@ export const api = {
     if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
     if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');
+    if (fn === 'cucampo_al_dia') { await refetch('cubos', args.p_cucampo, 'cucampo_id'); if (data) await refetch('signups', data, 'cubo_id'); }
     return data;
   },
   fresco: async (t, id) => (mine(t, 'UPDATE', await q(sb.from(t).select('*').match({ id }))) || [])[0],

@@ -469,3 +469,16 @@ export const paraFestejar = (cumples, cubos, dias, cerca = 10) => cumples.filter
 // El primer sábado desde ese día: festejar antes trae mala suerte.
 export const sabadoDesde = dia => aDia(aMs(dia) + (6 - new Date(aMs(dia)).getUTCDay()) * 864e5);
 export const enLista = l => l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' y ' + l[l.length - 1];
+
+// ---------- Cucampo: un campamento de varios días (fila de "cubos" con day = llegada y hasta = salida), con un cubo por día ----------
+export const masDias = (dia, n) => aDia(aMs(dia) + n * 864e5);
+export const diasCampo = c => c.day && c.hasta ? Array.from({ length: diasEntre(c.day, c.hasta) + 1 }, (_, i) => masDias(c.day, i)) : [];
+// Qué días va un anotado: los que marcó. Sin marcar (o si cambió la fecha y no le quedó ninguno), todos.
+export const diasQueVa = (s, c) => { const t = diasCampo(c), m = t.filter(d => (s?.dias || []).includes(d)); return m.length ? m : t; };
+// El cucampo al que le falta abrir el cubo del día, o que tiene uno viejo sin jugar. Mismo criterio que cucampo_al_dia() en la base.
+export function campoAlDia(cubos, hoy) {
+  const delDia = cubos.find(c => c.cucampo_id && ['open', 'confirmed', 'playing'].includes(c.status));
+  if (delDia) return delDia.status !== 'playing' && delDia.day < hoy ? delDia.cucampo_id : null;
+  const c = cubos.find(c => c.status === 'cucampo' && c.day && c.day <= hoy && c.hasta >= hoy);
+  return c && diasCampo(c).some(d => d >= hoy && !cubos.some(x => x.cucampo_id === c.id && x.day === d)) ? c.id : null;
+}

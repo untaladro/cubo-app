@@ -2023,7 +2023,7 @@ function Mesa({ S, id }) {
       <div class="ddqsel"><button class="btn ghost" aria-label="Menos" disabled=${q <= 1} onClick=${() => setSel([q - 1, v])}>−</button><b>${q}</b><button class="btn ghost" aria-label="Más" disabled=${q >= tot} onClick=${() => setSel([q + 1, v])}>+</button></div>
       <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${DD.CARAS[x][1]} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>
       <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: hay ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
-      ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>¡DESCONFÍO!</button>`}
+      ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>${txt('desconfio')}</button>`}
     </div>`}
     ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes"><${Revelacion} S=${S} u=${u} orden=${d.jugadores} anim /><button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}
     ${!revela && u && !u.abandono && html`<details class="card ddult"><summary>Ronda anterior</summary>${reveal}</details>`}
@@ -2299,9 +2299,9 @@ function Live({ S, m, c }) {
       <div class="lrow"><button class="lb" onClick=${() => add('l' + s, -1)} aria-label=${'Restar vida a ' + S.name(p?.id)}>−</button><span class="n" key=${'n' + life}>${life}${!!del['l' + s]?.d && html`<em class=${'delta ' + (del['l' + s].d > 0 ? 'up' : 'dn')} key=${del['l' + s].t}>${del['l' + s].d > 0 ? '+' : ''}${del['l' + s].d}</em>`}</span><button class="lb" onClick=${() => add('l' + s, 1)} aria-label=${'Sumar vida a ' + S.name(p?.id)}>+</button></div>
       <p class="vidas" aria-label="Historial de vidas">${rec.length > 1 && html`${rec.length > 9 ? '… ' : ''}${rec.slice(-9, -1).map(x => x + ' → ')}<b>${life}</b>`}</p>
       <div class="poi"><button class="pb" onClick=${() => pz > 0 && add('p' + s, -1)} aria-label=${'Restar veneno a ' + S.name(p?.id)}>−</button>
-        <div class="pz"><span class="pl">☠ Veneno ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
+        <div class="pz"><span class="pl">${txt('veneno') === 'Veneno' ? '☠' : '💉'} ${txt('veneno')} ${pz}/10</span><span class="pips">${Array.from({ length: 10 }, (_, i) => html`<i class=${i < pz ? 'on' : ''}></i>`)}</span></div>
         <button class="pb" onClick=${() => pz < 10 && add('p' + s, 1)} aria-label=${'Sumar veneno a ' + S.name(p?.id)}>+</button></div>
-      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : txt('ko')}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? ' · ☠ 10 venenos' : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
+      ${dead && html`<div class="kobox"><p class="kot">${to ? '¡TIEMPO!' : txt('ko')}</p><p class="kogg">${['GG', 'GG no re', 'GG WP', 'GG, otra'][(games[0] + games[1] + (s === 'a' ? 0 : 1)) % 4]}${pz >= 10 ? (txt('veneno') === 'Veneno' ? ' · ☠ 10 venenos' : ' · 💉 10 ' + txt('veneno').toLowerCase()) : ''}</p><button class="btn small" onClick=${() => giveGame(s === 'a' ? 'b' : 'a')}>Game para ${S.name(s === 'a' ? m.p2 : m.p1)}</button></div>`}
     </div>`;
   };
   const evTxt = ev && Date.now() - evSeen < 12000 && evSeen ? Object.entries(ev.ch || {}).filter(([, d]) => d).map(([k, d]) =>

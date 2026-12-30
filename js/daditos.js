@@ -13,7 +13,9 @@
 // anotados, los sellos y los dados mostrados se combinan por jugador y ronda. Todos aplican las mismas reglas, así
 // que lo que se deduce (quién perdió, quién arranca, a quién se le pasó el tiempo) da igual en todos.
 
-export const TURNO_MS = 45e3, MOSTRAR_MS = 15e3, VIDA_MS = 6 * 36e5;
+export const TURNO_MS = 45e3, MOSTRAR_MS = 15e3, VIDA_MS = 6 * 36e5, ESPERA_MS = 36e5;
+// Cuándo se armó: la hora viaja en el id de la mesa.
+export const armada = id => parseInt(id.slice(3, 11), 36);
 export const CARAS = [null, ['as', 'ases'], ['dos', 'dos'], ['tres', 'treses'], ['cuatro', 'cuatros'], ['cinco', 'cincos'], ['seis', 'seis']];
 export const canto = (q, v) => `${q} ${CARAS[v][q === 1 ? 0 : 1]}`;
 export const valida = (pq, pv, q, v, total) => Number.isInteger(q) && v >= 1 && v <= 6 && q >= 1 && q <= total
@@ -90,13 +92,16 @@ const mejor = (a, b) => !a || (b && (b.v > a.v || (b.v === a.v && (b.t > a.t || 
 // Un "motor" por jugador. send(evento, datos) manda al canal; guardar(obj) / leer() persisten en el celu.
 export function motor(me, { send, guardar = () => {}, leer = () => null, onInvite = () => {}, tirar = tirarDados } = {}) {
   const st = leer() || { mesas: {}, mios: {} };
-  const okRev = new Map(), mirando = new Set(), subs = new Set();
+  // vivas: mesas con alguien sentado que tiene la app abierta (contestó desde la última vez que se preguntó).
+  const okRev = new Map(), mirando = new Set(), subs = new Set(), vivas = new Set();
   const save = () => { const lim = Date.now() - VIDA_MS;
     for (const id in st.mesas) if ((st.mesas[id].base?.t || 0) < lim) delete st.mesas[id];
     for (const k in st.mios) if (!st.mesas[k.split('|')[0]]) delete st.mios[k];
     guardar(st); subs.forEach(f => f()); };
   const ok = id => (j, r) => okRev.get(`${id}|${j}|${r}`) === true;
-  const compartir = M => send('dd', M);
+  const compartir = M => send('dd', { ...M, de: me });
+  // Una hora esperando sin que se sume nadie: se cierra sola.
+  const cerrada = M => M.base.estado === 'espera' && Date.now() - Math.max(M.base.t, ...Object.values(M.sum || {}).map(Math.abs)) > ESPERA_MS;
 
   async function comprobar(M) {
     for (const [j, porRonda] of Object.entries(M.revs || {})) for (const [r, x] of Object.entries(porRonda)) {
@@ -149,16 +154,18 @@ export function motor(me, { send, guardar = () => {}, leer = () => null, onInvit
 
   const api = {
     me,
-    recibir(ev, x) {
+    recibir(ev, m) {
+      const { de, ...x } = m || {};
       if (ev === 'dd') { const nueva = !st.mesas[x?.id]; if (mezclar(x)) { save(); comprobar(st.mesas[x.id]); paso();
-        if (nueva && x.base?.estado === 'espera' && x.base.creador !== me && Date.now() - x.base.t < 6e4) onInvite(x.base.creador); } }
+        if (nueva && x.base?.estado === 'espera' && x.base.creador !== me && Date.now() - x.base.t < 6e4) onInvite(x.base.creador); }
+        if (!vivas.has(x.id) && api.mesa(x.id)?.jugadores.includes(de)) { vivas.add(x.id); subs.forEach(f => f()); } }
       if (ev === 'who') for (const M of Object.values(st.mesas)) compartir(M);
     },
-    hola() { send('who', {}); for (const M of Object.values(st.mesas)) compartir(M); },
+    hola() { vivas.clear(); send('who', {}); for (const M of Object.values(st.mesas)) compartir(M); },
     paso,
     sub(f) { subs.add(f); return () => subs.delete(f); },
-    mesas: () => Object.values(st.mesas).map(M => ({ id: M.id, ...ver(M, Date.now(), ok(M.id)) })).filter(b => b.estado),
-    mesa: id => st.mesas[id] && { id, ...ver(st.mesas[id], Date.now(), ok(id)) },
+    mesas: () => Object.values(st.mesas).filter(M => !cerrada(M)).map(M => ({ id: M.id, viva: vivas.has(M.id), ...ver(M, Date.now(), ok(M.id)) })).filter(b => b.estado),
+    mesa: id => st.mesas[id] && !cerrada(st.mesas[id]) && { id, ...ver(st.mesas[id], Date.now(), ok(id)) },
     misDados: (id, r) => st.mios[`${id}|${r}`]?.d || null,
     crear() {
       const ya = api.mesas().find(b => ['espera', 'jugando', 'revelando'].includes(b.estado) && b.jugadores.includes(me));

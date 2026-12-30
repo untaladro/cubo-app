@@ -1,7 +1,7 @@
 // Prueba del motor de Daditos sin navegador: tres jugadores por un canal en memoria, con dados y reloj fijos.
 // Uso: node tests/daditos.test.mjs
 import assert from 'node:assert/strict';
-import { motor, ver, valida, minimo } from '../js/daditos.js';
+import { motor, ver, valida, minimo, armada } from '../js/daditos.js';
 
 let reloj = 1_000_000; Date.now = () => reloj;
 const espera = () => new Promise(r => setTimeout(r, 30));
@@ -81,4 +81,14 @@ for (const m of J) { b = vista(m, id); assert.equal(b.estado, 'fin', m.me); asse
 let roto = null; process.on('unhandledRejection', e => { roto = e; });
 T.recibir('dd', { id: 'dd-vieja', base: { estado: 'espera', creador: 'Raka', v: 1, t: Date.now() - 864e5 * 30, by: 'Raka' }, sum: {}, sellos: {}, revs: {} }); await espera();
 assert.ok(!roto && !vista(T, 'dd-vieja'), 'mesa vencida: ' + roto?.message);
+
+// Cuándo se armó sale del id. Con alguien de la mesa conectado está 'viva'; a la hora sin que se sume nadie, se cierra sola.
+reloj = 1_798_600_000_000;
+const id2 = T.crear(); await espera(); assert.equal(armada(id2), reloj, 'hora en que se armó');
+const mesaR = () => R.mesas().find(x => x.id === id2);
+assert.ok(mesaR().viva, 'Raka la ve viva'); caido.add('Taladro'); R.hola(); await espera(); assert.ok(mesaR() && !mesaR().viva, 'Taladro cerró la app: la mesa está pero no se avisa');
+caido.delete('Taladro'); R.hola(); await espera(); assert.ok(mesaR().viva, 'volvió Taladro');
+reloj += 50 * 6e4; C.unirme(id2); await espera(); reloj += 50 * 6e4; assert.equal(mesaR()?.jugadores.length, 2, 'se sumó Chori: sigue abierta');
+reloj += 11 * 6e4; assert.ok(!mesaR() && !R.mesa(id2) && !T.mesa(id2), 'una hora sin que se sume nadie: cerrada');
+assert.notEqual(T.crear(), id2, 'puede armar otra');
 console.log('daditos ok');

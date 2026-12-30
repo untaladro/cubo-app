@@ -357,7 +357,7 @@ input,select,textarea{background:var(--panel);color:var(--ink);border:var(--bw) 
 .tabs a{text-align:center;padding:8px 0 10px;font-size:.72em;color:var(--mute);text-decoration:none;position:relative}
 .tabs a.on{color:var(--a2)}
 .tabs a svg{display:block;width:20px;height:20px;margin:0 auto 3px;fill:currentColor}
-.tabs .dot{position:absolute;top:4px;right:calc(50% - 18px);background:var(--a1);color:var(--c-hi);border-radius:9px;font-size:10px;min-width:16px;padding:0 4px;line-height:16px}
+.tabs .dot{position:absolute;top:3px;right:calc(50% - 24px)}
 /* Arriba, sobre el título: abajo tapaba los botones que se estaban usando (el PIN de la firma, por ejemplo). Se cierra tocándolo. */
 .toast{cursor:pointer;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--c-ol);color:var(--c-hi);border:2px solid var(--a2);padding:10px 14px;width:max-content;max-width:min(92%,520px);z-index:61;font-size:16px;border-radius:var(--r);box-shadow:0 4px 14px #0009;animation:tbaja .18s ease-out}
 @keyframes tbaja{from{transform:translate(-50%,-120%)}}
@@ -584,7 +584,9 @@ button.led{cursor:pointer}
 .barico a{position:relative;display:grid;place-items:center;width:38px;height:38px;color:var(--ink);background:var(--panel);border:var(--bw) solid var(--line);border-radius:var(--r);text-decoration:none}
 .barico a svg{width:20px;height:20px;fill:currentColor}
 .barico a.on{color:var(--bg);background:var(--a2)}
-.barico .dot{position:absolute;top:-6px;right:-6px;background:var(--a1);color:var(--c-hi);border-radius:9px;font-size:10px;min-width:16px;padding:0 4px;line-height:16px;text-align:center}
+.barico .dot{position:absolute;top:-6px;right:-6px}
+/* El número de los avisos se tiene que leer igual en todos los temas: no usa la letra del tema. */
+.app :is(.tabs,.barico) .dot{box-sizing:content-box;min-width:10px;padding:0 4px;border-radius:10px;background:#c8102e;color:#fff;box-shadow:0 0 0 1.5px #fff;font:700 12px/18px system-ui,sans-serif;letter-spacing:0;text-align:center;text-shadow:none}
 .app[data-skin=arcade] .barico a{background:var(--c-ol);color:var(--c-cream);border:2px solid var(--c-ol);box-shadow:2px 2px 0 var(--c-ol),inset 0 0 0 2px var(--c-live-edge)}
 .app[data-skin=arcade] .barico a.on{background:var(--a2);color:var(--c-ol);box-shadow:2px 2px 0 var(--c-ol)}
 .barico a:focus-visible,.ticker:focus-visible{outline:3px solid var(--a3);outline-offset:2px}

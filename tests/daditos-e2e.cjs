@@ -25,8 +25,8 @@ const OUT = process.argv[2] || '/tmp';
   const espera = ms => p.waitForTimeout(ms);
   // Un bot hace algo en la mesa abierta.
   const bot = (nick, accion, ...args) => p.evaluate(([nick, accion, args]) => {
-    const B = window.__bots[nick], id = (B.mesas().find(x => x.estado !== 'fin') || B.mesas()[0])?.id; return B[accion](id, ...args); }, [nick, accion, args]);
-  const vistaBot = nick => p.evaluate(n => JSON.parse(JSON.stringify(window.__bots[n].mesas()[0] || null)), nick);
+    const B = window.__bots[nick], ms = B.mesas().filter(x => x.jugadores.length), id = (ms.find(x => x.estado !== 'fin') || ms[0])?.id; return B[accion](id, ...args); }, [nick, accion, args]);
+  const vistaBot = nick => p.evaluate(n => JSON.parse(JSON.stringify(window.__bots[n].mesas().find(x => x.jugadores.length) || null)), nick);
   const nickDe = id => p.evaluate(id => window.__fakeDb().t.members.find(m => m.id === id).nick, id);
 
   try {
@@ -47,7 +47,14 @@ const OUT = process.argv[2] || '/tmp';
         setInterval(() => m.paso(), 300); window.__bots[n] = m;
       }
     });
-    await p.goto('http://localhost:8765/#torneo'); await p.waitForSelector('.ddlink'); await shot('dd-01-partida');
+    // Raka arma una mesa hace 5 minutos: aparece el 1 en Partida y la tarjeta de arriba lleva a esa mesa. Si se va, no queda nada.
+    check(!await p.$('.tabs .dot'), 'sin mesas no hay número');
+    await p.evaluate(() => { const D = Date.now; Date.now = () => D() - 3e5; window.__bots.Raka.crear(); Date.now = D; }); await p.waitForSelector('.tabs .dot'); await shot('dd-00-aviso');
+    check(await p.textContent('.tabs a[href="#torneo"] .dot') === '1', 'número en Partida');
+    await p.click('.tabs a[href="#torneo"]'); await p.waitForSelector('.ddlink'); check(/Mesa de Raka.*1\/6 · armada hace 5 min/.test(await p.textContent('.ddlink')), 'tarjeta: ' + await p.textContent('.ddlink')); await shot('dd-00b-partida');
+    await p.click('.ddlink'); await p.waitForSelector('button:has-text("Sumarme")'); check(/Armada hace 5 min \(\d+:\d\d\)/.test(await p.textContent('.dd')), 'hora en la mesa'); check(!await p.$('.tabs .dot'), 'mirándola no hace falta el número');
+    await bot('Raka', 'salir'); await espera(200);
+    await p.goto('http://localhost:8765/#torneo'); await p.waitForSelector('.ddlink'); check(!await p.$('.tabs .dot') && (await p.$$('.ddlink')).length === 1, 'se fue Raka: sin número'); await shot('dd-01-partida');
     await p.click('.ddlink'); await p.waitForSelector('.dd'); await shot('dd-02-sala');
     await p.click('button:has-text("Armar mesa")'); await p.waitForSelector('.ddj'); await espera(300);
     check(await p.isDisabled('button:has-text("Arrancar")'), 'arrancar solo, deshabilitado');
@@ -55,7 +62,7 @@ const OUT = process.argv[2] || '/tmp';
     await p.click('button:has-text("Invitar por link")'); await espera(300);
     const link = await p.evaluate(() => navigator.clipboard.readText());
     check(/Daditos.*: http:\/\/localhost:8765\/#daditos\/dd-[a-z0-9]+$/.test(link), 'link: ' + link);
-    await p.click('button:has-text("Invitar por notificación")'); await p.click('.ddinv button:has-text("Todos")'); await shot('dd-03a-invitar');
+    await p.click('button:has-text("Invitar por notificación")'); await p.waitForSelector('.ddinv'); check((await p.$$('.ddinv input:not(:checked)')).length === 0, 'vienen todos marcados'); await shot('dd-03a-invitar');
     await p.click('.ddinv button:has-text("Mandar")'); await espera(300);
     const inv = await p.evaluate(() => window.__fakeDb().invitados?.[0]);
     check(inv && /^dd-[a-z0-9]+$/.test(inv.p_mesa) && inv.p_to.length === 4, 'invitación: ' + JSON.stringify(inv)?.slice(0, 80));
@@ -63,6 +70,7 @@ const OUT = process.argv[2] || '/tmp';
     await bot('Raka', 'unirme'); await espera(50); await bot('Chori', 'unirme'); await espera(400); await shot('dd-03-espera');
     check((await p.$$('.ddj')).length === 3, '3 en la mesa');
     await p.click('button:has-text("Arrancar")'); await espera(800);
+    check(/Ronda 1 · 15 dados · armada \d+:\d\d/.test(await p.textContent('.barsub')), 'hora en la partida: ' + await p.textContent('.barsub'));
     const tapados = await p.$$eval('.ddmios .dado', xs => xs.length); check(tapados === 5, 'tengo 5 dados tapados: ' + tapados);
     await espera(1000); await shot('dd-03b-tapados'); await p.click('.ddmios'); await espera(600); await shot('dd-04-mis-dados');
     // Arranca uno al azar: si le toca a un bot, canta lo mínimo hasta que me toque (Taladro es el 0).

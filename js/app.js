@@ -35,7 +35,9 @@ const fmtDay = s => { if (!s) return ''; const d = parseDay(s); return `${DAYS[d
 const fmtRango = (a, b) => !b || b === a ? fmtDay(a) : `${a.slice(0, 7) === b.slice(0, 7) ? fmtDay(a).split('/')[0] : fmtDay(a)} al ${fmtDay(b)}`;
 const isoDay = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const today = () => isoDay(new Date());
-const horaDe = t => { const d = new Date(t), h = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; return isoDay(d) === today() ? 'las ' + h : `${fmtDay(isoDay(d))} a las ${h}`; };
+const hhmm = t => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const hace = t => { const m = Math.floor((Date.now() - t) / 6e4); return m < 1 ? 'recién' : m < 60 ? `hace ${m} min` : `hace ${Math.floor(m / 60)} h`; };
+const horaDe = t => { const d = new Date(t), h = hhmm(t); return isoDay(d) === today() ? 'las ' + h : `${fmtDay(isoDay(d))} a las ${h}`; };
 const nextSat = () => { const d = new Date(); d.setDate(d.getDate() + ((6 - d.getDay() + 7) % 7 || 7)); return isoDay(d); };
 // Tema hecho con IA: la ficha de prueba de este aparato (luego, la del grupo).
 let temaIA = null;
@@ -62,7 +64,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.29.3';
+const VERSION = '0.30.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -306,13 +308,14 @@ function App() {
   const view = VIEWS[tab] || CuboTab;
   const cur = { cartas: 'pool', partida: 'torneo', historial: 'cubo', cucampo: 'cubo', daditos: 'torneo' }[tab] || (VIEWS[tab] ? tab : 'cubo');
   barS = { S, pend, cur };
+  const { n: mesas, dice } = tab === 'daditos' ? {} : ddAviso(S.me.id); // en Daditos ya se está viendo
   return shell(html`
     <${view} S=${S} arg=${arg} mode=${mode} setMode=${m => { setMode(m); pref.set('cubo-mode', m); }} />
     <${Overlays} S=${S} />
     ${tour ? html`<${Tour} onClose=${() => setTour(false)} />` : prueba ? !(tab === 'ajustes' && arg === 'tema') && html`<div class="probando" role="status"><span>🎨 Probando <b>${prueba.nombre}</b></span><a href="#ajustes/tema">Editar</a><button onClick=${() => probarTema(null)}>Quitar</button></div>`
       : html`<${Cartel} S=${S} jugando=${tab === 'partida' || tab === 'daditos'} pide=${tab === 'cubo' || tab === 'torneo' || !VIEWS[tab]} />`}
     <nav class="tabs">${[['cubo', 'cal', 'iasejuega'], ['torneo', 'sword', 'Partida'], ['pool', 'cube', 'Cubo']].map(([r, k, l]) =>
-      html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}</a>`)}</nav>`);
+      html`<a href=${'#' + r} class=${cur === r ? 'on' : ''} aria-current=${cur === r ? 'page' : undefined}><${Icon} k=${k} />${TE.pestanaDe(temaIA, { cubo: 'iasejuega', torneo: 'partida', pool: 'cubo' }[r], l)}${r === 'torneo' && mesas > 0 && html`<b class="dot" role="img" aria-label=${dice}>${mesas}</b>`}</a>`)}</nav>`);
 }
 
 // Banner de arriba: título, accesos (copa, gente, ajustes) y la cinta con el Admin y la copa del año.
@@ -1599,10 +1602,10 @@ function Venues({ S, c, cv, venue, setCubo, boss, adentro }) {
 // ---------- TORNEO ----------
 function TorneoTab({ S }) {
   const c = S.cubo;
-  if (!c) return html`<${Bar} title="Partida" sub="Sin cubo en juego: partidas libres" /><div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
+  if (!c) return html`<${Bar} title="Partida" sub="Sin cubo en juego: partidas libres" /><div class="body"><${MyMatch} S=${S} /><${DaditosLink} S=${S} arriba /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
   if (c.status === 'open' && !c.is_test) {
     return html`<${Bar} title="Partida" sub="El cubo todavía no está confirmado" />
-    <div class="body"><${MyMatch} S=${S} /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
+    <div class="body"><${MyMatch} S=${S} /><${DaditosLink} S=${S} arriba /><${FreeMatches} S=${S} /><${Tools} S=${S} /></div>`;
   }
   return html`<${Tourney} S=${S} c=${c} />`;
 }
@@ -1665,6 +1668,7 @@ function Tourney({ S, c }) {
   return html`<${Bar} title=${cur ? `Draft ${cur.n}` : 'Torneo'} sub=${[c.is_test && '🧪 Prueba', cur && `Ronda ${cur.current_round}${elim ? '' : '/' + cur.rounds}`, !elim && 'Suizo', c.collection].filter(Boolean).join(' · ')} chip=${html`<${EstadoCubo} c=${c} />`} />
     <div class="body">
       <${MyMatch} S=${S} c=${c} />
+      <${DaditosLink} S=${S} arriba />
       <${MiMazo} S=${S} c=${c} d=${ultimo} />
       ${done.length > 0 && html`<ul class="dlines">${done.map(d => html`<li>Draft ${d.n}<b>♛ ${nick(d.winner_id)}</b></li>`)}</ul>`}
       ${cur ? html`<${DraftView} S=${S} c=${c} d=${cur} matches=${allM.filter(m => m.draft_id === cur.id)} players=${players} />` : html`
@@ -1873,19 +1877,27 @@ const VASO = `<svg viewBox="0 0 64 56" aria-hidden="true"><path class="cu" d="M1
 const activa = b => ['jugando', 'revelando'].includes(b.estado);
 const ddMesas = () => (DD.dd.m?.mesas() || []).filter(b => b.estado !== 'espera' || b.jugadores.length > 0);
 
-// Acceso desde Partida: avisa si hay una mesa esperando gente.
-const DaditosLink = ({ S }) => {
-  const ms = ddMesas(), me = S?.me?.id;
-  const mia = ms.find(b => (b.estado === 'espera' || activa(b)) && b.jugadores.includes(me));
-  const abiertas = ms.filter(b => b.estado === 'espera' && !b.jugadores.includes(me));
-  return html`<a class="card aslink ddlink" href=${mia ? '#daditos/' + mia.id : '#daditos'}>
+// Lo que hay para avisar: tu mesa si ya se está jugando, o las que esperan gente (con alguien de esa mesa conectado). El número va en la pestaña Partida.
+function ddAviso(me) {
+  const ms = ddMesas(), mia = ms.find(b => (b.estado === 'espera' || activa(b)) && b.jugadores.includes(me));
+  const abiertas = mia ? [] : ms.filter(b => b.estado === 'espera' && b.viva && b.jugadores.length < 6), n = mia ? +activa(mia) : abiertas.length;
+  return { mia, abiertas, n, dice: mia ? 'Tu mesa de Daditos ya arrancó' : n === 1 ? 'Una mesa de Daditos esperando' : n + ' mesas de Daditos esperando' };
+}
+// Acceso desde Partida. Con una mesa armada va arriba de todo (arriba); si no hay ninguna, abajo con los dados.
+const DaditosLink = ({ S, arriba }) => {
+  useNow(30e3);
+  const { mia, abiertas, dice } = ddAviso(S.me.id), una = abiertas.length === 1 && abiertas[0];
+  if (!!arriba !== !!(mia || abiertas.length)) return null;
+  return html`<a class="card aslink ddlink" href=${mia || una ? '#daditos/' + (mia || una).id : '#daditos'}>
     <span class="ddpar"><${Dado} v=${5} /><${Dado} v=${2} /></span>
-    <span><b>Daditos</b><small>${mia ? (activa(mia) ? 'Estás en una mesa: volvé' : 'Estás esperando en una mesa') : abiertas.length ? `Hay ${abiertas.length === 1 ? 'una mesa esperando' : abiertas.length + ' mesas esperando'}: sumate` : 'Cantá, mentí y desconfiá'}</small></span></a>`;
+    <span><b>${una ? `Mesa de ${S.name(una.jugadores[0])}` : 'Daditos'}</b><small>${mia ? (activa(mia) ? 'Estás en una mesa: volvé' : 'Estás esperando en una mesa')
+      : una ? `Daditos · ${una.jugadores.length}/6 · armada ${hace(DD.armada(una.id))}` : abiertas.length ? dice : 'Cantá, mentí y desconfiá'}</small></span></a>`;
 };
 
 function DaditosTab({ S, arg }) {
   const [, setT] = useState(0);
   useEffect(() => DD.dd.sub(() => setT(x => x + 1)), []);
+  useNow(30e3);
   const me = S.me.id, m = DD.dd.m;
   if (!m) return html`<${Bar} title="Daditos" sub="Conectando…" /><div class="body"><${Lento} /></div>`;
   if (arg) return html`<${Mesa} S=${S} id=${arg} />`;
@@ -1900,10 +1912,10 @@ function DaditosTab({ S, arg }) {
   <div class="body dd">
     ${mia ? html`<a class="btn aslink ddgo" href=${'#daditos/' + mia.id}>🎲 Volver a tu mesa</a>` : html`<button class="btn ddgo" onClick=${armar}>🎲 Armar mesa</button>`}
     ${esperando.length > 0 && html`<h3 class="sec">Mesas esperando gente</h3>${esperando.map(b => html`<div class="card ddmesa">
-      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>Mesa de ${S.name(b.jugadores[0])}</b><small>${noms(b)} · ${b.jugadores.length}/6</small></span>
+      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>Mesa de ${S.name(b.jugadores[0])}</b><small>${noms(b)} · ${b.jugadores.length}/6 · ${hace(DD.armada(b.id))}</small></span>
       ${!mia && b.jugadores.length < 6 && html`<button class="btn small" onClick=${() => sumarme(b)}>Sumarme</button>`}</div>`)}`}
     ${jugando.length > 0 && html`<h3 class="sec">Jugando ahora</h3>${jugando.map(b => html`<a class="card aslink ddmesa" href=${'#daditos/' + b.id}>
-      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>${noms(b)}</b><small>Ronda ${b.ronda} · mirar</small></span></a>`)}`}
+      <span class="ddavs">${b.jugadores.map(j => html`<${Av} m=${S.mem.get(j)} />`)}</span><span class="ddn"><b>${noms(b)}</b><small>Ronda ${b.ronda} · armada ${hhmm(DD.armada(b.id))} · mirar</small></span></a>`)}`}
     ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas.</p>`}
     <details class="card ddreglas"><summary>Cómo se juega</summary><ul>
       <li>Cada uno arranca con 5 dados tapados. Solo ves los tuyos.</li>
@@ -1933,7 +1945,7 @@ function Invitar({ S, id, ya }) {
     toast(n ? `Invitación mandada a ${n === 1 ? '1 persona' : n + ' personas'}` : 'Nadie de esos tiene los avisos activados (o ya los invitaste hace un ratito)');
     play('coin'); setAbierto(false); setSel(new Set());
   });
-  if (!abierto) return html`<button class="btn ghost" onClick=${() => setAbierto(true)}>📣 Invitar por notificación</button>`;
+  if (!abierto) return html`<button class="btn ghost" onClick=${() => { setSel(new Set(gente.map(x => x.id))); setAbierto(true); }}>📣 Invitar por notificación</button>`;
   if (!gente.length) return html`<p class="ddtxt ddcenter">No hay nadie más con cuenta activa para invitar.</p>`;
   const todos = sel.size === gente.length;
   return html`<div class="card ddinv"><b>¿A quién invitás?</b>
@@ -1975,7 +1987,7 @@ function Mesa({ S, id }) {
     const soy = d.jugadores[0] === me;
     return html`<${Bar} title="Daditos" sub=${`Mesa de ${S.name(d.jugadores[0]) || '…'} · ${d.jugadores.length}/6`} />
     <div class="body dd">${mesa(html`<div class="ddcanto"><b>${n}/6</b><small>${n < 2 ? 'Esperando a la barra…' : soy ? '¿Están todos?' : `Esperando a ${S.name(d.jugadores[0])}…`}</small></div>`)}
-      <p class="ddtxt ddcenter">${d.jugadores.length < 2 ? 'La mesa aparece en Partida para que se sumen.' : soy ? 'Arrancá cuando quieras.' : `Arranca ${S.name(d.jugadores[0])} cuando estén todos.`}</p>
+      <p class="ddtxt ddcenter">Armada ${hace(DD.armada(id))} (${hhmm(DD.armada(id))}). ${d.jugadores.length < 2 ? (soy ? 'Los demás la ven en Partida mientras tengas la app abierta.' : '') : soy ? 'Arrancá cuando quieras.' : `Arranca ${S.name(d.jugadores[0])} cuando estén todos.`}</p>
       ${i < 0 && d.jugadores.length < 6 && html`<button class="btn ddgo" onClick=${() => m.unirme(id)}>Sumarme</button>`}
       ${i >= 0 && d.jugadores.length < 6 && html`<button class="btn ghost" onClick=${() => linkMesa(id, S.me.nick)}>🔗 Invitar por link (WhatsApp)</button>`}
       ${i >= 0 && d.jugadores.length < 6 && html`<${Invitar} S=${S} id=${id} ya=${d.jugadores} />`}
@@ -1997,7 +2009,7 @@ function Mesa({ S, id }) {
   }
 
   const vivo = i >= 0 && d.dados[i] > 0;
-  return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados en la mesa`} />
+  return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados · armada ${hhmm(DD.armada(id))}`} />
   <div class="body dd">${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${quien(d.rev.por)} desconfió de</small><b>Hay ${DD.canto(d.rev.q, d.rev.v)}</b><small class="ddtur">Levantando los cubiletes…</small></div>`
     : html`<div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
       ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><b>Hay ${DD.canto(d.q, d.c)}</b><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
@@ -2153,6 +2165,7 @@ function PartidaTab({ S, arg }) {
   const m = arg ? S.matches.find(x => x.id === arg) : open.filter(x => x.p1 === S.me.id || x.p2 === S.me.id).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   if (!m) return html`<${Bar} title="Partida" sub="No tenés partida en juego" S=${S} />
     <div class="body">
+      <${DaditosLink} S=${S} arriba />
       <p>Cuando salen los pairings, tu partida aparece acá y la ven solo vos y tu rival.</p>
       ${open.length > 0 && html`<h3 class="sec">Partidas en juego</h3>${open.map(x => html`<a class="card aslink" href=${'#partida/' + x.id}>${S.name(x.p1)} vs ${S.name(x.p2)}</a>`)}`}
       <${Dice} inline />

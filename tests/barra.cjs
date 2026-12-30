@@ -1,7 +1,7 @@
 // ¿Se corta algún nombre en la barra de Admin y Copa? 4 anchos de celu y 3 largos de nombre.
 // node tests/barra.cjs [carpeta|-] [tema…]   (sin temas: los ocho)
 const { chromium } = require('playwright'); const fs = require('fs'); const js = body => ({ body, contentType: 'application/javascript' }); const R = require('path').join(__dirname, '..'), out = process.argv[2] || '-';
-const TEMAS = process.argv.length > 3 ? process.argv.slice(3) : ['arcade', 'starcraft', 'dbz', 'streetfighter', 'magic', 'pokemon', 'diablo', 'zodiaco']; let mal = 0;
+const TEMAS = process.argv.length > 3 ? process.argv.slice(3) : ['arcade', 'starcraft', 'dbz', 'streetfighter', 'magic', 'pokemon', 'diablo', 'zodiaco', 'chuku']; let mal = 0;
 (async () => { const b = await chromium.launch(); for (let i = 0; i < TEMAS.length; i += 4) await Promise.all(TEMAS.slice(i, i + 4).map(async t => { const ctx = await b.newContext({ viewport: { width: 390, height: 500 }, deviceScaleFactor: 2, serviceWorkers: 'block' }), p = await ctx.newPage(); p.setDefaultTimeout(15000);
   await ctx.route('**/vendor/supabase.js', r => r.fulfill(js(fs.readFileSync(R + '/tests/fake-supabase.js', 'utf8')))); await ctx.route('**/js/config.js', r => r.fulfill(js("export const SUPABASE_URL='x';export const SUPABASE_KEY='y';")));
   await ctx.addInitScript(t => { localStorage.setItem('cubo-tour', 'visto'); localStorage.setItem('cubo-avisos-apagados', '1'); if (t !== 'arcade') localStorage.setItem('cubo-tema-grupo', t); }, t);

@@ -5,8 +5,8 @@ const TODAS = 'portada tierra muro ojo corcho papel hoja domo elite cubo jeringa
 
 export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tamano_texto: 18, avatares: 'ck',
   fuentes: { titulos: 'Chuku Titulo', texto: 'Chuku Texto' },
-  textos: { ready: 'DESPIERTO', listo: '¿DESPERTASTE?', pelea: '¡DESPERTÁ!', push_start: 'INVESTIGÁ', proponer: '¡ABRÍ LOS OJOS!', credit: 'RECURSOS INFINITOS', free_play: 'SATÉLITES 0', hi_score: 'LOS DESPIERTOS',
-    press_start: '¡INVESTIGÁ!', insert_coin: '¡ABRÍ LOS OJOS!', nuevo_retador: 'OTRO QUE DESPERTÓ', jugador_listo: 'YA DESPERTÓ', elegi_cubero: '¿VOS QUIÉN SOS?', ganador: 'NO ERA CHUKU', ko: 'TE COGIÓ LA ÉLITE', lleno: 'DOMO LLENO', desconfio: '¡CHUKU!', veneno: 'Dosis' },
+  textos: { ready: '¡LA VE!', listo: '¿LA VES?', pelea: '¡DESPERTÁ!', push_start: 'INVESTIGÁ', proponer: '¡ABRÍ LOS OJOS!', credit: 'RECURSOS INFINITOS', free_play: 'SATÉLITES 0', hi_score: 'LOS DESPIERTOS',
+    press_start: 'DESPERTÁ', insert_coin: 'NO LA VE', nuevo_retador: 'OTRO QUE DESPERTÓ', jugador_listo: 'YA DESPERTÓ', elegi_cubero: '¿VOS QUIÉN SOS?', ganador: 'NO ERA CHUKU', ko: 'COGIDO POR LA ÉLITE', lleno: 'DOMO LLENO', desconfio: '¡CHUKU!', veneno: 'Dosis' },
   imagenes: Object.fromEntries(TODAS.split(' ').map(n => [n, `temas/chuku/${n}.webp`])),
   iconos: { cal: 'img:domo', sword: 'img:elite', cube: 'img:cubo' },
   oscuro: { fondo: '#241810', panel: '#33241a', texto: '#f5e8cd', apagado: '#cdb794', acento: '#ff7a66', destacado: '#f2c14e', info: '#9fd0dc', linea: '#7a5d40', ok: '#a5d66a', dorado: '#f2c14e', rojo: '#ce1814', celeste: '#9fd0dc',
@@ -21,17 +21,18 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
   --hojita:var(--img-papel) 0 0/320px;background:var(--img-corcho) 0 0/256px}
 .app::after{background:none}
 /* sobre papel se escribe con tinta */
-.app :is(.card,.daycard,.deckbox,.hero,.total,.hiscore,.htab,.p9,.prize,.pideav,.mymatch,.match,.timer,.hrow,.xf,.dlines,.mybal,.tr,.start,.pl,.toast:not(.bad)){--ink:#2b1b12;--mute:#5f4833;--panel:#e8d9b8;--bg:#f5e8cd;--line:#a58b63;--a1:#a5140e;--a1t:#a5140e;--a2t:#7a3200;--a3:#1c4f5f;--a3t:#1c4f5f;--okt:#2c5c17;color:#2b1b12}
+.app :is(.card,.daycard,.deckbox,.hero,.total,.hiscore,.htab,.p9,.prize,.pideav,.mymatch,.match,.timer,.hrow,.xf,.dlines,.mybal,.tr,.start,.pl,.toast:not(.bad)){--ink:#2b1b12;--mute:#5f4833;--panel:#e8d9b8;--bg:#f5e8cd;--line:#a58b63;--a1:#a5140e;--a1t:#a5140e;--a2:#8a3a00;--a2t:#7a3200;--c-gold:#8a3a00;--c-hi:#fff6e4;--a3:#1c4f5f;--a3t:#1c4f5f;--okt:#2c5c17;color:#2b1b12}
 
 .bar{background:#1a110b;border-bottom:3px solid var(--fibron);box-shadow:0 4px 12px #000a}
-.bar .sky.city{background-image:linear-gradient(#1a110bb8,#1a110b66 34%,#1a110bb0 66%,#1a110bd9),var(--img-cielo)!important;background-size:auto,cover;background-position:0 0,50% 30%}
+.bar .sky.city{background-image:linear-gradient(#1a110bd0,#1a110ba6 34%,#1a110bbd 66%,#1a110bd9),var(--img-cielo)!important;background-size:auto,cover;background-position:0 0,50% 30%}
 .bar h2,.bar .bart h2.fit{font:400 27px/1.15 var(--disp);letter-spacing:0;text-transform:none;color:var(--crema);background:none;box-shadow:none;border:0;padding:0;-webkit-text-stroke:0;text-shadow:0 2px 0 #1a0d06,0 0 8px #000,0 0 4px #000}
 .bar .bart h2.fit{font-size:clamp(14px,calc((var(--w) - 8px) / (var(--n) * .61)),31px);max-height:none}
 .barsub small{background:none;border:0;color:#fff;text-shadow:0 1px 0 #000,0 0 6px #000,0 0 3px #000;font:700 17px/1.2 var(--body);letter-spacing:0;text-transform:none}
 .barico a{border:2px solid #1a0d06;border-radius:50%;background:var(--crema);color:var(--tinta);box-shadow:0 2px 6px #000a;padding:0}
 .barico a.on{color:#fff;background:var(--fibron)}
 .ticker{background:var(--hojita);border:0;border-radius:0;box-shadow:0 1px 5px #000a;color:var(--tinta)}
-.ticker :is(b,span){color:var(--tinta);text-shadow:none}
+.ticker :is(b,span){color:var(--tinta);text-shadow:none;letter-spacing:-.02em;word-spacing:-.1em}
+@media (max-width:400px){.ticker :is(b,span){font-size:.88em}}
 @media (max-width:480px){.tk-ad em{display:none}}
 .ticker small{font:400 13px/1 var(--disp);letter-spacing:0;color:#a5140e;background:none}
 :is(.wcrown,.prize svg){display:none}
@@ -60,10 +61,12 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 [aria-pressed=true]:is(.chips button,.seg2 button,.seg3 button){background:#b3170f!important;color:#fff6e4!important;border:2px solid var(--tinta);box-shadow:none}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff6e4!important;opacity:1}
 .btn.dddesc{font:400 27px/1 var(--sello);color:#b3170f;background:#fbf2dd;border:4px solid #b3170f;border-radius:8px;box-shadow:0 0 0 3px #fbf2dd,0 5px 9px #000a;rotate:-1.5deg;margin:6px 0}
+.org button:not([aria-pressed=true]) svg{fill:#a5140e}
+.rk .bars i:not(.f,.comillas,.cupanchito){color:#1a0d06}
 .hud{background:#1a110b;color:var(--crema);font:400 14px/1 var(--disp);letter-spacing:0;text-transform:none}
 .hud .up{color:#ff9a88}
 .trait button{border:2px solid var(--tinta);border-radius:0;background:#fbf2dd;color:var(--tinta);box-shadow:none}
-.trait :is(.tl,.tv){font-size:18px}
+.trait :is(.tl,.tv){font-size:17px;line-height:1.15;text-transform:none}
 
 /* cada cubero es una foto pinchada en el corcho */
 .plgrid,html:not(.zoomfit) .plgrid{grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:14px 12px}
@@ -76,6 +79,7 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .plup,html:not(.zoomfit) .plup{position:absolute;left:6px;top:6px;z-index:2;padding:3px 5px;border:0;background:#fbf4e3e6;color:#a5140e;font:400 13px/1 var(--num);letter-spacing:0;box-shadow:none;text-shadow:none}
 .plup small{display:none}
 .plst,html:not(.zoomfit) .plst{position:absolute;right:6px;top:6px;z-index:2;padding:2px 5px;background:#fbf4e3e6;font:700 15px/1 var(--body);color:var(--tinta);text-shadow:none}
+.plst:empty{display:none}
 .plp{order:1;flex:none;aspect-ratio:.94;margin:0;border:0;outline:0;border-radius:0;overflow:hidden;background:#d9c6a0;box-shadow:inset 0 0 0 1px #0003}
 .plp::after{background:none}
 .plspr,.pl .plspr{inset:0;width:auto;height:auto;background:var(--hojita)}
@@ -120,6 +124,8 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .pside.opp{--e:.8;padding-block:4px;gap:2px}
 .pside.opp::before{content:"";position:absolute;left:0;right:0;bottom:-2px;height:4px;z-index:1;background:var(--fibron);box-shadow:0 1px 3px #000}
 .pside:has(.pips i.on){background:radial-gradient(ellipse 62% 56% at 50% 54%,#5d8a1e59,#0d1405e6 96%),var(--img-corcho) 0 0/256px}
+.life2:has(.extra) .pside{--e:.9}
+.life2:has(.extra) .pside.opp{--e:.64}
 .pside:has(.clk){--e:.84}
 .pside.opp:has(.clk){--e:.6}
 .pside .tag{display:none}
@@ -163,7 +169,8 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .pside .clk.out small{color:var(--crema)}
 .pside.ko .hp{filter:grayscale(.8) brightness(.38)}
 .pside.ko :is(.n,.vidas,.pz){visibility:hidden}
-.kobox{inset:auto 0 2%;gap:0;padding:0;background:none;border:0}
+.kobox .btn{pointer-events:auto}
+.kobox{pointer-events:none;inset:auto 0 2%;gap:0;padding:0;background:none;border:0}
 .kobox::before{content:"";width:calc(166px*var(--e));height:calc(166px*var(--e));margin-bottom:calc(-26px*var(--e));background:var(--img-ojo) 50%/contain no-repeat;animation:ckojo .5s ease-out}
 @keyframes ckojo{from{opacity:0;transform:scale(1.5)}}
 @media (prefers-reduced-motion:reduce){.kobox::before{animation:none}}
@@ -189,7 +196,7 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 
 .vsx{background:radial-gradient(ellipse 80% 70% at 50% 50%,#0000,#0d0805cc),var(--img-corcho) 0 0/256px}
 .vsbg{opacity:1;clip-path:none;background:none}
-.vsd.l .vsav::before{content:"";position:absolute;z-index:4;left:50%;top:3px;width:3px;height:54vh;margin-left:-1px;transform:rotate(-26deg);transform-origin:50% 0;background:linear-gradient(90deg,#7d0b08,#ff3b30 45%,#ce1814);box-shadow:3px 5px 4px #0009}
+.vsd.l .vsav::before{content:"";position:absolute;z-index:4;left:50%;top:3px;width:3px;height:54vh;height:calc(hypot(100vw - 206px,50.7vh - 52px) + 6px);margin-left:-1px;transform:rotate(-26deg);transform:rotate(calc(-1*atan2(100vw - 206px,50.7vh - 52px)));transform-origin:50% 0;background:linear-gradient(90deg,#7d0b08,#ff3b30 45%,#ce1814);box-shadow:3px 5px 4px #0009}
 .vsav{border:0;background:none;box-shadow:none;width:auto;height:auto;position:relative}
 .vsav .av,.vsav .av:has(>.avsf){width:178px;height:190px;box-sizing:border-box;border:11px solid #fbf4e3;border-bottom-width:22px;box-shadow:0 8px 18px #000c;background:#e3d3ae;transform:rotate(-5deg)}
 .vsd.r .vsav .av,.vsd.r .vsav .av:has(>.avsf){transform:rotate(4deg)}
@@ -204,7 +211,7 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .wt,.wadmin{font:400 19px/1.3 var(--body);letter-spacing:0;text-transform:none;border:0;border-radius:0;background:var(--hojita);color:var(--tinta);box-shadow:0 3px 7px #000a}
 .wav{width:230px;height:250px;margin-top:14px;box-sizing:border-box;border:12px solid #fbf4e3;border-bottom-width:22px;box-shadow:0 6px 18px #000c;background:var(--hojita);transform:rotate(-2deg)}
 .wav .av,.wav .av:has(>.avsf){border:0;background:none;box-shadow:none}
-.wav .avsf{content:var(--ck);width:100%;height:100%;object-fit:cover}
+.wav .avsf{width:100%;height:100%;object-fit:cover}
 .wname,.wword{letter-spacing:0;text-transform:none;-webkit-text-stroke:0}
 .wname{font:400 42px/1.1 var(--disp);margin-top:18px;color:var(--crema);text-shadow:0 3px 0 #0d0805}
 .wword{font:400 28px/1 var(--sello);color:#fff6e4;background:#2c5c17;border:3px solid #fff6e4;border-radius:6px;padding:6px 14px;transform:rotate(-4deg);text-shadow:none;box-shadow:0 0 0 3px #2c5c17}
@@ -251,7 +258,8 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .ctl{padding-block:6px}
 .pside .pips i{width:17px;height:22px}
 .pside .vidas{font-size:17px}
-.kobox .kot{font-size:24px}
+.kobox .kot{font-size:23px}
+.pside.opp .kobox .kot{font-size:20px}
 }
 @media (min-width:700px){.pside,.pside.opp,.pside.top{padding-inline:calc(50% - 250px)}}
 ` };

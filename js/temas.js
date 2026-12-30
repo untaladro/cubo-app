@@ -106,7 +106,7 @@ export function limpiarEstilo(css, raiz = '.app.app[data-tema="ia"]', imagenes =
     return { css: conImg(anda(c, 0)) };
   } catch (e) { return { error: e.message }; }
 }
-const limpiaTxt = s => typeof s === 'string' && s.length <= 18 && !/[<>{}\\]/.test(s);
+const limpiaTxt = s => typeof s === 'string' && s.length <= 20 && !/[<>{}\\]/.test(s);
 
 // Valida una ficha (objeto o texto JSON). Devuelve { ficha, errores, avisos }; ficha es null si no sirve.
 export function validar(entrada) {
@@ -176,7 +176,7 @@ export function validar(entrada) {
   }
   if (f.textos !== undefined) for (const [k, v] of Object.entries(f.textos || {})) {
     if (!(k in TEXTOS)) { avisos.push(`Texto "${k}" no se usa, lo ignoro`); continue; }
-    if (limpiaTxt(v)) out.textos[k] = v; else errores.push(`Texto "${k}": hasta 18 letras, sin símbolos raros`);
+    if (limpiaTxt(v)) out.textos[k] = v; else errores.push(`Texto "${k}": hasta 20 letras, sin símbolos raros`);
   }
   // Contraste: en cada combinación real (base y cada sección, oscuro y claro).
   const combos = [['general', 'oscuro', out.oscuro], ...(out.claro ? [['general', 'claro', out.claro]] : [])];

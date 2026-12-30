@@ -68,7 +68,7 @@ ${Object.keys(COLORES).map(k => `  - "${k}": ${COLOR_DESC[k] || ''}`).join('\n')
   Con fondo, panel, texto, apagado, acento, destacado, info y linea alcanza; el resto es opcional. El texto tiene que leerse bien: la app avisa si el contraste es bajo.
 - "secciones": { "iasejuega": {...}, "partida": {...}, "cubo": {...} }. Cada una puede traer "oscuro", "claro" (solo los colores que cambian) y "estilo".
 - "pestanas": nombres de las 3 pestañas, hasta 14 letras: { "iasejuega": "...", "partida": "...", "cubo": "..." }
-- "textos": textos de la app que el tema puede cambiar (hasta 18 letras cada uno). Los de siempre son:
+- "textos": textos de la app que el tema puede cambiar (hasta 20 letras cada uno). Los de siempre son:
 ${Object.entries(TEXTOS).map(([k, v]) => `  - "${k}": "${v}"`).join('\n')}
 - "imagenes": { "nombre": "link" }. Nombres en minúsculas sin espacios. El link tiene que ser https y llevar directo a la imagen (png, jpg, webp o svg). Si no tenés un link seguro, poné "subir": el admin la sube desde la app. En el estilo se usan como var(--img-nombre) o url(img:nombre).
 - "iconos": cambiar íconos. Cada uno es el atributo d de un <path> SVG en una caja de 24×24, o "img:nombre" para usar una imagen. Íconos: ${ICONOS.map(k => `"${k}" (${ICONO_DESC[k]})`).join(', ')}.

@@ -46,6 +46,7 @@ node tests/magic.cjs /tmp/magic     # tema Magic 93/94: criaturas y marcos
 node tests/pokemon.cjs /tmp/pokemon # tema Pokémon Rojo/Azul: los 151 y la partida como combate
 node tests/diablo.cjs /tmp/diablo  # tema Diablo II: los 83 personajes animados y la vida en la esfera
 node tests/zodiaco.cjs /tmp/zodiaco  # tema Caballeros del Zodíaco: los 123 personajes, sus casas y la vida en el reloj de fuego
+node tests/chuku.cjs /tmp/chuku  # tema Tierra Cúbica: los 26 personajes, la vida en el muro de hielo, las dosis y la derrota
 node tests/cumples.cjs /tmp/cumples    # cumpleaños y cucumple (SKIN=starcraft MODO=light)
 node tests/varios.cjs /tmp/varios      # varios cubos a la vez: proponer, juntar 5, sale y vuelve el otro
 node tests/cucampo.cjs /tmp/cucampo    # el cucampo, de la propuesta al registro (SKIN=dbz MODO=light)

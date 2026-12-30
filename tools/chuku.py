@@ -1,4 +1,4 @@
-# Arma las piezas del tema Tierra Cúbica en temas/chuku. Uso: python3 tools/chuku.py MAPA.jpg SELLO.jpg CARPETA_DE_LETRAS FLAMMARION.jpg [PIEZA…]
+# Arma las piezas del tema Tierra Cúbica en temas/chuku. Uso: python3 tools/chuku.py MAPA.jpg SELLO.jpg CARPETA_DE_LETRAS [pieza…]
 # MAPA: "Map of the Square and Stationary Earth", Orlando Ferguson, 1893 (dominio público)
 #   https://commons.wikimedia.org/wiki/File:Orlando-Ferguson-flat-earth-map_edit.jpg
 # SELLO: el reverso del Gran Sello en el billete de un dólar (dominio público)
@@ -156,17 +156,15 @@ def antena(w=130, h=150):
         for k in range(5): t0, t1 = .25 + k * .15, .4 + k * .15; q = lambda s, t: (c + s * 62 * t, y + (h * e - 8 - y) * t); d.line([q(-1, t0), q(1, t1), q(-1, t1)], fill=col, width=w2 - 3)
     d.ellipse((c - 18, y - 18, c + 18, y + 18), fill=ROJO + (255,), outline=T, width=6); return im.resize((w, h), Image.LANCZOS)
 
-def gente(q, w=300, h=320):  # los personajes: recortes del mapa (y del grabado de Flammarion) sobre su propio papel
-    if q == 'ojo': im = Image.new('RGBA', (w, h), (214, 200, 150, 255)); o = ojo(420); im.alpha_composite(o.crop((60, 55, 360, 375)).resize((w, h))); return im.convert('RGB')
-    if q == 'peregrino': im = Image.open(sys.argv[4]).convert('RGB'); s = im.width / 1000; im = im.crop(tuple(round(v * s) for v in PEREGRINO)); a = np.asarray(im.convert('L')).astype(float)[..., None] / 255; im = Image.fromarray((np.array([34, 22, 18.]) + (np.array([240, 226, 198.]) - np.array([34, 22, 18.])) * a).astype('uint8'))
-    else: im = recorte(*{'profesor': (42, 316, 176, 459), 'globalista': (1294, 306, 1428, 449), 'angel': (190, 96, 306, 220)}[q])
-    return ImageOps.autocontrast(im.resize((w, h), Image.LANCZOS), .4)
-PEREGRINO = (120, 520, 420, 840)
+def gente(q, w=300, h=320):  # los que salen de los grabados; los demás, en tools/chuku-gente.py
+    if q == 'ojo': im = Image.new('RGBA', (w, h), (214, 200, 150, 255)); im.alpha_composite(ojo(420).crop((60, 55, 360, 375)).resize((w, h))); return im.convert('RGB')
+    im = recorte(*{'profesor': (42, 316, 176, 459), 'globalista': (1300, 312, 1428, 448.5), 'angel': (203, 97, 303, 203.7)}[q]).convert('L').resize((w, h), Image.LANCZOS)
+    a = np.asarray(ImageOps.autocontrast(im, (1, 12))).astype(float)[..., None] / 255; return Image.fromarray((np.array([32, 21, 17.]) + (np.array([238, 224, 194.]) - np.array([32, 21, 17.])) * a).astype('uint8'))
 
 if __name__ == '__main__':
-    solo = sys.argv[5:]  # opcional: rehacer solo algunas piezas
+    solo = sys.argv[4:]  # opcional: rehacer solo algunas piezas
     guardar = (lambda g: lambda im, n, q=82: g(im() if callable(im) else im, n, q) if not solo or n in solo else None)(guardar)
     guardar(tierra, 'tierra', 84); guardar(muro, 'muro', 66); guardar(ojo, 'ojo', 80); guardar(portada, 'portada', 82); guardar(corcho, 'corcho', 78); guardar(papel(320, 320), 'papel', 78); guardar(hoja, 'hoja', 86)
     guardar(domo, 'domo', 88); guardar(triangulo(128), 'elite', 88); guardar(cubo, 'cubo', 88); guardar(jeringa(False), 'jeringa', 90); guardar(jeringa(True), 'jeringa-llena', 90); guardar(antena, 'antena', 88)
-    (OUT / 'gente').mkdir(exist_ok=True); [guardar(lambda q=q: gente(q), 'gente/' + q, 82) for q in ('profesor', 'globalista', 'angel', 'ojo', 'peregrino') if q != 'peregrino' or Path(sys.argv[4]).exists()]
+    (OUT / 'gente').mkdir(exist_ok=True); [guardar(lambda q=q: gente(q), 'gente/' + q, 82) for q in ('profesor', 'globalista', 'angel', 'ojo')]
     guardar(recorte(150, 236, 1354, 536).resize((1000, 249), Image.LANCZOS), 'cielo', 76)

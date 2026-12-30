@@ -81,13 +81,17 @@ const OUT = process.argv[2] || '/tmp';
     const antes = await vistaBot('Raka'), q0 = antes.q == null ? 2 : antes.q + 1;
     while (+(await p.textContent('.ddqsel b')) < q0) await p.click('.ddqsel button[aria-label=Más]');
     await p.click('.ddcaras button[aria-label="6"]'); await shot('dd-06-elijo');
-    await p.click('.ddsel .ddgo'); await espera(400);
+    await p.click('.ddjugar .ddgo'); await espera(400);
     let v = await vistaBot('Chori'); check(v.q === q0 && v.c === 6 && v.turno === 1, 'Chori ve mi canto: ' + JSON.stringify([v.q, v.c, v.turno]));
     await bot('Raka', 'cantar', q0, 6); await espera(200);
     v = await vistaBot('Chori'); check(v.turno === 1, 'Raka no pudo repetir lo mismo');
     await bot('Raka', 'cantar', q0 + 1, 6); await espera(250);
     await bot('Chori', 'cantar', 14, 6); await espera(400); await shot('dd-07-me-cantan');
     check((await p.textContent('.dddesc')) === '¡TODO CHUKU!', 'aparece ¡TODO CHUKU!');
+    for (const [width, height] of [[412, 839], [390, 664], [360, 640], [1280, 800]]) { await p.setViewportSize({ width, height }); await p.evaluate(() => document.querySelector('.body').scrollTo(0, 0)); await espera(200);
+      const m = await p.evaluate(() => { const b = document.querySelector('.body').getBoundingClientRect().bottom, j = [...document.querySelectorAll('.ddjugar .btn')].map(e => e.getBoundingClientRect()), g = document.querySelector('.ddglobo').getBoundingClientRect(); return { baja: Math.round(j[0].bottom - b), fila: Math.abs(j[0].top - j[1].top) < 12, alto: Math.max(...j.map(x => x.height)), globo: g.top >= document.querySelector('.body').getBoundingClientRect().top }; });
+      check(m.baja <= 0 && m.fila && m.alto < 72 && m.globo, `botones a la vista en ${width}x${height}: ${JSON.stringify(m)}`); }
+    await p.setViewportSize({ width: 412, height: 839 });
     await p.click('.dddesc'); await p.waitForSelector('.ddover', { timeout: 8000 }); check((await p.textContent('.ddover .ddrevt')) === 'Dijiste: ¡es todo chuku!', 'quién dijo chuku: ' + await p.textContent('.ddover .ddrevt')); await espera(1100); await shot('dd-08a-contando'); await p.waitForSelector('.ddsello', { timeout: 8000 }); await espera(500); await shot('dd-08-cubiletes');
     const txt = await p.textContent('.ddover .ddrevc');
     check(/Chori pierde un dado/.test(txt), 'revelación: ' + txt);

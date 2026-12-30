@@ -229,6 +229,7 @@ ${consola('terran')}
 .app{--emblema:var(--img-protoss);--fondo:var(--img-fondo-protoss);--nave:var(--img-nave-protoss);--retrato:var(--img-artanis);--gas:var(--img-gas-protoss);--suministro:var(--img-sup-protoss)}
 .app{--dado:#17408f;--dado-linea:#62f0ff;--dado-tinta:#effdff;--dado-letra:"StarCraft"}
 .dd{--pano:#12305a;--madera:#b08a2e;--vaso:#1f3f7a}
+@media (max-height:720px){.ddjuego .ddpano{flex-basis:142px;margin-bottom:0}.ddjuego .ddbandeja{height:62px}.ddjugar .btn{min-height:46px}}
 ${consola('protoss')}
 .tabs::after{content:"";position:absolute;left:50%;top:10px;width:74px;height:30px;margin-left:-37px;background:var(--img-gema) center/contain no-repeat}
 .bar::before{content:"";position:absolute;left:50%;bottom:-10px;width:57px;height:24px;margin-left:-28px;background:var(--img-gema) center/contain no-repeat;pointer-events:none}

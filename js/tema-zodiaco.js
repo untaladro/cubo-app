@@ -49,6 +49,7 @@ export const ZODIACO = { formato: 1, nombre: 'Caballeros del Zodíaco', base: 'a
 .bar .barsub button,.crown{background:#0a1030;color:var(--oro);border:1px solid var(--filo);border-radius:0;box-shadow:0 0 0 1px #04061a}
 .crown{font:700 13px/1 var(--disp);letter-spacing:0;text-transform:none}
 .btn{font:900 17px/1.1 var(--disp);letter-spacing:0;text-transform:none;min-height:48px;color:#1a0d00;background:var(--brillo);border:2px solid #1a0d00;border-radius:3px;box-shadow:0 0 0 2px #fff,0 0 0 3px #1a0d00,0 5px 8px #0008;text-shadow:0 1px 0 #fff8;padding:4px 14px}
+.ddjugar .btn{font-size:min(4.3vw,17px)}
 .btn:active{transform:translateY(2px);filter:brightness(.9)}
 .btn:disabled{opacity:1}
 .btn:disabled:not(.small,.ghost){background:#59618a;color:#fff;box-shadow:0 0 0 2px #aeb7dc,0 0 0 3px #1a0d00;text-shadow:none}

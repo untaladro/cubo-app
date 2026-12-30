@@ -43,6 +43,7 @@ export const POKEMON = { formato: 1, nombre: 'Pokémon Rojo/Azul', base: 'arcade
 .bar .barsub button,.crown{background:#ffe673;color:#181010;border:0;border-radius:0;box-shadow:0 0 0 2px #181010}
 .crown{font:400 12px/1 var(--disp);letter-spacing:0;text-transform:none}
 .btn{font:400 16px/1.2 var(--disp);letter-spacing:0;text-transform:none;background:#c23a1c;color:#fff;border:0;border-radius:0;box-shadow:var(--boton);text-shadow:none}
+.ddjugar .btn{font-size:min(3.4vw,13px)}
 .btn:active{transform:translateY(1px);box-shadow:inset 2px 2px 0 #7a1d08,0 0 0 2px #181010}
 .btn.small{font-size:13px}
 .btn.ghost{background:var(--v);color:var(--t);box-shadow:inset 0 0 0 2px var(--v),0 0 0 2px var(--t)}

@@ -46,6 +46,7 @@ export const DIABLO = { formato: 1, nombre: 'Diablo II', base: 'arcade', tamano_
 .bar .barsub button,.crown{background:#0f0e0d;color:var(--oro);border:1px solid #8a7440;border-radius:0;box-shadow:0 0 0 1px #000}
 .crown{font:400 14px/1 var(--disp);letter-spacing:0;text-transform:none}
 .btn{font:400 19px/1.1 var(--disp);letter-spacing:0;text-transform:none;min-height:48px;color:#0b0805;background:#8f8b84;border:solid #0000;border-width:0 30px;border-image:var(--boton);border-radius:0;box-shadow:0 0 0 1px #000,0 2px 6px #000a;text-shadow:0 1px 0 #ffffff40;padding:4px 2px;image-rendering:pixelated}
+.ddjugar .btn{font-size:min(4.7vw,19px)}
 .btn:active{transform:translateY(1px);filter:brightness(.8)}
 .btn:disabled{opacity:1}
 .btn:disabled:not(.small,.ghost){border-image-source:var(--img-boton-no);color:#c9bea6;text-shadow:0 1px 0 #000}

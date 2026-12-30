@@ -64,7 +64,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.31.2';
+const VERSION = '0.31.3';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -1978,7 +1978,8 @@ function Mesa({ S, id }) {
   // Mesa de paño vista desde arriba: cada uno en su silla (vos abajo), con su cubilete y los dados que le quedan.
   const n = d.jugadores.length, abajo = Math.max(0, i);
   const silla = k => { const a = Math.PI / 2 + ((k - abajo + n) % n) * 2 * Math.PI / n; return { '--x': (50 + 41 * Math.cos(a)).toFixed(1) + '%', '--y': (50 + 39 * Math.sin(a)).toFixed(1) + '%' }; };
-  const mesa = centro => html`<div class=${'ddpano n' + n}><div class="ddfelt">${centro}</div>${d.jugadores.map((j, k) => html`<div style=${silla(k)} class=${'ddj' + (d.estado === 'jugando' && d.turno === k ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '')}>
+  const arriba = k => n > 1 && ((k - abajo + n) % n) * 2 === n; // el de enfrente: su globito va al costado, arriba no entra
+  const mesa = centro => html`<div class=${'ddpano n' + n}><div class="ddfelt">${centro}</div>${d.jugadores.map((j, k) => html`<div style=${silla(k)} class=${'ddj' + (d.estado === 'jugando' && d.turno === k ? ' turno' : '') + (juega && !d.dados[k] ? ' afuera' : '') + (j === me ? ' yo' : '') + (arriba(k) ? ' arriba' : '')}>
     ${d.estado === 'jugando' && d.q && d.de === k && html`<span class="ddglobo" key=${d.q + '-' + d.c}>${d.q}×<${Dado} v=${d.c} /></span>`}
     <${Av} m=${S.mem.get(j)} /><b>${j === me ? 'Vos' : S.name(j)}</b>
     <span class="ddcant">${d.estado === 'espera' ? (k === 0 ? 'armó' : 'listo') : d.estado === 'revelando' && d.dados[k] ? (d.mostro.includes(j) ? 'mostró' : 'mostrando…') : d.dados[k] ? html`<${Raw} h=${VASO} cls="ddvasito" />×${d.dados[k]}` : 'afuera'}</span></div>`)}</div>`;
@@ -2010,7 +2011,7 @@ function Mesa({ S, id }) {
 
   const vivo = i >= 0 && d.dados[i] > 0;
   return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados · armada ${hhmm(DD.armada(id))}`} />
-  <div class="body dd">${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${d.rev.por === i ? 'Dijiste' : quien(d.rev.por) + ' dijo'}: ¡es todo chuku!</small><span class="ddq">${d.rev.q} × <${Dado} v=${d.rev.v} /></span><small class="ddtur">Levantando los cubiletes…</small></div>`
+  <div class="body dd"><div class=${'ddjuego' + (miTurno ? ' toca' : '')}>${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${d.rev.por === i ? 'Dijiste' : quien(d.rev.por) + ' dijo'}: ¡es todo chuku!</small><span class="ddq">${d.rev.q} × <${Dado} v=${d.rev.v} /></span><small class="ddtur">Levantando los cubiletes…</small></div>`
     : html`<div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
       ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
       <div class="ddreloj"><i style=${{ width: Math.min(100, seg / 45 * 100) + '%' }} /></div>
@@ -2022,9 +2023,11 @@ function Mesa({ S, id }) {
     ${miTurno && html`<div class="ddsel">
       <div class="ddqsel"><button class="btn ghost" aria-label="Menos" disabled=${q <= 1} onClick=${() => setSel([q - 1, v])}>−</button><b>${q}</b><button class="btn ghost" aria-label="Más" disabled=${q >= tot} onClick=${() => setSel([q + 1, v])}>+</button></div>
       <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${x} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>
-      <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
+    </div>
+    <div class="ddjugar">
+      <button class=${'btn ddgo' + (d.q ? ' ghost' : '')} disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: ${DD.canto(q, v)}` : 'Cantá más'}</button>
       ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>${txt('desconfio')}</button>`}
-    </div>`}
+    </div>`}</div>
     ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes"><${Revelacion} S=${S} u=${u} orden=${d.jugadores} anim /><button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}
     ${!revela && u && !u.abandono && html`<details class="card ddult"><summary>Ronda anterior</summary>${reveal}</details>`}
     ${u?.abandono && u.ronda === d.ronda - 1 && html`<p class="ddtxt ddcenter">${S.name(u.abandono)} abandonó: se tiró de nuevo.</p>`}

@@ -60,7 +60,7 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 :is(.seg2,.seg3) button small{font:400 17px/1.1 var(--body);letter-spacing:0;color:#5f4833}
 [aria-pressed=true]:is(.chips button,.seg2 button,.seg3 button){background:#b3170f!important;color:#fff6e4!important;border:2px solid var(--tinta);box-shadow:none}
 :is(.seg2,.seg3) button[aria-pressed=true] small{color:#fff6e4!important;opacity:1}
-.btn.dddesc{font:400 27px/1 var(--sello);color:#b3170f;background:#fbf2dd;border:4px solid #b3170f;border-radius:8px;box-shadow:0 0 0 3px #fbf2dd,0 5px 9px #000a;rotate:-1.5deg;margin:6px 0}
+.btn.dddesc{font:400 min(4.7vw,20px)/1 var(--sello);color:#b3170f;background:#fbf2dd;border:4px solid #b3170f;border-radius:8px;box-shadow:0 0 0 3px #fbf2dd,0 5px 9px #000a;rotate:-1.5deg}
 .org button:not([aria-pressed=true]) svg{fill:#a5140e}
 .rk .bars i:not(.f,.comillas,.cupanchito){color:#1a0d06}
 .hud{background:#1a110b;color:var(--crema);font:400 14px/1 var(--disp);letter-spacing:0;text-transform:none}

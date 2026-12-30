@@ -15,7 +15,7 @@ export const claves = t => ['t', G[t.t] + 'p'];
 
 // Con quién arranca cada uno: Breas con el autor del mapa y Raka, que es el Admin, con el que todo lo ve.
 const INICIAL = { Breas: 'profesor', Raka: 'ojo', Taladro: 'globalista', Chori: 'astronauta', Ash: 'galileo', Goma: 'arquimedes', LR: 'newton', Maxi: 'einstein', Turro: 'aristoteles', Gugu: 'leonardo', Porter: 'hombre', Teta: 'nessie', Julito: 'marciano', Luggah: 'halley',
-  Shimmy: 'encapuchado', Porteria: 'paloma', Manu: 'copernico', Bachi: 'kepler', Chino: 'satelite', Mardia: 'descartes', FKG: 'reptiliano', Pedi: 'angel', Javi: 'globo', Roli: 'johnson', Veiker: 'lovelace' };
+  Shimmy: 'encapuchado', Porteria: 'paloma', Manu: 'copernico', Bachi: 'kepler', Chino: 'satelite', Mardia: 'descartes', FKG: 'reptiliano', Pedi: 'angel', Javi: 'globo', Roli: 'johnson', Veiker: 'lovelace', Vaquero: 'lovelace' };
 const azar = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return n => { h = Math.imul(h ^ (h >>> 15), 2246822519) ^ 0x9e3779b9; return (h >>> 0) % n; }; };
 const con = ([g, x]) => ({ ...Object.fromEntries(K.map(k => [k, 0])), t: G.indexOf(g), [g + 'p']: U[g].indexOf(x) });
 const inicial = m => { const nick = m?.nick || '?'; return con(TODOS.find(q => q[1] === INICIAL[nick]) || TODOS[azar(nick)(TODOS.length)]); };

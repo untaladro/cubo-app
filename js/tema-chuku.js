@@ -85,7 +85,7 @@ export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tam
 .plspr,.pl .plspr{inset:0;width:auto;height:auto;background:var(--hojita)}
 .pl .plspr .avtn{object-fit:cover;object-position:50% 0}
 .pl .plspr .plimg{inset:0;width:100%;height:100%;object-position:50% 25%;filter:sepia(.35) contrast(1.05)}
-.plps,html:not(.zoomfit) .plps{order:3;min-height:0;padding:0 2px;font:400 16px/1.05 var(--body);letter-spacing:0;word-spacing:0;text-align:center;color:#5f4833!important;text-shadow:none;animation:none}
+.plps,html:not(.zoomfit) .plps{order:3;min-height:0;margin-top:-3px;padding:0 2px;font:400 16px/1.35 var(--body);letter-spacing:0;word-spacing:0;text-align:center;color:#5f4833!important;text-shadow:none;animation:none}
 .plgrid .plps:empty{display:none}
 .pl.empty .plp{filter:none;background:#1a110b}
 .pl.empty .plp::before{content:"?";position:absolute;inset:0;display:grid;place-items:center;font:400 54px/1 var(--fib);color:#ff7a66}

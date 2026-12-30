@@ -134,7 +134,7 @@ def hacer(n):
         im = Image.open(Path(RET) / (CIENCIA[n] + '.jpg')).convert('L'); w, h = im.size; k = min(w, h * W / H); im = im.crop((int((w - k) / 2), 0, int((w + k) / 2), int(k * H / W))).resize((W * E, H * E), Image.LANCZOS); a = np.asarray(ImageOps.autocontrast(im, (1, 2))).astype(float) / 255
         loc = desenfoca(a, 60); a = np.clip(.62 + (a - loc) * 1.15 + (loc - .5) * .45, 0, 1); return cerrar(grabar(a, 4.8, .55), n)
     im = grabar(MODELOS[n]())
-    if n in ('globo', 'satelite'): im = sello(im, 'CHUKU', 92, 14, (300, 300) if n == 'globo' else (310, 520))
+    if n in ('globo', 'satelite'): im = sello(im, 'TODO CHUKU', 66, 14, (300, 300) if n == 'globo' else (310, 520))
     return cerrar(im, n)
 if __name__ == '__main__':
     with Pool(4) as p:

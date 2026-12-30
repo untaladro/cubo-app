@@ -1851,14 +1851,14 @@ function Revelacion({ S, u, orden, anim }) {
   let n = 0; // número de orden de cada dado que cuenta
   const res = u.faltaron
     ? html`<p class="ddrevc">${u.faltaron.map(j => S.name(j)).join(', ')} no ${u.faltaron.length > 1 ? 'mostraron' : 'mostró'} los dados a tiempo: <b class=${u.faltaron.includes(me) ? 'ddmal' : ''}>pierde${u.faltaron.length > 1 ? 'n' : ''} un dado</b></p>`
-    : html`<p class="ddrevc">Había <b>${DD.canto(u.cuenta, u.v)}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p>`;
+    : html`<p class="ddrevc">Había <b>${u.cuenta}</b>: ${u.perdio === me ? html`<b class="ddmal">perdés un dado${u.afuera ? ' y quedás afuera' : ''}</b>` : html`<b>${S.name(u.perdio)} pierde un dado${u.afuera ? ' y queda afuera' : ''}</b>`}</p>`;
   return html`<div class=${'ddrev' + (anim ? ' anim' : '') + (listo ? ' listo' : '')}>
-    <p class="ddrevt">${u.por === me ? 'Dijiste' : S.name(u.por) + ' dijo'} ¡chuku!</p>
+    <p class="ddrevt">${u.por === me ? 'Dijiste' : S.name(u.por) + ' dijo'}: ¡es todo chuku!</p>
     <div class="ddrevq"><b>${u.q}×</b><${Dado} v=${u.v} /><small>cantó ${S.name(u.de)}</small></div>
     <div class="ddrevd">${filas.map((j, f) => html`<div class=${'ddrevj' + (listo && (u.faltaron ? u.faltaron.includes(j) : u.perdio === j) ? ' pierde' : '')} style=${{ '--f': f }}>
       <${Av} m=${S.mem.get(j)} /><span class="ddrevdd">${u.dados[j].map(x => { const cuenta = !u.faltaron && x === u.v, k = cuenta ? ++n : 0;
         return html`<${Dado} v=${x} on=${cuenta && c >= k} off=${listo && !cuenta} />`; })}</span>${anim && html`<${Raw} h=${VASO} cls="ddvaso2" />`}</div>`)}</div>
-    ${!u.faltaron && html`<div class="ddcuenta" aria-live="polite"><b key=${c}>${Math.max(0, c)}</b><small>de ${u.q} ${DD.CARAS[u.v][1]}</small></div>`}
+    ${!u.faltaron && html`<div class="ddcuenta" aria-live="polite"><b key=${c}>${Math.max(0, c)}</b><small>de ${u.q}</small></div>`}
     ${listo && !u.faltaron && html`<div class=${'ddsello ' + (mentira ? 'mentira' : 'verdad')}>${mentira ? '¡MENTIRA!' : '¡ERA VERDAD!'}</div>`}
     <div class="ddrevres">${res}</div></div>`;
 }
@@ -1891,7 +1891,7 @@ const DaditosLink = ({ S, arriba }) => {
   return html`<a class="card aslink ddlink" href=${mia || una ? '#daditos/' + (mia || una).id : '#daditos'}>
     <span class="ddpar"><${Dado} v=${5} /><${Dado} v=${2} /></span>
     <span><b>${una ? `Mesa de ${S.name(una.jugadores[0])}` : 'Daditos'}</b><small>${mia ? (activa(mia) ? 'Estás en una mesa: volvé' : 'Estás esperando en una mesa')
-      : una ? `Daditos · ${una.jugadores.length}/6 · armada ${hace(DD.armada(una.id))}` : abiertas.length ? dice : 'Cantá, mentí y gritá chuku'}</small></span></a>`;
+      : una ? `Daditos · ${una.jugadores.length}/6 · armada ${hace(DD.armada(una.id))}` : abiertas.length ? dice : 'Cantá, mentí, ¡todo chuku!'}</small></span></a>`;
 };
 
 function DaditosTab({ S, arg }) {
@@ -1908,7 +1908,7 @@ function DaditosTab({ S, arg }) {
   const armar = () => { const id = m.crear(); play('coin'); location.hash = 'daditos/' + id; };
   const sumarme = b => { m.unirme(b.id); play('coin'); location.hash = 'daditos/' + b.id; };
   const noms = b => b.jugadores.map(j => S.name(j)).join(', ');
-  return html`<${Bar} title="Daditos" sub="Cantá, mentí y gritá chuku" chip=${html`<a class="crown" href="#torneo">◀ Volver</a>`} />
+  return html`<${Bar} title="Daditos" sub="Cantá, mentí, ¡todo chuku!" chip=${html`<a class="crown" href="#torneo">◀ Volver</a>`} />
   <div class="body dd">
     ${mia ? html`<a class="btn aslink ddgo" href=${'#daditos/' + mia.id}>🎲 Volver a tu mesa</a>` : html`<button class="btn ddgo" onClick=${armar}>🎲 Armar mesa</button>`}
     ${esperando.length > 0 && html`<h3 class="sec">Mesas esperando gente</h3>${esperando.map(b => html`<div class="card ddmesa">
@@ -1919,11 +1919,11 @@ function DaditosTab({ S, arg }) {
     ${!esperando.length && !jugando.length && !mia && html`<p class="ddtxt">No hay mesas armadas.</p>`}
     <details class="card ddreglas"><summary>Cómo se juega</summary><ul>
       <li>Cada uno arranca con 5 dados tapados. Solo ves los tuyos.</li>
-      <li>Por turno se canta cuántos dados de un número hay <b>entre todos los de la mesa</b>: "hay 3 cuatros".</li>
-      <li>El siguiente canta más cantidad ("4 cuatros"), o la misma cantidad de un número más alto ("3 cincos")…</li>
-      <li>…o, si no le cree, dice <b>¡Chuku!</b>: se muestran los dados y se cuenta. Si había al menos lo cantado, pierde un dado el que dijo chuku; si no, el que cantó.</li>
+      <li>Por turno se canta cuántos dados de un número hay <b>entre todos los de la mesa</b>. "3 × 4" es que hay tres dados con un 4.</li>
+      <li>El siguiente canta más cantidad ("4 × 4"), o la misma cantidad de un número más alto ("3 × 5")…</li>
+      <li>…o, si no le cree, dice <b>¡Es todo chuku!</b>: se muestran los dados y se cuenta. Si había al menos lo cantado, pierde un dado el que no le creyó; si no, el que cantó.</li>
       <li>El que pierde arranca la ronda siguiente con un dado menos. Sin dados, afuera. Gana el último que queda.</li>
-      <li>No hay comodines. Tenés 45 segundos por turno: si se te pasan, la app dice chuku por vos.</li>
+      <li>No hay comodines. Tenés 45 segundos por turno: si se te pasan, la app juega por vos.</li>
       <li>No se guarda nada: es para pasar el rato. Dejá la app abierta mientras jugás.</li></ul></details>
   </div>`;
 }
@@ -2010,9 +2010,9 @@ function Mesa({ S, id }) {
 
   const vivo = i >= 0 && d.dados[i] > 0;
   return html`<${Bar} title="Daditos" sub=${`Ronda ${d.ronda} · ${tot} dados · armada ${hhmm(DD.armada(id))}`} />
-  <div class="body dd">${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${d.rev.por === i ? 'Dijiste' : quien(d.rev.por) + ' dijo'} ¡chuku!</small><b>Hay ${DD.canto(d.rev.q, d.rev.v)}</b><small class="ddtur">Levantando los cubiletes…</small></div>`
+  <div class="body dd">${mesa(d.estado === 'revelando' ? html`<div class="ddcanto"><small>${d.rev.por === i ? 'Dijiste' : quien(d.rev.por) + ' dijo'}: ¡es todo chuku!</small><span class="ddq">${d.rev.q} × <${Dado} v=${d.rev.v} /></span><small class="ddtur">Levantando los cubiletes…</small></div>`
     : html`<div class=${'ddcanto' + (miTurno ? ' mio' : '')}>
-      ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><b>Hay ${DD.canto(d.q, d.c)}</b><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
+      ${d.q ? html`<small>${d.de === i ? 'Cantaste' : quien(d.de) + ' cantó'}</small><span class="ddq">${d.q} × <${Dado} v=${d.c} /></span>` : html`<small>Ronda nueva</small><b>${miTurno ? 'Arrancás vos: cantá' : `Arranca ${quien(d.turno)}`}</b>`}
       <div class="ddreloj"><i style=${{ width: Math.min(100, seg / 45 * 100) + '%' }} /></div>
       <small class="ddtur">${miTurno ? `Te toca · ${seg} s` : `Le toca a ${quien(d.turno)} · ${seg} s`}</small>
     </div>`)}
@@ -2021,8 +2021,8 @@ function Mesa({ S, id }) {
       <small>${ver ? 'Tocá para tapar' : '👀 Tocá el cubilete para espiar'}</small></button>`}
     ${miTurno && html`<div class="ddsel">
       <div class="ddqsel"><button class="btn ghost" aria-label="Menos" disabled=${q <= 1} onClick=${() => setSel([q - 1, v])}>−</button><b>${q}</b><button class="btn ghost" aria-label="Más" disabled=${q >= tot} onClick=${() => setSel([q + 1, v])}>+</button></div>
-      <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${DD.CARAS[x][1]} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>
-      <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: hay ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
+      <div class="ddcaras">${[1, 2, 3, 4, 5, 6].map(x => html`<button aria-pressed=${x === v} aria-label=${x} onClick=${() => setSel([q, x])}><${Dado} v=${x} /></button>`)}</div>
+      <button class="btn ddgo" disabled=${!okCanto} onClick=${() => { m.cantar(id, q, v); play('tick'); }}>${okCanto ? `Cantar: ${DD.canto(q, v)}` : 'Tenés que cantar más'}</button>
       ${d.q && html`<button class="btn dddesc" onClick=${() => { m.desconfio(id); play('ko'); navigator.vibrate?.([40, 40, 120]); }}>${txt('desconfio')}</button>`}
     </div>`}
     ${revela && html`<div class="ddover" role="dialog" aria-label="Se levantan los cubiletes"><${Revelacion} S=${S} u=${u} orden=${d.jugadores} anim /><button class="btn ddgo" onClick=${() => setVisto(u.ronda)}>Seguir</button></div>`}

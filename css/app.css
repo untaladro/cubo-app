@@ -1087,7 +1087,6 @@ a.mybal::after{margin-left:0}
 @keyframes ddglobo{from{transform:translateX(-50%) scale(.3);opacity:0}}
 .ddcanto{position:relative;text-align:center;display:flex;flex-direction:column;align-items:center;gap:3px;color:#fff;text-shadow:0 1px 2px #000;width:100%}
 .ddcanto>b{font:400 calc(21px*var(--dsz)) var(--disp);line-height:1.15}
-.ddcanto:has(.ddq)>b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .dd .ddcanto small{color:#ffffffdd;font-size:13px}
 .ddcanto.mio>b{color:var(--a2)}
 .ddq{display:flex;align-items:center;gap:6px;font:800 30px system-ui,sans-serif}.ddq .dado{width:42px;height:42px;filter:drop-shadow(0 3px 2px #0009)}

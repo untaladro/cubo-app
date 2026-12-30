@@ -16,8 +16,7 @@
 export const TURNO_MS = 45e3, MOSTRAR_MS = 15e3, VIDA_MS = 6 * 36e5, ESPERA_MS = 36e5;
 // Cuándo se armó: la hora viaja en el id de la mesa.
 export const armada = id => parseInt(id.slice(3, 11), 36);
-export const CARAS = [null, ['as', 'ases'], ['dos', 'dos'], ['tres', 'treses'], ['cuatro', 'cuatros'], ['cinco', 'cincos'], ['seis', 'seis']];
-export const canto = (q, v) => `${q} ${CARAS[v][q === 1 ? 0 : 1]}`;
+export const canto = (q, v) => `${q} × ${v}`; // solo números: 4 × 6 son cuatro dados con un 6
 export const valida = (pq, pv, q, v, total) => Number.isInteger(q) && v >= 1 && v <= 6 && q >= 1 && q <= total
   && (pq == null || q > pq || (q === pq && v > pv));
 // El canto más chico que sube al anterior.

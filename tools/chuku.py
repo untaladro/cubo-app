@@ -122,7 +122,7 @@ def portada(w=1080, h=760):
     redondel(d, X(296), Y(44), X(528), Y(116), 9); im.alpha_composite(escrito('¿CASUALIDAD?', 82, 3), (int(X(520)), int(Y(116)))); flecha(d, (X(512), Y(176)), (X(440), Y(176)), (X(424), Y(130)), 9)
     im.alpha_composite(escrito('¡ES UN CUBO!', 80, 4), (int(X(118)), int(Y(838))))
     for a, b in (((90, 813), (1420, 811)), ((90, 813), (282, 229)), ((90, 813), (86, 1100))): marcador(d, [(X(a[0] + (b[0] - a[0]) * t / 9), Y(a[1] + (b[1] - a[1]) * t / 9)) for t in range(10)], 9)
-    g = globo().resize((400, 272), Image.LANCZOS).convert('RGBA'); f = Image.new('RGBA', (432, 304), (250, 244, 228, 255)); f.paste(g, (16, 16)); s = sello('CHUKU', 82, 14); f.alpha_composite(s, (216 - s.width // 2, 152 - s.height // 2))
+    g = globo().resize((400, 272), Image.LANCZOS).convert('RGBA'); f = Image.new('RGBA', (432, 304), (250, 244, 228, 255)); f.paste(g, (16, 16)); s = sello('TODO CHUKU', 50, 14); f.alpha_composite(s, (216 - s.width // 2, 152 - s.height // 2))
     f = f.rotate(-5, Image.BICUBIC, expand=True); som = Image.new('RGBA', f.size); som.paste((0, 0, 0, 150), (0, 0), f.getchannel('A')); som = som.filter(ImageFilter.GaussianBlur(7)); p = (w - f.width + 6, h - f.height - 4)
     im.alpha_composite(som, (p[0] - 8, p[1] - 6)); im.alpha_composite(f, p) if p[0] + f.width <= w else im.paste(f, p, f)
     c = Image.new('RGBA', (120, 40), (232, 214, 150, 190)).rotate(8, Image.BICUBIC, expand=True); im.alpha_composite(c, (p[0] + f.width // 2 - 60, p[1] - 14)); return im.convert('RGB')

@@ -6,7 +6,7 @@ const TODAS = 'portada tierra muro ojo corcho papel hoja domo elite cubo jeringa
 export const CHUKU = { formato: 1, nombre: 'Tierra Cúbica', base: 'arcade', tamano_texto: 18, avatares: 'ck',
   fuentes: { titulos: 'Chuku Titulo', texto: 'Chuku Texto' },
   textos: { ready: '¡LA VE!', listo: '¿LA VES?', pelea: '¡DESPERTÁ!', push_start: 'INVESTIGÁ', proponer: '¡ABRÍ LOS OJOS!', credit: 'RECURSOS INFINITOS', free_play: 'SATÉLITES 0', hi_score: 'LOS DESPIERTOS',
-    press_start: 'DESPERTÁ', insert_coin: 'NO LA VE', nuevo_retador: 'OTRO QUE DESPERTÓ', jugador_listo: 'YA DESPERTÓ', elegi_cubero: '¿VOS QUIÉN SOS?', ganador: 'NO ERA CHUKU', ko: 'COGIDO POR LA ÉLITE', lleno: 'DOMO LLENO', veneno: 'Dosis' },
+    press_start: 'DESPERTÁ', insert_coin: 'NO LA VE', nuevo_retador: 'OTRO QUE DESPERTÓ', jugador_listo: 'YA DESPERTÓ', elegi_cubero: '¿VOS QUIÉN SOS?', ganador: 'NO ERA TODO CHUKU', ko: 'COGIDO POR LA ÉLITE', lleno: 'DOMO LLENO', veneno: 'Dosis' },
   imagenes: Object.fromEntries(TODAS.split(' ').map(n => [n, `temas/chuku/${n}.webp`])),
   iconos: { cal: 'img:domo', sword: 'img:elite', cube: 'img:cubo' },
   oscuro: { fondo: '#241810', panel: '#33241a', texto: '#f5e8cd', apagado: '#cdb794', acento: '#ff7a66', destacado: '#f2c14e', info: '#9fd0dc', linea: '#7a5d40', ok: '#a5d66a', dorado: '#f2c14e', rojo: '#ce1814', celeste: '#9fd0dc',

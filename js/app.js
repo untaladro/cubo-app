@@ -64,7 +64,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.31.3';
+const VERSION = '0.31.4';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -1651,9 +1651,9 @@ function Tourney({ S, c }) {
   const finalBlock = () => {
     if (finals.length === 1) { const f = finals[0];
       return html`<h3 class="sec">Final del cubo</h3><${MatchRow} S=${S} m=${f} />
-        ${f.winner_id && signed(f) && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(f.winner_id)} onClose=${() => closeCubo(f.winner_id, f.winner_id === f.p1 ? f.p2 : f.p1)} />`}`; }
+        ${f.winner_id && html`<${CloseCubo} S=${S} c=${c} label=${'Cerrar cubo: gana ' + nick(f.winner_id)} onClose=${() => closeCubo(f.winner_id, f.winner_id === f.p1 ? f.p2 : f.p1)} />`}`; }
     const ids = [...new Set(finals.flatMap(m => [m.p1, m.p2]))];
-    const T = L.triangular(ids, finals), over = finals.every(m => m.winner_id && signed(m));
+    const T = L.triangular(ids, finals), over = finals.every(m => m.winner_id);
     const champ = T.tie.length ? dado : T.rows[0].id;
     const second = champ && T.rows.find(r => r.id !== champ)?.id;
     return html`<h3 class="sec">Triangular final</h3>
@@ -1785,12 +1785,9 @@ function Mazos({ S, c, drafts }) {
 }
 
 // Tu partida en juego, arriba de todo en Torneo: un toque y abre el contador a pantalla completa.
-const porFirmar = (S, c) => S.matches.find(x => x.p2 && (x.p1 === S.me.id || x.p2 === S.me.id) && (x.is_free || !c || x.cubo_id === c.id) && x.g1 != null && !signed(x));
 function MyMatch({ S, c }) {
   const me = S.me.id;
   const mine = x => x.p2 && (x.p1 === me || x.p2 === me) && (x.is_free || !c || x.cubo_id === c.id);
-  const toSign = porFirmar(S, c);
-  if (toSign) return html`<div class="mymatch sigcard"><span class="mmt">FIRMÁ EL RESULTADO</span><${Sign} S=${S} m=${toSign} /></div>`;
   const m = S.matches.filter(x => mine(x) && x.g1 == null).sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))[0];
   if (!m) return null;
   const side = m.p1 === me ? 'a' : 'b', opp = side === 'a' ? m.p2 : m.p1, lv = m.live || {};
@@ -2043,8 +2040,7 @@ function DraftView({ S, c, d, matches, players }) {
   const seats = d.seats?.length ? d.seats : players, dropped = d.dropped || [];
   const active = seats.filter(id => !dropped.includes(id));
   const round = matches.filter(m => m.round === d.current_round);
-  const allIn = round.length > 0 && round.every(signed);
-  const missing = round.filter(m => m.g1 != null && !signed(m));
+  const allIn = round.length > 0 && round.every(cargada);
   const played = matches.filter(m => m.g1 != null || !m.p2);
   const st = elim ? L.elimState(seats, played, dropped) : null;
   const table = elim ? null : L.standings(seats, played).filter(r => !dropped.includes(r.id));
@@ -2098,7 +2094,6 @@ function DraftView({ S, c, d, matches, players }) {
       ${entran && esperan.length > 0 && html`<p class="hint">Entra en la ronda ${d.current_round + 1} con un sealed. Si no, juega desde el próximo draft.</p>`}</div>`}
     ${!round.length && !trabada && html`<div class="card"><p>Sorteando la ronda ${d.current_round}…</p></div>`}
     ${!round.length && trabada && html`<div class="card"><p>La ronda ${d.current_round} quedó sin cruces (se cortó la conexión al sortear).</p><button class="btn" onClick=${redraw}>Sortear ronda ${d.current_round}</button></div>`}
-    ${!allIn && missing.length > 0 && html`<p class="hint">Para seguir faltan firmas en ${missing.length} ${missing.length === 1 ? 'partida' : 'partidas'}.</p>`}
     ${allIn && !lastRound && needVol && html`<div class="card"><p class="lbl">Sobra uno en carrera: ¿qué eliminado se ofrece para bajar ganador?</p>
       <div class="chips">${outs.map(([id]) => html`<button type="button" aria-pressed=${vol === id} onClick=${() => setVol(vol === id ? null : id)}>${S.name(id)}</button>`)}</div>
       <p class="hint">Si el que baja gana, el otro queda afuera; el que baja no vuelve igual.${boss ? ' Si nadie se ofrece, podés sortear igual y pasa directo.' : ''}</p></div>`}
@@ -2125,41 +2120,17 @@ function MatchRow({ S, m }) {
   const reported = m.g1 != null, sld = S.conSealed(m);
   return html`${m.kind === 'bajar' && html`<p class="mtag">⬇ Bajar ganador: ${S.name(m.p2)} se ofrece</p>`}${sld.length > 0 && html`<p class="mtag">📦 ${sld.map(id => S.name(id)).join(' y ')} ${sld.length > 1 ? 'juegan' : 'juega'} con sealed</p>`}<div class=${'match ' + (mine ? 'mine' : '')}>
       <div class="p"><${Av} m=${a} /><span class=${m.winner_id === m.p1 ? 'win' : ''}>${S.name(m.p1)}</span></div>
-      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}${signed(m) ? ' ✓' : ''}` : m.live?.tx > 0 && m.live.tx < 6 ? `turno ${m.live.tx}/5` : 'en juego'}</div></div>
+      <div class="vs">VS<div class="sc">${reported ? `${m.g1}-${m.g2}` : m.live?.tx > 0 && m.live.tx < 6 ? `turno ${m.live.tx}/5` : 'en juego'}</div></div>
       <div class="p"><${Av} m=${b} /><span class=${m.winner_id === m.p2 ? 'win' : ''}>${S.name(m.p2)}</span></div>
     </div>
     ${(!reported || edit) ? (canEdit ? html`<div class="scores">${SCORES.filter(x => !noDraw || x[0] !== x[1]).map(x => html`<button onClick=${() => { report(x); setEdit(false); }}>${x[0]}-${x[1]}</button>`)}</div>` : '')
-      : html`${!signed(m) && porFirmar(S, c)?.id !== m.id && html`<${Sign} S=${S} m=${m} />`}${canEdit && html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`}`;
+      : canEdit && html`<button class="link small" onClick=${() => setEdit(true)}>Corregir resultado</button>`}`;
 }
 
-// Una partida vale cuando la firman los dos (los byes y quienes no tienen la app firman solos).
-const signed = m => !m.p2 || (m.g1 != null && (m.p1_ok === undefined || (m.p1_ok && m.p2_ok)));
+// Una partida vale apenas se carga el resultado (un bye, desde que se sortea).
+const cargada = m => !m.p2 || m.g1 != null;
 const bossOf = (S, c) => !!c && (S.adminId === S.me.id || isModOf(S) || c.created_by === S.me.id);
 const isModOf = S => (S.settings.mods || []).some(n => n.toLowerCase() === S.me.nick.toLowerCase());
-
-// El papelito: quién firmó, y botones para firmar en tu celu, con el PIN del rival en este mismo celu,
-// o (Admin del cubo / moderador) por alguien que no puede.
-function Sign({ S, m }) {
-  const me = S.me.id;
-  const [pinFor, setPinFor] = useState(null), [pin, setPin] = useState('');
-  if (m.g1 == null || !m.p2 || m.p1_ok === undefined) return null;
-  const boss = S.adminId === me || isModOf(S);
-  const self = run(async () => { await api.rpc('sign_match', { p_match: m.id, p_g1: m.g1, p_g2: m.g2 }); play('ding'); toast('Firmaste ' + m.g1 + '-' + m.g2); });
-  const withPin = run(async e => { e.preventDefault(); await api.signWithPin(m, S.mem.get(pinFor), pin.trim()); toast('Firmó ' + S.name(pinFor)); setPinFor(null); setPin(''); play('ding'); });
-  const force = run(async id => { await api.rpc('sign_match', { p_match: m.id, p_member: id, p_g1: m.g1, p_g2: m.g2 }); toast('Firmado por ' + S.name(id)); });
-  const sides = [[m.p1, m.p1_ok], [m.p2, m.p2_ok]];
-  return html`<div class=${'sign ' + (signed(m) ? 'done' : '')}>
-    <p class="sgt">${signed(m) ? `✓ Firmada ${m.g1}-${m.g2}` : `Resultado ${m.g1}-${m.g2}: falta firmar`}</p>
-    <div class="sgs">${sides.map(([id, ok]) => html`<span class=${'sg ' + (ok ? 'ok' : '')}><${Av} m=${S.mem.get(id)} />${ok ? '✓' : '✍'} ${S.name(id)}</span>`)}</div>
-    ${!signed(m) && html`<div class="sgb">${sides.filter(([, ok]) => !ok).map(([id]) => id === me
-      ? html`<button class="btn small" onClick=${self}>Firmo ${m.g1}-${m.g2}</button>`
-      : html`<button class="btn ghost small" onClick=${() => { setPinFor(pinFor === id ? null : id); setPin(''); }}>Firma ${S.name(id)} acá con su PIN</button>
-        ${boss && html`<button class="link small" onClick=${() => force(id)}>Firmar por ${S.name(id)}</button>`}`)}</div>`}
-    ${pinFor && html`<form class="pinrow" onSubmit=${withPin}><label class="lbl" for=${'pin-' + m.id}>PIN de ${S.name(pinFor)}</label>
-      <input id=${'pin-' + m.id} type="password" inputmode="numeric" autocomplete="off" maxlength="8" value=${pin} onInput=${e => setPin(e.target.value)} />
-      <button class="btn small" type="submit" disabled=${pin.trim().length < 4}>Firmar</button></form>`}
-  </div>`;
-}
 
 // ---------- PARTIDA ----------
 function PartidaTab({ S, arg }) {
@@ -2284,7 +2255,7 @@ function Live({ S, m, c }) {
   });
   const conceder = s => { if (confirm(`¿Game para ${S.name(s === 'a' ? m.p1 : m.p2)}?`)) giveGame(s); };
   const endFree = run(async () => { if (!confirm('¿Terminar la partida? Las libres no se guardan.')) return; libre.end(m.id); play('win'); toast('Partida terminada'); location.hash = 'torneo'; });
-  const report = run(async () => { const [g1, g2] = games; if (!confirm(`¿Cargar el resultado ${g1}-${g2}?`)) return; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado: falta la firma del rival'); location.hash = 'torneo'; });
+  const report = run(async () => { const [g1, g2] = games; if (!confirm(`¿Cargar el resultado ${g1}-${g2}?`)) return; await api.update('matches', { id: m.id }, { g1, g2, winner_id: g1 > g2 ? m.p1 : g2 > g1 ? m.p2 : null, reported_by: me }); play('win'); toast('Resultado cargado'); location.hash = 'torneo'; });
 
   const mine = m.p1 === me || m.p2 === me;
   const low = m.p1 === me ? 'a' : 'b', high = low === 'a' ? 'b' : 'a';
@@ -2432,22 +2403,22 @@ function Historico({ S, years, onYear }) {
     <p class="hint">G: cubos ganados · P: finales perdidas · F: finales jugadas</p>`;
 }
 
-// Liga eterna: Glicko-2 con las partidas firmadas de cubos reales desde el 1/1/2027 (sin libres).
+// Liga eterna: Glicko-2 con las partidas de cubos reales desde el 1/1/2027 (sin libres).
 const LIGA_DESDE = '2027-01-01';
 function ligaDe({ cubos: todos, drafts, matches }) {
   const cubos = new Map(todos.filter(c => !c.is_test && c.day && c.day >= LIGA_DESDE).map(c => [c.id, c]));
   const conSealed = L.sealedDe(drafts, matches); // un mazo sellado contra uno drafteado dice menos: vale media partida
-  return L.league(matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null && signed(m)).map(m => ({ ...m, day: cubos.get(m.cubo_id).day, w: conSealed(m).length ? 0.5 : 1 })));
+  return L.league(matches.filter(m => !m.is_free && cubos.has(m.cubo_id) && m.p2 && m.g1 != null).map(m => ({ ...m, day: cubos.get(m.cubo_id).day, w: conSealed(m).length ? 0.5 : 1 })));
 }
 function Liga({ S }) {
   const me = S.me.id;
   const { rows, vs } = ligaDe(S);
   const how = html`<details class="more how"><summary>¿Cómo funciona?</summary>
     <p>Usa <b>Glicko-2</b> (de Mark Glickman), una mejora del Elo: además del puntaje guarda cuánta confianza hay en él. Todos arrancan en 1500.</p>
-    <p>Cuentan las partidas firmadas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan, y una con sealed mueve la mitad.</p>
+    <p>Cuentan las partidas de los cubos (drafts, bajar ganador, final y triangular). Las partidas libres no cuentan, y una con sealed mueve la mitad.</p>
     <p>Quien jugó poco o hace mucho que no viene tiene un "±" grande: sus partidas lo mueven más rápido. El orden usa el puntaje prudente (puntaje − 2 × incertidumbre), así nadie queda arriba con dos partidas de suerte. "vos 3-1" es cómo te fue contra esa persona.</p>
     <p>Fuente: <a href="http://www.glicko.net/glicko/glicko2.pdf" target="_blank" rel="noopener">glicko.net/glicko/glicko2.pdf</a></p></details>`;
-  if (!rows.length) return html`<div class="card"><p><b>Arranca el 1/1/2027.</b> Desde ahí, cada partida firmada de un cubo mueve el puntaje de los dos.</p></div>${how}`;
+  if (!rows.length) return html`<div class="card"><p><b>Arranca el 1/1/2027.</b> Desde ahí, cada partida de un cubo mueve el puntaje de los dos.</p></div>${how}`;
   return html`<div class="stand liga">${rows.map((r, i) => { const [a, b] = vs(me, r.id);
       return html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)}<small>${r.w}-${r.l}${r.id !== me && a + b ? ` · vos ${a}-${b}` : ''}</small></span><span class="mute">±${2 * r.rd}</span><b>${r.r}</b></div>`; })}</div>
     ${how}`;
@@ -2724,7 +2695,7 @@ function Lento() {
 
 // ---------- avisos en el celu (Web Push) ----------
 const AV_KINDS = [['anuncio', 'Anuncios del Admin y los mods'], ['cubo', 'Hay cubo propuesto'], ['confirmado', 'Cubo confirmado'], ['recordatorio', 'El día del cubo, a la mañana'], ['pairing', 'Tu partida (pairings)'],
-  ['firma', 'Falta tu firma'], ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'], ['daditos', 'Te invitan a Daditos'],
+  ['ganador', 'Ganador del cubo'], ['plata', 'Plata: pagos y cuentas'], ['libre', 'Te invitan a una partida libre'], ['daditos', 'Te invitan a Daditos'],
   ['copa', 'Nombre de la Copa'], ['cumple', 'Cumpleaños'], ['aprobar', 'Alguien espera aprobación']];
 const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -2840,7 +2811,7 @@ function Anuncios({ S, boss }) {
 // Recorrido de bienvenida: la primera vez en este celu (y desde Ajustes cuando quieras).
 const TOUR = [
   { k: 'cal', t: 'iasejuega', d: ['Acá se arma el próximo cubo: votás la fecha, proponés sede y te anotás.', 'También van el asado, los gastos (quién pagó y quién debe) y las fotos del día.'] },
-  { k: 'sword', t: 'Partida', d: ['El día del cubo se sortean las rondas y ves contra quién jugás.', 'En la partida llevás la vida en vivo, aunque se corte la señal. Al final, cada uno firma el resultado.', 'Sin cubo en juego: partidas libres y Daditos.'] },
+  { k: 'sword', t: 'Partida', d: ['El día del cubo se sortean las rondas y ves contra quién jugás.', 'En la partida llevás la vida en vivo, aunque se corte la señal. Al final, uno de los dos carga el resultado.', 'Sin cubo en juego: partidas libres y Daditos.'] },
   { k: 'cube', t: 'Cubo', d: ['Las cartas de cada cubo. Tocá una para ver su ficha: texto oficial, dorso, fichas relacionadas, mazmorra y rulings.', 'El buscador encuentra por mecánica (iniciativa, monarca, tesoro…). En "Mi mazo" armás el tuyo.'] },
   { k: 'cup', t: 'Arriba de todo', d: ['🏆 La Copa del año, el histórico y la liga.', '👥 La gente del grupo y los anuncios.', '⚙️ Ajustes: tu avatar, el tema, el sonido y los avisos.'] },
 ];

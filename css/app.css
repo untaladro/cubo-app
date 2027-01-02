@@ -358,7 +358,7 @@ input,select,textarea{background:var(--panel);color:var(--ink);border:var(--bw) 
 .tabs a.on{color:var(--a2)}
 .tabs a svg{display:block;width:20px;height:20px;margin:0 auto 3px;fill:currentColor}
 .tabs .dot{position:absolute;top:3px;right:calc(50% - 24px)}
-/* Arriba, sobre el título: abajo tapaba los botones que se estaban usando (el PIN de la firma, por ejemplo). Se cierra tocándolo. */
+/* Arriba, sobre el título: abajo tapaba los botones que se estaban usando (el PIN para marcar listo, por ejemplo). Se cierra tocándolo. */
 .toast{cursor:pointer;position:fixed;left:50%;top:calc(8px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--c-ol);color:var(--c-hi);border:2px solid var(--a2);padding:10px 14px;width:max-content;max-width:min(92%,520px);z-index:61;font-size:16px;border-radius:var(--r);box-shadow:0 4px 14px #0009;animation:tbaja .18s ease-out}
 @keyframes tbaja{from{transform:translate(-50%,-120%)}}
 .sincon{flex:none;display:flex;align-items:center;justify-content:center;gap:10px;padding:calc(4px + env(safe-area-inset-top)) 12px 4px;background:var(--c-ol);color:var(--c-hi);font-size:15px;border-bottom:2px solid var(--a1)}
@@ -735,16 +735,6 @@ button.led{cursor:pointer}
 /* nav de 3 centrada en cualquier ancho */
 .tabs,.app .tabs{grid-template-columns:repeat(3,minmax(0,150px));justify-content:center;column-gap:8px}
 
-/* firmas del resultado */
-.sigcard{display:block}
-.sigcard .mmt{display:block;margin-bottom:8px}
-.sigcard .sgt{margin:0 0 8px}
-.sign{display:flex;flex-direction:column;gap:6px;margin-top:6px}
-.sgs{display:flex;gap:6px;flex-wrap:wrap}
-.sg{font-size:.78em;padding:3px 8px;border:1px dashed var(--line);border-radius:12px;color:var(--mute)}
-.sg.ok{border-style:solid;border-color:var(--a2);color:var(--a2)}
-.sgb{display:flex;gap:6px;flex-wrap:wrap}
-.sgb .btn{flex:1 1 auto;padding:8px 10px;font-size:.85em}
 .pinrow{display:flex;gap:6px;align-items:center}
 .pinrow input{width:110px;letter-spacing:.3em;text-align:center}
 
@@ -884,7 +874,7 @@ a.mybal::after{margin-left:0}
    (Los títulos con borde negro y lo que va sobre fondo oscuro siguen en amarillo.) */
 .app[data-mode=light]{--a2t:#8a5a00}
 .app[data-skin=torneo][data-mode=light]{--a2t:#7d5800}
-.app[data-mode=light] :is(.vh .hr,.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.sg.ok,.hok,.dlines b,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
+.app[data-mode=light] :is(.vh .hr,.hero .t,.rk .w,.total strong,.tr .amt,.hint,.st b,.st.me .nm,.xw i,.xa,.dli .cmc,.mmt,.hok,.dlines b,ul.bd li.me b,.cupsum b,.dplayers span.me,.liga .st b){color:var(--a2t)}
 .app[data-mode=light]:not([data-skin=arcade]) :is(.sec,.ready,.dwhen,.win,.bar h2){color:var(--a2t)}
 
 /* ---- Pantalla de attract (inicio sin cubo) ---- */

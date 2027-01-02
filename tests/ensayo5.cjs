@@ -45,15 +45,9 @@ async function main() {
   const shot = n => OUT && p.screenshot({ path: path.join(OUT, n + '.png') });
   const cerrar = async () => { const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
   const pin = async (campo, boton) => { await p.fill(campo, '5555'); await p.click(boton); await p.waitForTimeout(200); };
-  const firmar = async () => {
-    let x;
-    while ((x = await p.$('.sgb button:has-text("Firmo")'))) { await x.click(); await p.waitForTimeout(120); }
-    while ((x = await p.$('.sgb button:has-text("con su PIN")'))) { await x.click(); await pin('.pinrow input', '.pinrow button[type=submit]'); }
-  };
   const ronda = async () => {
     let x;
     while ((x = await p.$$('.scores button')).length) { await x[Math.floor(Math.random() * x.length)].click(); await p.waitForTimeout(120); }
-    await firmar();
   };
   p.setDefaultTimeout(8000);
   let paso = 'entrar';

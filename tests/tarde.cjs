@@ -19,7 +19,7 @@ const ok = (x, m) => { if (!x) throw new Error(m); };
   const base = (f, a) => p.evaluate(([f, a]) => { const db = JSON.parse(localStorage.getItem('fake-db')), T = db.t, id = n => T.members.find(m => m.nick === n).id, nick = i => T.members.find(m => m.id === i)?.nick, c = T.cubos.at(-1), d = T.drafts.at(-1);
     const r = new Function('T', 'id', 'nick', 'c', 'd', 'a', f)(T, id, nick, c, d, a); localStorage.setItem('fake-db', JSON.stringify(db)); return r; }, [f, a]);
   const ir = async h => { await p.evaluate(h => { location.hash = h; }, h); await p.reload(); await p.waitForSelector('.tabs'); await p.waitForTimeout(400); const o = await p.$('.overlay'); if (o) await o.click(); await p.waitForTimeout(150); };
-  // Da por jugada y firmada la ronda en curso (gana siempre p1).
+  // Da por jugada la ronda en curso (gana siempre p1).
   const jugar = () => base("for (const m of T.matches) if (m.draft_id === d.id && m.round === d.current_round && m.p2) Object.assign(m, { g1: 2, g2: 0, winner_id: m.p1, p1_ok: true, p2_ok: true });");
   const cruces = () => base("return T.matches.filter(m => m.draft_id === d.id && m.round === d.current_round).map(m => [nick(m.p1), nick(m.p2)])");
   const hoy = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date());

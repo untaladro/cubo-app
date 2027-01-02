@@ -118,7 +118,6 @@ export const api = {
   async rpc(fn, args) {
     const vivo = fn === 'live_add' || fn === 'live_set', data = await (vivo ? enFila(() => q(sb.rpc(fn, args))) : q(sb.rpc(fn, args)));
     if (vivo && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
-    if (fn === 'sign_match') await refetch('matches', args.p_match);
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
     if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');
     if (fn === 'cucampo_al_dia') { await refetch('cubos', args.p_cucampo, 'cucampo_id'); if (data) await refetch('signups', data, 'cubo_id'); }
@@ -139,12 +138,6 @@ export const api = {
   // Contador de vidas: manda un toque acumulado sin aplicarlo en pantalla (lo aplica quien llama, junto con su cola).
   liveAddQuiet: (match, key, delta) => q(sb.rpc('live_add', { p_match: match, p_key: key, p_delta: delta })),
   echoLive: (match, live) => echo('matches', { eventType: 'UPDATE', new: { id: match, live, updated_at: new Date().toISOString() }, old: { id: match } }),
-  // El rival firma en este mismo celu con su PIN: se manda la clave de su cuenta y el servidor la verifica.
-  signWithPin: async (m, member, pin) => {
-    const r = await q(sb.rpc('sign_match', { p_match: m.id, p_member: member.id, p_pass: pin, p_g1: m.g1, p_g2: m.g2 }));
-    if (!r || (Array.isArray(r) && !r.length) || r.id === null) throw new Error('PIN incorrecto');
-    await refetch('matches', m.id);
-  },
   // Cada archivo que se sube tiene un nombre único y no cambia nunca: el celu lo guarda un año y no lo baja de nuevo.
   async uploadPhoto(carpeta, file) {
     const ext = file.type === 'image/png' ? 'png' : 'jpg';

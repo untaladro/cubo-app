@@ -159,16 +159,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       const n = await p.$$('.mgrid .mcard'); if (n.length) { await n[0].click(); await p.click('.ficha button.girar'); await p.waitForFunction(() => { const i = document.querySelector('.ficha-img.atras'); return i && i.complete && i.src.includes('/back/'); }, null, { timeout: 8000 }); await shot('04i-dorso'); await p.click('.ficha-h .cerrar'); }
       await p.fill('input[aria-label="Buscar carta"]', ''); await p.click('.tabs a[href="#cubo"]');
     });
-    let badPin = false;
-    const signAll = async () => {
-      let b;
-      while ((b = await p.$('.sgb button:has-text("Firmo")'))) { await b.click(); await p.waitForTimeout(150); }
-      while ((b = await p.$('.sgb button:has-text("con su PIN")'))) {
-        await b.click(); await p.fill('.pinrow input', badPin ? '5555' : '9999'); await p.click('.pinrow button[type=submit]'); await p.waitForTimeout(250);
-        if (!badPin) { if (!(await p.isVisible('.pinrow'))) throw new Error('un PIN incorrecto no debería firmar'); badPin = true; await shot('08b-firma'); await p.fill('.pinrow input', '5555'); await p.click('.pinrow button[type=submit]'); await p.waitForTimeout(250); }
-      }
-    };
-    const scoreRound = async pick => { let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); } await signAll(); };
+    const scoreRound = async pick => { let btns; while ((btns = await p.$$('.scores button')).length) { await btns[pick(btns.length)].click(); await p.waitForTimeout(100); } if (/firm(a|á|o|ar|e)\b/i.test(await p.textContent('.body'))) throw new Error('un resultado cargado no debería pedir firmas'); };
     // READY: Taladro toca su panel; a Chori lo marca con su PIN y al resto sin PIN (Taladro es mod). El último arranca el torneo.
     const todosListos = async (pinDe = {}) => {
       await p.waitForSelector('.mesa8 .pl.invita'); await p.locator('.mesa8').screenshot({ path: path.join(OUT, '05b-imready.png') }).catch(() => {});
@@ -271,7 +262,6 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR
       await shot('10-drafts');
       const fin = await p.$('button:has-text("Jugar la final")');
       if (fin) { await fin.click(); await p.waitForTimeout(500); await closeOverlay(); await p.click('.scores button >> nth=1'); await p.waitForTimeout(250); }
-      await signAll();
       if (await p.isVisible('button:has-text("Cerrar cubo")')) throw new Error('sin foto del admin no debería poder cerrar');
       await p.setInputFiles('input[id^="ph-admin-"]', { name: 'admin.png', mimeType: 'image/png', buffer: PNG }); await p.waitForSelector('.adminok img', { timeout: 5000 });
       await p.click('button:has-text("Cerrar cubo")'); await p.waitForTimeout(1200); await shot('11-win');

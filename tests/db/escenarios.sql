@@ -44,16 +44,16 @@ select as_user(1); select count(*) as ve_mazos from decks;
 update decks set cards = '{}' where cube='lsv'; select array_length(cards,1) as sigue_intacto from decks where cube='lsv';
 \echo '13) Sin sesión no se puede echar ni mover vidas (debe fallar)'
 reset role; set role anon; select kick_member(gen_random_uuid());
-\echo '14) Partida Taladro vs Raka: Taladro carga 2-1 y queda firmada solo por él'
+\echo '14) Partida Taladro vs Raka: Taladro carga 2-1 y ya vale (t, t)'
 reset role; update auth.users set encrypted_password = crypt('cubo-1111-raka', gen_salt('bf')) where email = 'raka'; set role authenticated;
 select as_user(1); insert into matches (cubo_id, p1, p2) select id, (select id from members where nick='Taladro'), (select id from members where nick='Raka') from cubos where title='prueba';
 update matches set g1 = 2, g2 = 1 where cubo_id = (select id from cubos where title='prueba'); select g1, g2, p1_ok, p2_ok from matches;
-\echo '15) Taladro intenta tildar la firma de Raka a mano (no debe cambiar)'
-update matches set p2_ok = true; select p1_ok, p2_ok from matches;
-\echo '16) Raka firma en el celu de Taladro con PIN equivocado (vacío: no firma) y después con el bueno'
+\echo '15) Nadie destilda a mano un resultado cargado (sigue t, t)'
+update matches set p2_ok = false; select p1_ok, p2_ok from matches;
+\echo '16) Una app sin actualizar que todavía firma: PIN equivocado (vacío) y después el bueno (t, t)'
 select p2_ok from sign_match((select id from matches limit 1), (select id from members where nick='Raka'), 'cubo-9999-raka');
 select p1_ok, p2_ok from sign_match((select id from matches limit 1), (select id from members where nick='Raka'), 'cubo-1111-raka');
-\echo '17) Raka corrige a 1-2: se borran las firmas y queda firmada solo por él'
+\echo '17) Raka corrige a 1-2: también vale enseguida (t, t).'
 select as_user(4); update matches set g1 = 1, g2 = 2; select g1, g2, p1_ok, p2_ok from matches;
 \echo '18) Cerrar el cubo sin foto del admin (debe fallar) y con foto'
 update cubos set status = 'closed' where title='prueba';
@@ -139,7 +139,7 @@ select is_free, cubo_id is null as sin_cubo, label, created_by = me() as la_creo
 select as_user(1); delete from matches where is_free; select count(*) as quedan from matches where is_free;
 \echo '39) Partida que no es libre ni de un cubo (debe fallar)'
 insert into matches (p1, p2) select (select id from members where nick='Chori'), (select id from members where nick='Raka');
-\echo '40) Libre ya jugada (la crea Taladro, Chori vs Taladro): se firma igual; Chori (jugador, no la creó) no la borra (no borra nada); Taladro sí'
+\echo '40) Libre ya jugada (la crea Taladro, Chori vs Taladro): vale igual; Chori (jugador, no la creó) no la borra (no borra nada); Taladro sí'
 select as_user(1); insert into matches (is_free, p1, p2) select true, (select id from members where nick='Chori'), (select id from members where nick='Taladro');
 update matches set g1 = 2, g2 = 0 where is_free; select p1_ok, p2_ok from matches where is_free;
 select as_user(5); delete from matches where is_free;

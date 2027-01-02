@@ -455,7 +455,7 @@ export function glickoPeriod(players, games) {
   return out;
 }
 
-// Liga a partir de partidas firmadas de cubos: [{day, p1, p2, g1, g2, w}]. Devuelve ranking + cara a cara.
+// Liga a partir de las partidas de los cubos: [{day, p1, p2, g1, g2, w}]. Devuelve ranking + cara a cara.
 export function league(matches) {
   const days = [...new Set(matches.map(m => m.day))].sort();
   let P = new Map();

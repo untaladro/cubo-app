@@ -25,9 +25,9 @@ sortea() { q "begin; insert into matches (cubo_id, draft_id, round, p1, p2) valu
 final() { q "begin; insert into matches (cubo_id, round, is_final, p1, p2) values ('$(U 9)', 0, true, '$(U 1)', '$(U 2)'); select pg_sleep(1); commit"; }
 (final & sleep .3; final; wait) >/dev/null; dice "armar la final a la vez: queda una" "$(q 'select count(*) from matches where is_final')" 1
 
-# La ronda siguiente no se sortea si falta una partida, ni se firma un resultado que cambió.
+# La ronda siguiente no se sortea si falta un resultado; con los resultados cargados sale, sin firmas. Las apps viejas siguen pudiendo firmar.
 como="select set_config('request.jwt.claim.sub', '$(U 1)', true)"
-r=$(q "begin; $como; select next_round('$(U 8)', 1); commit" | grep -c "Falta jugar o firmar"); dice "no se sortea con partidas sin terminar" "$r" 1
+r=$(q "begin; $como; select next_round('$(U 8)', 1); commit" | grep -c "Falta el resultado"); dice "no se sortea con partidas sin terminar" "$r" 1
 q "begin; set local session_replication_role = replica; update matches set g1 = 2, g2 = 1, p2_ok = true where not is_final; commit"
 M=$(q "select id from matches where not is_final and p1 = '$(U 1)'")
 r=$(q "begin; $como; select p1_ok from sign_match('$M', p_g1 => 2, p_g2 => 0); commit" | grep -c "El resultado cambió a 2-1"); dice "no se firma un resultado que cambió" "$r" 1

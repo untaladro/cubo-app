@@ -105,7 +105,7 @@
       },
       update(patch) {
         return { match(m) { try { const out = []; db.t[t] = db.t[t].map(r => { if (!match(r, m)) return r; const n = { ...r, ...patch, ...(t === 'matches' ? { updated_at: now() } : {}) };
-          if (t === 'matches') { if (n.g1 !== r.g1 || n.g2 !== r.g2) { const ok = p => !p || p === meId() || !db.t.members.find(x => x.id === p)?.user_id; n.p1_ok = ok(n.p1); n.p2_ok = ok(n.p2); } else { n.p1_ok = r.p1_ok; n.p2_ok = r.p2_ok; } }
+          if (t === 'matches') n.p1_ok = n.p2_ok = n.g1 != null; // sin firmas: vale apenas se carga
           if (t === 'cubos' && (n.day !== r.day || !enPie(r)) && choca(n)) throw new Error(choca(n));
           if (t === 'cubos' && n.status === 'closed' && r.status !== 'closed' && !db.t.cubo_photos.some(p => p.cubo_id === r.id && p.kind === 'admin')) throw new Error('Falta la foto del nuevo admin para cerrar el cubo'); out.push(n); emit(t, 'UPDATE', n, r); return n; }); save(); return { select: () => res(out) }; } catch (e) { return { select: () => err(e.message) }; } } };
       },
@@ -160,20 +160,6 @@
       const m = db.t.matches.find(x => x.id === a.p_match); const old = { ...m };
       m.live = { ...m.live, [a.p_key]: fn === 'live_add' ? (m.live[a.p_key] ?? (['la','lb'].includes(a.p_key) ? 20 : 0)) + a.p_delta : a.p_value };
       m.updated_at = now(); save(); emit('matches', 'UPDATE', { ...m }, old); return res(m.live);
-    }
-    if (fn === 'sign_match') {
-      const m = db.t.matches.find(x => x.id === a.p_match); if (!m) return err('No existe esa partida');
-      if (a.p_g1 != null && (a.p_g1 !== m.g1 || a.p_g2 !== m.g2)) return err(`El resultado cambió a ${m.g1}-${m.g2}: miralo antes de firmar`);
-      const who = a.p_member || meId(), me = meId();
-      if (who !== me) {
-        const t = M.find(x => x.id === who), u = db.users.find(x => x.id === t?.user_id);
-        const mod = (db.t.settings.find(x => x.key === 'mods')?.value || []).includes(M.find(x => x.id === me)?.nick);
-        if (a.p_pass != null) { if (!u || u.pin !== a.p_pass) return { data: null, error: null }; }
-        else if (!mod) return err('Tiene que firmar el otro jugador (o un admin/mod)');
-      }
-      const old = { ...m };
-      if (who === m.p1) m.p1_ok = true; else if (who === m.p2) m.p2_ok = true; else return err('No jugaste esta partida');
-      save(); emit('matches', 'UPDATE', { ...m }, old); return res(true);
     }
     if (fn === 'reset_cubo') {
       const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c || c.status !== 'playing') return err('Ese cubo no está en juego');

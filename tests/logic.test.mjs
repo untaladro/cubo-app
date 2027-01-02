@@ -278,3 +278,23 @@ function res(p1,p2){ if(!p2) return {p1,p2:null}; const w = Math.random()<.5; re
   assert.deepEqual(sabadosLibres([manu], hoy), ['2027-01-02', '2027-01-16', '2027-01-23', '2027-01-30']); assert.equal(sabadosLibres([], '2027-01-02', 1)[0], '2027-01-02', 'hoy es sábado');
   console.log('varios cubos ok');
 }
+
+{
+  // Cruce a mano: seis, R1 a-b, c-d, e-f.
+  const L5 = await import('../js/logic.js'), M = (id, round, p1, p2, g1 = null, g2 = null, kind = null) => ({ id, round, p1, p2, g1, g2, kind });
+  const seats = ['a', 'b', 'c', 'd', 'e', 'f'], es = (x, y, m) => { x = JSON.stringify(x); y = JSON.stringify(y); if (x !== y) throw new Error(`cruce a mano, ${m}: ${x} en vez de ${y}`); };
+  const C = (matches, ronda, a, b, games, elim = true) => { const r = L5.cruceAMano({ seats, matches, ronda, elim, a, b, games }); return [r.sacar.map(m => m.id), r.poner]; };
+  const r1 = [M(1, 1, 'a', 'b'), M(2, 1, 'c', 'd'), M(3, 1, 'e', 'f')], ya = [M(1, 1, 'a', 'b', 2, 0), M(2, 1, 'c', 'd', 2, 1), M(3, 1, 'e', 'f', 0, 2)]; // siguen a, c, f
+  es(C(r1, 1, 'a', 'c', [2, 0]), [[1, 2], [['a', 'c', null, [2, 0]], ['b', 'd', null, null]]], 'los sueltos juegan entre ellos');
+  es(C(r1, 1, 'a', 'b', [2, 0]), [[1], [['a', 'b', null, [2, 0]]]], 'el mismo cruce');
+  es(C([...r1.slice(0, 2), M(4, 1, 'e', null, 2, 0, 'bye')], 1, 'e', 'a', null), [[1, 4], [['e', 'a', null, null], ['b', null, 'bye', null]]], 'el que estaba libre juega y queda libre el otro');
+  es(C(ya, 2, 'a', 'c', [1, 2]), [[], [['a', 'c', null, [1, 2]], ['f', null, 'bye', null]]], 'abre la ronda 2 y al que sobra le toca pasar');
+  const r2 = [...ya, M(5, 2, 'a', 'c', 1, 2), M(6, 2, 'f', null, 2, 0, 'bye')];
+  es(C(r2, 2, 'b', 'f', [0, 2]), [[6], [['f', 'b', 'bajar', [2, 0]]]], 'un eliminado que baja va segundo, con el resultado dado vuelta');
+  es(C([...ya, M(5, 2, 'a', 'c'), M(6, 2, 'f', 'b', null, null, 'bajar')], 2, 'f', 'c', [2, 0]), [[5, 6], [['f', 'c', null, [2, 0]], ['a', 'b', 'bajar', null]]], 'el que bajaba sigue bajando');
+  let mal = 0; try { C(ya, 2, 'b', 'd', [2, 0]); } catch { mal = 1; } if (!mal) throw new Error('dos eliminados no juegan el draft');
+  es(C(ya, 2, 'b', 'd', [1, 1], false).map((x, i) => i ? [x[0], x.slice(1).flat().filter(Boolean).sort().join('')] : x), [[], [['b', 'd', null, [1, 1]], 'acef']], 'en suizo juegan todos');
+  // Cargado el cruce, la cuenta de quién sigue da bien.
+  if (L5.elimState(seats, [...ya, M(7, 2, 'a', 'c', 1, 2), M(8, 2, 'f', 'b', 0, 2, 'bajar')]).winner !== 'c') throw new Error('cruce a mano: ganador');
+  console.log('cruce a mano ok');
+}

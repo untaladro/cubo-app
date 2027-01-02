@@ -161,6 +161,17 @@
       m.live = { ...m.live, [a.p_key]: fn === 'live_add' ? (m.live[a.p_key] ?? (['la','lb'].includes(a.p_key) ? 20 : 0)) + a.p_delta : a.p_value };
       m.updated_at = now(); save(); emit('matches', 'UPDATE', { ...m }, old); return res(m.live);
     }
+    if (fn === 'poner_cruces') {
+      const d = db.t.drafts.find(x => x.id === a.p_draft), yo = M.find(x => x.id === meId()), T = db.t, old = { ...d };
+      if (!(T.settings.find(x => x.key === 'mods')?.value || []).includes(yo?.nick)) return err('Un cruce a mano lo cargan el Admin o los mods');
+      if (a.p_ronda === d.current_round + 1) { if (T.matches.some(m => m.draft_id === d.id && m.round === d.current_round && m.p2 && m.g1 == null)) return err('Falta el resultado de una partida de esta ronda'); d.current_round++; d.round_started_at = now(); emit('drafts', 'UPDATE', { ...d }, old); }
+      else if (a.p_ronda !== d.current_round) return err('La ronda cambió recién: fijate de nuevo');
+      const van = T.matches.filter(m => a.p_sacar.includes(m.id) && m.round === a.p_ronda); if (van.length !== a.p_sacar.length) return err('Los cruces cambiaron recién: fijate de nuevo');
+      T.matches = T.matches.filter(m => !van.includes(m)); van.forEach(m => emit('matches', 'DELETE', {}, m));
+      for (const x of a.p_cruces) { if (T.matches.some(m => m.draft_id === d.id && m.round === a.p_ronda && [m.p1, m.p2].some(i => i && (i === x.p1 || i === x.p2)))) return err('Esa ronda ya está sorteada (recargá la página)');
+        const m = { ...defaults('matches', { cubo_id: d.cubo_id, draft_id: d.id, round: a.p_ronda, ...x, label: x.kind === 'bajar' ? 'Bajar ganador' : null, winner_id: x.g1 > x.g2 ? x.p1 : x.g2 > x.g1 ? x.p2 : null, reported_by: x.p2 && x.g1 != null ? meId() : null }), p1_ok: x.g1 != null, p2_ok: x.g1 != null }; T.matches.push(m); emit('matches', 'INSERT', { ...m }, {}); }
+      save(); return res(null);
+    }
     if (fn === 'reset_cubo') {
       const c = db.t.cubos.find(x => x.id === a.p_cubo); if (!c || c.status !== 'playing') return err('Ese cubo no está en juego');
       db.t.signups.filter(s => s.cubo_id === c.id && s.ready_at).forEach(s => { const old = { ...s }; s.ready_at = null; emit('signups', 'UPDATE', { ...s }, old); });

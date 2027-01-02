@@ -119,6 +119,7 @@ export const api = {
     const vivo = fn === 'live_add' || fn === 'live_set', data = await (vivo ? enFila(() => q(sb.rpc(fn, args))) : q(sb.rpc(fn, args)));
     if (vivo && data) echo('matches', { eventType: 'UPDATE', new: { id: args.p_match, live: data, updated_at: new Date().toISOString() }, old: { id: args.p_match } });
     if (fn === 'next_round') await refetch('drafts', args.p_draft);
+    if (fn === 'poner_cruces') { mine('matches', 'DELETE', args.p_sacar.map(id => ({ id }))); await refetch('drafts', args.p_draft); await refetch('matches', args.p_draft, 'draft_id'); }
     if (fn === 'marcar_listo') await refetch('signups', args.p_cubo, 'cubo_id');
     if (fn === 'cucampo_al_dia') { await refetch('cubos', args.p_cucampo, 'cucampo_id'); if (data) await refetch('signups', data, 'cubo_id'); }
     return data;

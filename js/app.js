@@ -64,7 +64,7 @@ let toastFn = () => {};
 const syncState = { ok: null, was: null, subs: new Set() };
 // Versión de la app: tiene que ser la misma que en version.json (lo controla tests/version.test.mjs).
 // 0.9.3 → el tercer número sube con arreglos, el segundo con cosas nuevas. La 1.0.0 es para cuando esté bien probada entre todos.
-const VERSION = '0.31.4';
+const VERSION = '0.32.0';
 const masNueva = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] > y[i]; };
 // Aviso de versión nueva: compara el número propio con el publicado, al abrir, al volver a la pantalla y cada 15 minutos.
 // (Las firmas de los archivos no sirven: cambian según qué servidor de GitHub conteste, aunque no se haya publicado nada.)
@@ -2047,7 +2047,7 @@ function DraftView({ S, c, d, matches, players }) {
   const tie = elim ? [] : L.topTie(table, played);
   const outs = elim ? [...st.out.entries()].filter(([id]) => !dropped.includes(id)) : [];
   const needVol = elim && st.alive.length > 1 && st.alive.length % 2 === 1;
-  const [vol, setVol] = useState(null), [dado, setDado] = useState(null);
+  const [vol, setVol] = useState(null), [dado, setDado] = useState(null), [otro, setOtro] = useState(false);
   const left = c.clock_minutes * 60 - (now - Date.parse(d.round_started_at)) / 1000;
   const insertRound = async r => {
     const f = await api.fresco('drafts', d.id) || d, van = f.seats?.length ? f.seats : seats, bajas = f.dropped || []; // la lista al día: alguien se pudo sumar recién
@@ -2088,6 +2088,8 @@ function DraftView({ S, c, d, matches, players }) {
       : html`<div class="timer"><div><p class="lbl">Reloj de ajedrez</p><small class="mute">${c.clock_minutes} min por jugador · en cada partida</small></div><strong>⏱</strong></div>`}
     ${d.pairing_mode === 'seat' && d.current_round === 1 && html`<p class="hint">Asientos: ${seats.map(id => S.name(id)).join(' → ')}</p>`}
     ${round.map(m => html`<${MatchRow} S=${S} m=${m} />`)}
+    ${round.length > 0 && (S.adminId === me || isModOf(S)) && html`<button class="link small" onClick=${() => setOtro(true)}>Jugaron otro cruce</button>`}
+    ${otro && html`<${VentanaCruce} S=${S} d=${d} matches=${matches} elim=${elim} sigue=${!lastRound} falta=${round.find(m => !cargada(m))} onClose=${() => setOtro(false)} />`}
     ${(esperan.length > 0 || !players.includes(me)) && html`<div class="card tarde"><p class="lbl">Llegaron con el draft empezado</p>
       ${esperan.map(id => html`<div class="tr2"><${Av} m=${S.mem.get(id)} /><b>${S.name(id)}</b>${entran && (id === me || boss) ? html`<button class="btn small" onClick=${() => entrar(id)}>Entra ya</button>` : html`<span class="mute">juega el próximo</span>`}</div>`)}
       ${!players.includes(me) && html`<button class="btn ghost" onClick=${sumarme}>Me sumo</button>`}
@@ -2107,6 +2109,37 @@ function DraftView({ S, c, d, matches, players }) {
       <div class="stand">${table.map((r, i) => html`<div class=${'st ' + (r.id === me ? 'me' : '')}><span class="pos">${i + 1}</span><${Av} m=${S.mem.get(r.id)} /><span class="nm">${S.name(r.id)} ${sld(r.id)}</span><span class="mute">${r.w}-${r.l}${r.d ? '-' + r.d : ''}</span><b>${r.pts}</b></div>`)}</div>
       ${dropped.length > 0 && html`<p class="hint">Se bajaron: ${dropped.map(id => S.name(id)).join(', ')}</p>`}`}
     ${canDrop && html`<button class="link small" onClick=${drop}>Me bajo de este draft</button>`}`;
+}
+
+// Jugaron un cruce que no salió del sorteo: el Admin o un mod dice quiénes y cómo salió (o que falta jugarlo).
+function VentanaCruce({ S, d, matches, elim, sigue, falta, onClose }) {
+  const [sel, setSel] = useState([]), [res, setRes] = useState(null), [corrige, setCorrige] = useState(false);
+  const r = d.current_round, [a, b] = sel, van = sel.length === 2, N = id => S.name(id), vs = (x, y, g) => y ? `${N(x)} ${g ? g.join('-') : 'vs'} ${N(y)}` : `${N(x)} pasa directo`;
+  // Si alguno de los dos ya jugó en esta ronda, la partida es de la que sigue, salvo que se esté corrigiendo esta.
+  const jugo = van && matches.some(m => m.round === r && m.p2 && m.g1 != null && (sel.includes(m.p1) || sel.includes(m.p2)));
+  const ronda = jugo && sigue && !corrige ? r + 1 : r, espera = ronda > r && falta;
+  const plan = useMemo(() => { if (!van) return null;
+    try { return L.cruceAMano({ seats: d.seats, dropped: d.dropped || [], matches, ronda, elim, a, b, pasaron: new Set([...L.conSealed(d, matches), ...matches.filter(m => !m.p2).map(m => m.p1)]) }); } catch (e) { return { error: e.message }; } },
+  [a, b, ronda, matches.map(m => m.id + m.g1 + m.g2).join()]);
+  const otros = plan?.poner?.slice(1) || [], resto = otros.filter(x => x[1]), libre = otros.find(x => !x[1]);
+  const toca = id => { setSel(sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]); setRes(null); setCorrige(false); play('tick'); };
+  const cargar = run(async () => {
+    const [x, y, k] = plan.poner[0], g = res && (x === a ? res : [res[1], res[0]]);
+    await api.rpc('poner_cruces', { p_draft: d.id, p_ronda: ronda, p_sacar: plan.sacar.map(m => m.id),
+      p_cruces: [[x, y, k, g], ...plan.poner.slice(1)].map(([p1, p2, kind, g]) => ({ p1, p2, kind, g1: p2 ? g?.[0] ?? null : 2, g2: p2 ? g?.[1] ?? null : 0 })) });
+    play('ding'); toast('Cruce cargado'); onClose(); });
+  const opcion = (v, t) => html`<button type="button" aria-pressed=${String(res) === String(v)} onClick=${() => setRes(v)}>${t}</button>`;
+  return html`<${Ventana} titulo="Jugaron otro cruce" onClose=${onClose}>
+    <p class="lbl">¿Quiénes?</p>
+    <div class="chips">${d.seats.filter(id => !(d.dropped || []).includes(id)).map(id => html`<button type="button" key=${id} aria-pressed=${sel.includes(id)} disabled=${van && !sel.includes(id)} onClick=${() => toca(id)}>${N(id)}</button>`)}</div>
+    ${jugo && sigue && html`<div class="seg2"><button type="button" aria-pressed=${!corrige} onClick=${() => setCorrige(false)}><b>Ronda ${r + 1}</b></button><button type="button" aria-pressed=${corrige} onClick=${() => setCorrige(true)}><b>Corregir la ${r}</b></button></div>`}
+    ${plan?.error ? html`<p class="hint">${plan.error}.</p>` : espera ? html`<p class="hint">Para pasar a la ronda ${ronda}, primero cargá ${vs(falta.p1, falta.p2)}.</p>`
+      : plan && html`<p class="lbl">${N(a)} vs ${N(b)}: ¿cómo salió?</p>
+        <div class="chips">${SCORES.filter(x => !elim || x[0] !== x[1]).map(x => opcion(x, x.join('-')))}${opcion(false, 'Todavía no jugaron')}</div>
+        ${plan.sacar.length > 0 && html`<p class="hint">Se saca ${L.enLista(plan.sacar.map(m => vs(m.p1, m.p2, m.g1 != null && m.p2 && [m.g1, m.g2])))}.</p>`}
+        ${resto.length > 0 && html`<p class="hint">Queda ${L.enLista(resto.map(([x, y]) => vs(x, y)))}.</p>`}
+        ${libre && html`<p class="hint">${N(libre[0])} pasa directo, salvo que cargues otro cruce.</p>`}`}
+    <button class="btn" disabled=${!plan || plan.error || espera || res === null} onClick=${cargar}>Cargar</button><//>`;
 }
 
 function MatchRow({ S, m }) {

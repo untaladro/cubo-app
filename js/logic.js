@@ -91,6 +91,26 @@ export function elimRound(alive, round, volunteer = null, yaPasaron = new Set())
   return pairs;
 }
 
+// Un cruce que no salió del sorteo (lo carga el Admin o un mod): a contra b en esa ronda, con games [de a, de b] o null si falta jugarlo.
+// Dice qué partidas de la ronda se sacan y cuáles se ponen: los que quedan sueltos juegan entre ellos y, si sobra uno, pasa directo.
+export function cruceAMano({ seats, dropped = [], matches, ronda, elim, a, b, games = null, pasaron = new Set() }) {
+  const antes = matches.filter(m => m.round < ronda && (m.g1 != null || !m.p2)), deRonda = matches.filter(m => m.round === ronda);
+  const vivos = elim ? elimState(seats, antes, dropped).alive : seats.filter(id => !dropped.includes(id)), vive = id => vivos.includes(id);
+  if (!vive(a) && !vive(b)) throw new Error('Los dos ya quedaron afuera: esa partida no cuenta para el draft');
+  if (!vive(a)) { [a, b] = [b, a]; games = games && [games[1], games[0]]; }
+  const esta = id => id === a || id === b, sacar = deRonda.filter(m => esta(m.p1) || esta(m.p2));
+  const poner = [[a, b, vive(b) ? null : 'bajar', games]];
+  if (deRonda.length) {
+    const sueltos = sacar.flatMap(m => [m.p1, m.p2]).filter(id => id && !esta(id)), quedan = sueltos.filter(vive), baja = sueltos.find(id => !vive(id));
+    if (quedan.length === 2) poner.push([quedan[0], quedan[1], null, null]);
+    else if (quedan.length) poner.push(baja ? [quedan[0], baja, 'bajar', null] : [quedan[0], null, 'bye', null]);
+  } else {
+    const resto = vivos.filter(id => !esta(id));
+    if (resto.length) poner.push(...(elim ? elimRound(resto, ronda, null, pasaron) : swissRound(resto, antes)).map(([x, y]) => [x, y, y ? null : 'bye', null]));
+  }
+  return { sacar, poner };
+}
+
 // Triangular de la final (3 ganadores distintos): partidas ganadas, después games, después dado.
 export function triangular(ids, matches) {
   const t = new Map(ids.map(id => [id, { id, w: 0, gw: 0, gl: 0 }]));

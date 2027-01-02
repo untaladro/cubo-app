@@ -34,6 +34,26 @@ r=$(q "begin; $como; select p1_ok from sign_match('$M', p_g1 => 2, p_g2 => 0); c
 r=$(q "begin; $como; select 'firma=' || p1_ok from sign_match('$M', p_g1 => 2, p_g2 => 1); commit" | grep -c "firma=true"); dice "el que se ve, sí" "$r" 1
 r=$(q "begin; $como; select 'firma=' || p1_ok from sign_match('$M'); commit" | grep -c "firma=true"); dice "la app vieja (sin mandar el resultado) sigue firmando" "$r" 1
 
+# Un cruce a mano: solo el Admin o un mod, todo junto o nada, y sin aviso para el que ya se jugó.
+pone() { q "begin; select set_config('request.jwt.claim.sub', '$(U $1)', true); select poner_cruces('$(U 8)', $2, $3, '$4'); commit"; }
+X() { echo "{\"p1\":\"$(U $1)\",\"p2\":$([ "$2" = 0 ] && echo null || echo "\"$(U $2)\""),\"kind\":$3,\"g1\":$4,\"g2\":$5}"; }
+ronda() { q "select string_agg(right(p1::text, 1) || coalesce(right(p2::text, 1), '-') || coalesce(g1 || ':' || g2, '') || case when p1_ok and p2_ok then '*' else '' end, ' ' order by p1) from matches where draft_id = '$(U 8)' and round = $1"; }
+r=$(pone 2 2 "'{}'" "[$(X 1 3 null 2 0)]" | grep -c "el Admin o los mods"); dice "quien no manda no carga un cruce" "$r" 1
+q "insert into settings (key, value) values ('mods', '[\"Carrera 1\"]') on conflict (key) do update set value = excluded.value" >/dev/null
+q "begin; set local session_replication_role = replica; update matches set g1 = null, g2 = null, p1_ok = false, p2_ok = false where draft_id = '$(U 8)' and p1 = '$(U 1)'; commit"
+r=$(pone 1 2 "'{}'" "[$(X 1 3 null 2 0)]" | grep -c "Falta el resultado"); dice "no abre la ronda que sigue si falta un resultado" "$r" 1
+todos="(select array_agg(id) from matches where draft_id = '$(U 8)' and round = 1)"; antes=$(ronda 1)
+r=$(pone 1 1 "$todos" "[$(X 1 1 null 2 0)]" | grep -c "no están en este draft"); dice "nadie juega contra sí mismo" "$r" 1
+r=$(pone 1 1 "$todos" "[$(X 1 3 null 2 0),$(X 3 4 null null null)]" | grep -c "ya está sorteada"); dice "nadie queda dos veces en la ronda" "$r" 1
+dice "y si falla, los cruces quedan como estaban" "$(ronda 1)" "$antes"
+q "create or replace function avisar(p_to uuid[], p_kind text, p_title text, p_body text, p_url text) returns void language plpgsql as \$\$ begin insert into llamadas values (p_body); end \$\$; create table llamadas (que text)" >/dev/null
+pone 1 1 "$todos" "[$(X 1 3 null 2 0),$(X 4 2 null null null)]" >/dev/null; dice "1 le ganó a 3, y 4 juega con 2" "$(ronda 1)" "132:0* 42"
+dice "avisa solo el que falta jugar" "$(q 'select count(*) from llamadas')" 2
+r=$(pone 1 1 "$todos[1:1] || gen_random_uuid()" "[$(X 1 2 null 2 0)]" | grep -c "cambiaron recién"); dice "si otro los tocó en el medio, no los pisa" "$r" 1
+q "begin; $como; update matches set g1 = 0, g2 = 2 where draft_id = '$(U 8)' and g1 is null; commit" >/dev/null
+pone 1 2 "'{}'" "[$(X 1 2 null 2 1)]" >/dev/null; dice "abre la ronda 2 con el cruce cargado" "$(ronda 2) r$(q "select current_round from drafts where id = '$(U 8)'")" "122:1* r2"
+dice "el ganador queda anotado" "$(q "select right(winner_id::text, 1) || right(reported_by::text, 1) from matches where draft_id = '$(U 8)' and round = 2")" 11
+
 # Deshacer el arranque borra los READY.
 q "begin; $como; select reset_cubo('$(U 9)'); commit" >/dev/null; dice "deshacer el arranque borra los READY" "$(q 'select count(*) from signups where ready_at is not null')" 0
 
